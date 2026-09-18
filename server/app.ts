@@ -13,7 +13,7 @@ import reportesRoutes from './routes/reportes.js';
 const app = express();
 
 app.use(cors({
-    origin: ['http://localhost:5173', 'http://localhost:3000'],
+    origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:3000'],
     credentials: true
 }));
 app.use(express.json());
@@ -29,6 +29,13 @@ app.use('/api/pagos', pagosRoutes);
 app.use('/api/inventario', inventarioRoutes);
 app.use('/api/reportes', reportesRoutes);
 
+app.get('/', (req, res) => {
+    res.json({
+        status: 'OK',
+        service: 'Restaurante La Palma Sola API',
+        timestamp: new Date().toISOString()
+    });
+});
 app.get('/api/health', (req, res) => {
     res.json({
         status: 'OK',
@@ -38,7 +45,7 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    console.error('❌ Error no manejado:', err.stack);
+    console.error('Error no manejado:', err.stack);
     res.status(500).json({ error: 'Error interno del servidor.' });
 });
 

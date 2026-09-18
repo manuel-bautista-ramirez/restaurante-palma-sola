@@ -25,10 +25,10 @@ server.listen(PORT, () => {
     console.log('=======================================================');
     console.log('  🌴 RESTAURANTE LA PALMA SOLA — API Server (TS)');
     console.log('=======================================================');
-    console.log(`  🚀 Servidor HTTP:    http://localhost:${PORT}`);
+    console.log(`  🚀 Servidor HTTP:    http://localhost:${PORT}/`);
     console.log(`  📡 API REST:         http://localhost:${PORT}/api`);
     console.log(`  🔌 WebSockets:       ws://localhost:${PORT}`);
-    console.log(`  💚 Health Check:     http://localhost:${PORT}/api/health`);
+    console.log(`  💚 Health Check:     http://localhost:${PORT}/`);
     console.log('=======================================================');
     console.log('');
 });
