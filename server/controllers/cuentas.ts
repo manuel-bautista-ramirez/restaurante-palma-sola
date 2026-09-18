@@ -1,0 +1,45 @@
+import { Request, Response } from 'express';
+import { cuentasModel } from '../models/cuentas.js';
+
+export const getAll = async (req: Request, res: Response) => {
+    try {
+        const cuentas = await cuentasModel.getAll();
+        res.json(cuentas);
+    } catch (err) {
+        console.error('Error al obtener cuentas:', err);
+        res.status(500).json({ error: 'Error al obtener cuentas.' });
+    }
+};
+
+export const getById = async (req: Request, res: Response) => {
+    try {
+        const cuenta = await cuentasModel.getById(Number(req.params.id));
+        if (!cuenta) {
+            return res.status(404).json({ error: 'Cuenta no encontrada.' });
+        }
+        res.json(cuenta);
+    } catch (err) {
+        console.error('Error al obtener cuenta:', err);
+        res.status(500).json({ error: 'Error al obtener cuenta.' });
+    }
+};
+
+export const generarPrecuenta = async (req: Request, res: Response) => {
+    try {
+        const { mesa_id, pedido_id, descuento } = req.body;
+
+        if (!mesa_id || !pedido_id) {
+            return res.status(400).json({ error: 'mesa_id y pedido_id son requeridos.' });
+        }
+
+        const cuenta = await cuentasModel.generarPrecuenta(mesa_id, pedido_id, parseFloat(descuento) || 0);
+
+        res.status(201).json({
+            message: 'Pre-cuenta generada',
+            cuenta
+        });
+    } catch (err) {
+        console.error('Error al generar pre-cuenta:', err);
+        res.status(500).json({ error: 'Error al generar pre-cuenta.' });
+    }
+};

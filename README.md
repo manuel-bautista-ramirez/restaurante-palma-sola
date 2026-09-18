@@ -1,2 +1,0 @@
-# restaurante-palma-sola
-
