@@ -10,13 +10,17 @@ import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
 export class MySqlPedidosRepository implements IPedidosRepository {
     async findAll(mesa_id?: number, estado?: string, area?: string): Promise<PedidoEntity[]> {
         let query = `
-            SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre
+            SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre, c.estado AS cuenta_estado
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
             JOIN usuarios u ON p.mesero_id = u.id
+            LEFT JOIN cuentas c ON c.pedido_id = p.id
         `;
         const params: any[] = [];
         const conditions: string[] = [];
+
+        // Por defecto, sólo listar pedidos activos no liquidados previamente
+        conditions.push("(c.estado IS NULL OR c.estado != 'pagada')");
 
         if (mesa_id) {
             conditions.push('p.mesa_id = ?');

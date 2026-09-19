@@ -58,8 +58,15 @@ export default function ComanderoPage() {
   const cargarPedidoActivo = useCallback(async () => {
     if (!mesaId) return;
     try {
+      const mesas = await api.getMesas();
+      const mesaActual = mesas.find((m) => m.id === Number(mesaId));
+      if (mesaActual && mesaActual.estado === 'disponible') {
+        setPedidoActivo(null);
+        return;
+      }
+
       const data = await api.getPedidos(undefined, undefined, Number(mesaId));
-      const activo = data.find((p) => p.mesa_id === Number(mesaId) && p.estado !== 'cancelado');
+      const activo = data.find((p: any) => p.mesa_id === Number(mesaId) && p.estado !== 'cancelado' && p.cuenta_estado !== 'pagada');
       setPedidoActivo(activo || null);
     } catch (err) {
       console.error('Error al cargar comanda activa de mesa:', err);
@@ -87,14 +94,22 @@ export default function ComanderoPage() {
       cargarPedidoActivo();
     };
 
+    const handlePago = (data: { mesaId: number }) => {
+      if (data?.mesaId === Number(mesaId)) {
+        setPedidoActivo(null);
+      }
+    };
+
     socketService.on('item_estado_actualizado', handleUpdate);
     socketService.on('comanda_creada', handleUpdate);
     socketService.on('estado_mesa_actualizado', handleUpdate);
+    socketService.on('pago_procesado', handlePago);
 
     return () => {
       socketService.off('item_estado_actualizado', handleUpdate);
       socketService.off('comanda_creada', handleUpdate);
       socketService.off('estado_mesa_actualizado', handleUpdate);
+      socketService.off('pago_procesado', handlePago);
     };
   }, [mesaId, setMesaId, cargarPedidoActivo]);
 
