@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import { api, type ItemPagoInput } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
@@ -24,6 +25,9 @@ const METODOS_PAGO_CONFIG = [
 ];
 
 export default function CajaPage() {
+  const searchParams = useSearchParams();
+  const mesaIdParam = searchParams.get('mesaId');
+
   const [cuentas, setCuentas] = useState<Cuenta[]>([]);
   const [loading, setLoading] = useState(true);
   const [cuentaSeleccionada, setCuentaSeleccionada] = useState<Cuenta | null>(null);
@@ -36,21 +40,6 @@ export default function CajaPage() {
   const [ticketFinal, setTicketFinal] = useState<any | null>(null);
   const { addToast } = useToastStore();
 
-  const cargarCuentas = async () => {
-    try {
-      const data = await api.getCuentas();
-      setCuentas(data.filter((c: any) => c.estado !== 'pagada'));
-    } catch (err) {
-      console.error('Error al cargar cuentas:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    cargarCuentas();
-  }, []);
-
   const abrirModalCobro = (cuenta: Cuenta) => {
     setCuentaSeleccionada(cuenta);
     setPagos([
@@ -61,6 +50,29 @@ export default function CajaPage() {
       },
     ]);
   };
+
+  const cargarCuentas = useCallback(async () => {
+    try {
+      const data = await api.getCuentas();
+      const activas = data.filter((c: any) => c.estado !== 'pagada');
+      setCuentas(activas);
+
+      if (mesaIdParam) {
+        const encontrada = activas.find((c: any) => c.mesa_id === Number(mesaIdParam));
+        if (encontrada) {
+          abrirModalCobro(encontrada);
+        }
+      }
+    } catch (err) {
+      console.error('Error al cargar cuentas:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [mesaIdParam]);
+
+  useEffect(() => {
+    cargarCuentas();
+  }, [cargarCuentas]);
 
   const agregarMetodoPago = () => {
     const totalActual = pagos.reduce((sum, p) => sum + Number(p.monto), 0);

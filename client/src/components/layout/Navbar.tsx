@@ -44,7 +44,7 @@ export default function Navbar() {
       label: 'Caja y Cobro',
       path: '/caja',
       icon: 'solar:cash-out-bold',
-      roles: ['cajero', 'administrador'],
+      roles: ['cajero', 'administrador', 'mesero'],
     },
   ];
 

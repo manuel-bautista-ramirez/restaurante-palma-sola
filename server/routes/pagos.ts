@@ -8,11 +8,11 @@ import { container } from '@/core/container';
 const router = Router();
 const controller = container.pagosController;
 
-router.get('/', verificarToken, autorizarRol('cajero', 'administrador'), controller.getAll);
+router.get('/', verificarToken, autorizarRol('cajero', 'administrador', 'mesero'), controller.getAll);
 router.post(
     '/procesar',
     verificarToken,
-    autorizarRol('cajero', 'administrador'),
+    autorizarRol('cajero', 'administrador', 'mesero'),
     idempotency(),
     validate(procesarPagoSchema),
     controller.procesarPago

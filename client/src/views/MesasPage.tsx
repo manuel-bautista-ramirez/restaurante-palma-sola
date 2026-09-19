@@ -404,7 +404,7 @@ export default function MesasPage() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          router.push('/caja');
+                          router.push(`/caja?mesaId=${mesa.id}`);
                         }}
                         className="py-1.5 px-2.5 bg-yellow-500/90 hover:bg-yellow-400 text-slate-950 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 cursor-pointer"
                         title="Ir a Caja para Cobrar"
@@ -547,7 +547,7 @@ export default function MesasPage() {
               </button>
 
               <button
-                onClick={() => router.push('/caja')}
+                onClick={() => router.push(`/caja?mesaId=${modalMesa.id}`)}
                 className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Icon icon="solar:wallet-money-bold" className="w-4 h-4" />
