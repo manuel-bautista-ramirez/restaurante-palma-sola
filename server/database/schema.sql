@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     mesa_id INT NOT NULL,
     mesero_id INT NOT NULL,
-    estado ENUM('pendiente', 'en_preparacion', 'servido', 'cancelado') DEFAULT 'pendiente',
+    estado ENUM('pendiente', 'en_preparacion', 'listo', 'servido', 'cancelado') DEFAULT 'pendiente',
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (mesa_id) REFERENCES mesas(id) ON DELETE RESTRICT,
     FOREIGN KEY (mesero_id) REFERENCES usuarios(id) ON DELETE RESTRICT,

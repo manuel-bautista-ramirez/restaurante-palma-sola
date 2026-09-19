@@ -2,33 +2,67 @@ import mysql from 'mysql2/promise';
 import * as dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { SqliteAdapter } from './sqliteAdapter.js';
+import { initSqliteSchema } from '../database/sqliteSchema.js';
+import { runSeeder } from '../database/seeder.js';
 
 // Load .env from root
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 dotenv.config({ path: join(__dirname, '..', '..', '.env') });
 
-const pool = mysql.createPool({
-    host: process.env.DB_HOST || 'localhost',
-    port: parseInt(process.env.DB_PORT || '3306'),
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'restaurante_palma_sola',
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
-    charset: 'utf8mb4'
-});
+const isProduction = process.env.NODE_ENV === 'production';
+const useSqlite = process.env.DB_CLIENT === 'sqlite' || (!isProduction && process.env.DB_CLIENT !== 'mysql');
 
-// Verificar conexión al iniciar
+let dbClient: any;
+let isUsingSqlite = false;
+
+if (useSqlite) {
+    isUsingSqlite = true;
+    const dbPath = process.env.SQLITE_FILE || join(__dirname, '..', 'database', 'dev_palma_sola.sqlite');
+    const sqlite = new SqliteAdapter(dbPath);
+    // Inicializar esquema SQLite automáticamente
+    initSqliteSchema(sqlite.db);
+    dbClient = sqlite;
+} else {
+    dbClient = mysql.createPool({
+        host: process.env.DB_HOST || 'localhost',
+        port: parseInt(process.env.DB_PORT || '3306'),
+        user: process.env.DB_USER || 'root',
+        password: process.env.DB_PASSWORD || '',
+        database: process.env.DB_NAME || 'restaurante_palma_sola',
+        waitForConnections: true,
+        connectionLimit: 10,
+        queueLimit: 0,
+        charset: 'utf8mb4'
+    });
+}
+
+// Verificar conexión al iniciar y sembrar datos si SQLite está vacío
 export const checkConnection = async () => {
-    try {
-        const conn = await pool.getConnection();
-        console.log('✅ Conexión a MySQL establecida correctamente (TS)');
-        conn.release();
-    } catch (err: any) {
-        console.error('❌ Error al conectar a MySQL:', err.message);
+    if (isUsingSqlite) {
+        try {
+            console.log('✅ Base de datos SQLite activa para modo desarrollo (better-sqlite3)');
+            const [rows] = await dbClient.query('SELECT COUNT(*) as count FROM usuarios');
+            const count = rows[0]?.count || 0;
+            if (count === 0) {
+                console.log('📦 Base de datos SQLite vacía. Inicializando datos de prueba...');
+                await runSeeder(dbClient);
+            } else {
+                console.log(`📊 Base de datos SQLite lista con ${count} usuario(s) registrado(s)`);
+            }
+        } catch (err: any) {
+            console.error('❌ Error al verificar base de datos SQLite:', err.message);
+        }
+    } else {
+        try {
+            const conn = await dbClient.getConnection();
+            console.log('✅ Conexión a MySQL establecida correctamente');
+            conn.release();
+        } catch (err: any) {
+            console.error('❌ Error al conectar a MySQL:', err.message);
+        }
     }
 };
 
-export default pool;
+export default dbClient;

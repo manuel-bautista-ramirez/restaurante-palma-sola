@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { api } from '../services/api';
-import Layout from '../components/layout/Layout';
-import Card from '../components/ui/Card';
-import Badge from '../components/ui/Badge';
-import Button from '../components/ui/Button';
-import Table from '../components/ui/Table';
+import Layout from '@/components/layout/Layout';
+import Card from '@/components/ui/Card';
+import Badge from '@/components/ui/Badge';
+import Button from '@/components/ui/Button';
+import Table from '@/components/ui/Table';
 
 interface UserInfo {
   id: number;
