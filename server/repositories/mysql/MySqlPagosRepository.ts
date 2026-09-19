@@ -66,7 +66,7 @@ export class MySqlPagosRepository implements IPagosRepository {
             }
 
             // Actualizar cuenta, pedido y mesa
-            await conn.query("UPDATE cuentas SET estado = 'pagada', fecha_cierre = NOW() WHERE id = ?", [cuenta.id]);
+            await conn.query("UPDATE cuentas SET estado = 'pagada', fecha_cierre = CURRENT_TIMESTAMP WHERE id = ?", [cuenta.id]);
             await conn.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [cuenta.pedido_id]);
             await conn.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [cuenta.mesa_id]);
 

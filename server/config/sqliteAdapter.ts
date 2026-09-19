@@ -12,6 +12,38 @@ export class SqliteAdapter {
         this.db = new Database(dbFilePath);
         this.db.pragma('foreign_keys = ON');
         this.db.pragma('journal_mode = WAL');
+
+        this.registerCompatibilityFunctions();
+    }
+
+    private registerCompatibilityFunctions() {
+        const formatNow = () => {
+            const d = new Date();
+            const pad = (n: number) => n.toString().padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        };
+
+        const formatCurdate = () => {
+            const d = new Date();
+            const pad = (n: number) => n.toString().padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        };
+
+        // Funciones de fecha MySQL
+        this.db.function('NOW', formatNow);
+        this.db.function('now', formatNow);
+        this.db.function('CURDATE', formatCurdate);
+        this.db.function('curdate', formatCurdate);
+
+        // Funciones matemáticas y lógicas MySQL
+        this.db.function('GREATEST', { varargs: true }, (...args: any[]) => Math.max(...args));
+        this.db.function('greatest', { varargs: true }, (...args: any[]) => Math.max(...args));
+        this.db.function('LEAST', { varargs: true }, (...args: any[]) => Math.min(...args));
+        this.db.function('least', { varargs: true }, (...args: any[]) => Math.min(...args));
+
+        // Concatenación
+        this.db.function('CONCAT', { varargs: true }, (...args: any[]) => args.join(''));
+        this.db.function('concat', { varargs: true }, (...args: any[]) => args.join(''));
     }
 
     private formatQueryAndParams(sql: string, params: any[] = []): { preparedSql: string; flatParams: any[] } {
