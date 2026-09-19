@@ -45,9 +45,9 @@ export async function runSeeder(dbClient: any) {
     // 3. Mesas con IDs deterministas (id = numero)
     const mesas = [
         { id: 1, numero: 1, capacidad: 2, estado: 'disponible' },
-        { id: 2, numero: 2, capacidad: 4, estado: 'en_proceso' },      // En proceso (KDS)
+        { id: 2, numero: 2, capacidad: 4, estado: 'disponible' },
         { id: 3, numero: 3, capacidad: 4, estado: 'disponible' },
-        { id: 4, numero: 4, capacidad: 6, estado: 'esperando_pago' },  // Esperando pago (Caja)
+        { id: 4, numero: 4, capacidad: 6, estado: 'disponible' },
         { id: 5, numero: 5, capacidad: 4, estado: 'disponible' },
         { id: 6, numero: 6, capacidad: 6, estado: 'disponible' },
         { id: 7, numero: 7, capacidad: 8, estado: 'disponible' },
@@ -62,7 +62,7 @@ export async function runSeeder(dbClient: any) {
             [m.id, m.numero, m.capacidad, m.estado]
         );
     }
-    console.log('  ✅ 10 Mesas creadas con planos y capacidades');
+    console.log('  ✅ 10 Mesas creadas (todas en estado disponible)');
 
     // 4. Categorías
     const categorias = [
@@ -126,63 +126,7 @@ export async function runSeeder(dbClient: any) {
         );
     }
     console.log('  ✅ 18 Productos con inventario configurados (áreas cocina y bar)');
-
-    // 6. Comandas de prueba para KDS y Caja
-    // Pedido Activo 1 -> Mesa 2 (ideal para ver en KDS Cocina y Bar)
-    const [ped1] = await dbClient.query(
-        "INSERT INTO pedidos (mesa_id, mesero_id, estado) VALUES (2, 2, 'en_preparacion')",
-        []
-    );
-    const ped1Id = ped1.insertId;
-
-    await dbClient.query(
-        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [ped1Id, 2, 1, 185.0, 'Sin picante para niños', 'en_preparacion'] // Ceviche (Cocina)
-    );
-    await dbClient.query(
-        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [ped1Id, 7, 2, 165.0, 'Bien doradas las tortillas', 'pendiente'] // Tacos Gob (Cocina)
-    );
-    await dbClient.query(
-        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [ped1Id, 13, 1, 115.0, 'Escarchada con tajín', 'en_preparacion'] // Margarita (Bar)
-    );
-    await dbClient.query(
-        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [ped1Id, 10, 1, 65.0, 'Poco hielo', 'listo'] // Limonada (Bar)
-    );
-
-    // Pedido 2 -> Mesa 4 (ideal para ver y cobrar en /caja)
-    const [ped2] = await dbClient.query(
-        "INSERT INTO pedidos (mesa_id, mesero_id, estado) VALUES (4, 3, 'servido')",
-        []
-    );
-    const ped2Id = ped2.insertId;
-
-    await dbClient.query(
-        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [ped2Id, 5, 1, 360.0, null, 'servido'] // Pescado Zarandeado
-    );
-    await dbClient.query(
-        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [ped2Id, 14, 1, 125.0, null, 'servido'] // Piña Colada
-    );
-
-    // Cuenta pre-generada para Mesa 4 (Total $485.00)
-    await dbClient.query(
-        `INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado)
-         VALUES (4, ?, 485.00, 0, 485.00, 'pre_cuenta')`,
-        [ped2Id]
-    );
-
-    console.log('  ✅ Pedido en preparación creado para Mesa 2 (visible en KDS Cocina & Bar)');
-    console.log('  ✅ Cuenta pre-facturada creada para Mesa 4 ($485.00 lista para cobrar en Caja)');
+    console.log('  ✨ Base de datos limpia sin pedidos ni cuentas pendientes');
     console.log('🎉 Seeding completado exitosamente!');
 }
 
