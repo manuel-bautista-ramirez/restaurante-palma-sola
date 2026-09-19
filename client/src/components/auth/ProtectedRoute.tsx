@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -10,11 +10,17 @@ interface ProtectedRouteProps {
 }
 
 export default function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
-  const { isAuthenticated, user, isInitialized } = useAuthStore();
+  const [mounted, setMounted] = useState(false);
+  const { isAuthenticated, user, isInitialized, initAuth } = useAuthStore();
   const router = useRouter();
 
   useEffect(() => {
-    if (!isInitialized) return;
+    initAuth();
+    setMounted(true);
+  }, [initAuth]);
+
+  useEffect(() => {
+    if (!mounted || !isInitialized) return;
 
     if (!isAuthenticated) {
       router.replace('/login');
@@ -27,14 +33,22 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
       else if (user.rol === 'cajero') router.replace('/caja');
       else router.replace('/mesas');
     }
-  }, [isAuthenticated, user, isInitialized, allowedRoles, router]);
+  }, [mounted, isInitialized, isAuthenticated, user, allowedRoles, router]);
 
-  if (!isInitialized || !isAuthenticated) {
-    return null;
+  if (!mounted || !isInitialized || !isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+      </div>
+    );
   }
 
   if (allowedRoles && user && !allowedRoles.includes(user.rol)) {
-    return null;
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+      </div>
+    );
   }
 
   return <>{children}</>;

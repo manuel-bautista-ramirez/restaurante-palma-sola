@@ -1,14 +1,20 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { Icon } from '@iconify/react';
 
 export default function Navbar() {
+  const [mounted, setMounted] = useState(false);
   const { user, logout } = useAuthStore();
   const pathname = usePathname();
   const router = useRouter();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -42,9 +48,9 @@ export default function Navbar() {
     },
   ];
 
-  const visibleItems = navItems.filter(
-    (item) => user && item.roles.includes(user.rol)
-  );
+  const visibleItems = mounted && user
+    ? navItems.filter((item) => item.roles.includes(user.rol))
+    : [];
 
   return (
     <header className="bg-slate-900/95 backdrop-blur-xl border-b border-slate-800 text-white shadow-xl sticky top-0 z-50 transition-all">
@@ -101,7 +107,7 @@ export default function Navbar() {
             </div>
 
             {/* Perfil */}
-            {user && (
+            {mounted && user && (
               <div className="flex items-center gap-2 pl-3 border-l border-slate-800">
                 <div className="w-8 h-8 rounded-xl bg-slate-800 flex items-center justify-center border border-slate-700">
                   <Icon icon="solar:user-bold" className="w-4 h-4 text-slate-300" />
