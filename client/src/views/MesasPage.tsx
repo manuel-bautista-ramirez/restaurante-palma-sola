@@ -86,6 +86,15 @@ export default function MesasPage() {
 
     const handleMesaActualizada = (data: { mesaId: number; estado: Mesa['estado'] }) => {
       updateMesaLocal(data.mesaId, data.estado);
+      loadMesas();
+      cargarPedidos();
+    };
+
+    const handlePagoProcesado = (data: { mesaId: number }) => {
+      if (data?.mesaId) {
+        updateMesaLocal(data.mesaId, 'disponible');
+      }
+      loadMesas();
       cargarPedidos();
     };
 
@@ -100,11 +109,13 @@ export default function MesasPage() {
     };
 
     socketService.on('estado_mesa_actualizado', handleMesaActualizada);
+    socketService.on('pago_procesado', handlePagoProcesado);
     socketService.on('item_estado_actualizado', handleItemActualizado);
     socketService.on('comanda_creada', handleComandaCreada);
 
     return () => {
       socketService.off('estado_mesa_actualizado', handleMesaActualizada);
+      socketService.off('pago_procesado', handlePagoProcesado);
       socketService.off('item_estado_actualizado', handleItemActualizado);
       socketService.off('comanda_creada', handleComandaCreada);
     };
@@ -149,16 +160,18 @@ export default function MesasPage() {
   };
 
   // Platillos listos en barra o pase esperando que el mesero los recoja
-  const platillosListosEnPase = pedidos.flatMap((p) =>
-    (p.items || [])
+  const platillosListosEnPase = pedidos.flatMap((p) => {
+    const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
+    if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
+    return (p.items || [])
       .filter((i) => i.estado_item === 'listo')
       .map((i) => ({
         ...i,
         pedidoId: p.id,
         mesaNumero: p.mesa_numero,
         mesaId: p.mesa_id,
-      }))
-  );
+      }));
+  });
 
   const contadores = {
     todos: mesas.length,
@@ -168,8 +181,8 @@ export default function MesasPage() {
     esperando_pago: mesas.filter((m) => m.estado === 'esperando_pago').length,
   };
 
-  // Pedido activo de la mesa seleccionada en modal
-  const pedidoActivoModal = modalMesa
+  // Pedido activo de la mesa seleccionada en modal (sólo si no está disponible/libre)
+  const pedidoActivoModal = modalMesa && modalMesa.estado !== 'disponible'
     ? pedidos.find((p) => p.mesa_id === modalMesa.id && p.estado !== 'cancelado')
     : null;
 
@@ -293,7 +306,9 @@ export default function MesasPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {mesasFiltradas.map((mesa) => {
               const config = ESTADOS_CONFIG[mesa.estado] || ESTADOS_CONFIG.disponible;
-              const pedidoMesa = pedidos.find((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
+              const pedidoMesa = mesa.estado === 'disponible'
+                ? null
+                : pedidos.find((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
               const itemsListosMesa = (pedidoMesa?.items || []).filter((i) => i.estado_item === 'listo');
               const totalItemsMesa = (pedidoMesa?.items || []).reduce((sum, i) => sum + i.cantidad, 0);
 

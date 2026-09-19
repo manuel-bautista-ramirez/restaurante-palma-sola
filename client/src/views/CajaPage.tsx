@@ -137,9 +137,14 @@ export default function CajaPage() {
     try {
       const res = await api.procesarPago(cuentaSeleccionada.id, pagos, idempotencyKey);
       
+      // Garantizar que la mesa quede libre (disponible) inmediatamente
+      try {
+        await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, 'disponible');
+      } catch (_) {}
+
       addToast({
         title: `¡Cobro Exitoso! 💳`,
-        description: `Mesa #${cuentaSeleccionada.mesa_numero} liquidada ($${totalCuenta.toFixed(2)})`,
+        description: `Mesa #${cuentaSeleccionada.mesa_numero} liquidada ($${totalCuenta.toFixed(2)}) y libre para nuevos clientes`,
         type: 'success',
         duration: 5000,
       });
