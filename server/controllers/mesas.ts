@@ -1,90 +1,61 @@
-import { Request, Response } from 'express';
-import { mesasModel } from '../models/mesas.js';
+import { Request, Response, NextFunction } from 'express';
+import { MesasService } from '@/services/mesas.service';
 
-export const getAll = async (req: Request, res: Response) => {
-    try {
-        const mesas = await mesasModel.getAll();
-        res.json(mesas);
-    } catch (err) {
-        console.error('Error al obtener mesas:', err);
-        res.status(500).json({ error: 'Error al obtener mesas.' });
-    }
-};
+export class MesasController {
+    constructor(private readonly mesasService: MesasService) {}
 
-export const getById = async (req: Request, res: Response) => {
-    try {
-        const mesa = await mesasModel.getById(Number(req.params.id));
-        if (!mesa) {
-            return res.status(404).json({ error: 'Mesa no encontrada.' });
+    getAll = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.mesasService.getAll();
+            if (result.isErr()) return next(result.error);
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
-        res.json(mesa);
-    } catch (err) {
-        console.error('Error al obtener mesa:', err);
-        res.status(500).json({ error: 'Error al obtener mesa.' });
-    }
-};
+    };
 
-export const create = async (req: Request, res: Response) => {
-    try {
-        const { numero, capacidad } = req.body;
-
-        if (!numero) {
-            return res.status(400).json({ error: 'El número de mesa es requerido.' });
+    getById = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.mesasService.getById(Number(req.params.id));
+            if (result.isErr()) return next(result.error);
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
+    };
 
-        const insertId = await mesasModel.create(numero, capacidad || 4);
-
-        res.status(201).json({
-            message: 'Mesa creada exitosamente',
-            mesa: { id: insertId, numero, capacidad: capacidad || 4, estado: 'disponible' }
-        });
-    } catch (err: any) {
-        if (err.code === 'ER_DUP_ENTRY') {
-            return res.status(409).json({ error: 'Ya existe una mesa con ese número.' });
+    create = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { numero, capacidad } = req.body;
+            const result = await this.mesasService.create(numero, capacidad);
+            if (result.isErr()) return next(result.error);
+            res.status(201).json({
+                message: 'Mesa creada exitosamente',
+                mesa: result.value
+            });
+        } catch (err) {
+            next(err);
         }
-        console.error('Error al crear mesa:', err);
-        res.status(500).json({ error: 'Error al crear mesa.' });
-    }
-};
+    };
 
-export const updateEstado = async (req: Request, res: Response) => {
-    try {
-        const { estado } = req.body;
-        const estadosValidos = ['disponible', 'ocupada', 'en_proceso', 'servido', 'esperando_pago', 'pagada'];
-
-        if (!estadosValidos.includes(estado)) {
-            return res.status(400).json({ error: `Estado inválido. Estados válidos: ${estadosValidos.join(', ')}` });
+    updateEstado = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { estado } = req.body;
+            const result = await this.mesasService.updateEstado(Number(req.params.id), estado);
+            if (result.isErr()) return next(result.error);
+            res.json({ message: 'Estado de mesa actualizado', ...result.value });
+        } catch (err) {
+            next(err);
         }
+    };
 
-        const updated = await mesasModel.updateEstado(Number(req.params.id), estado);
-
-        if (!updated) {
-            return res.status(404).json({ error: 'Mesa no encontrada.' });
+    remove = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.mesasService.remove(Number(req.params.id));
+            if (result.isErr()) return next(result.error);
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
-
-        res.json({ message: 'Estado de mesa actualizado', mesa_id: req.params.id, estado });
-    } catch (err) {
-        console.error('Error al actualizar estado de mesa:', err);
-        res.status(500).json({ error: 'Error al actualizar estado de mesa.' });
-    }
-};
-
-export const remove = async (req: Request, res: Response) => {
-    try {
-        const id = Number(req.params.id);
-        const mesa = await mesasModel.getById(id);
-        
-        if (!mesa) {
-            return res.status(404).json({ error: 'Mesa no encontrada.' });
-        }
-        if (mesa.estado !== 'disponible') {
-            return res.status(400).json({ error: 'Solo se pueden eliminar mesas disponibles.' });
-        }
-
-        await mesasModel.remove(id);
-        res.json({ message: 'Mesa eliminada exitosamente.' });
-    } catch (err) {
-        console.error('Error al eliminar mesa:', err);
-        res.status(500).json({ error: 'Error al eliminar mesa.' });
-    }
-};
+    };
+}

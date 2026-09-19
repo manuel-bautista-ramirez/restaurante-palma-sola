@@ -1,75 +1,214 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
-interface LoginRequest {
+export interface LoginRequest {
   usuario: string;
   password: string;
 }
 
-interface LoginResponse {
-  message: string;
-  token: string;
-  user: {
-    id: number;
-    nombre: string;
-    usuario: string;
-    rol: string;
-  };
+export interface UserInfo {
+  id: number;
+  nombre: string;
+  usuario: string;
+  rol: 'administrador' | 'mesero' | 'cajero' | 'cocinero' | 'barman';
 }
 
-interface ApiError {
-  error: string;
+export interface LoginResponse {
+  message: string;
+  token: string;
+  user: UserInfo;
+}
+
+export interface Mesa {
+  id: number;
+  numero: number;
+  capacidad: number;
+  estado: 'disponible' | 'ocupada' | 'en_proceso' | 'servido' | 'esperando_pago' | 'pagada';
+}
+
+export interface Producto {
+  id: number;
+  categoria_id: number;
+  codigo: string;
+  nombre: string;
+  descripcion?: string;
+  precio: number;
+  area: 'cocina' | 'bar';
+  disponible: boolean;
+  imagen_url?: string;
+}
+
+export interface ItemComandaInput {
+  producto_id: number;
+  cantidad: number;
+  observaciones?: string | null;
+}
+
+export interface DetallePedido {
+  id: number;
+  pedido_id: number;
+  producto_id: number;
+  producto_nombre: string;
+  codigo: string;
+  area: 'cocina' | 'bar';
+  cantidad: number;
+  precio_unitario: number;
+  observaciones?: string | null;
+  estado_item: 'pendiente' | 'en_preparacion' | 'listo' | 'servido';
+}
+
+export interface Pedido {
+  id: number;
+  mesa_id: number;
+  mesa_numero: number;
+  mesero_id: number;
+  mesero_nombre: string;
+  estado: string;
+  fecha_creacion: string;
+  items: DetallePedido[];
+}
+
+export interface ItemPagoInput {
+  metodo_pago: 'efectivo' | 'tarjeta' | 'transferencia';
+  monto: number;
+  efectivo_recibido?: number;
+  referencia?: string;
 }
 
 export const api = {
-  async login(credentials: LoginRequest): Promise<LoginResponse> {
-    const response = await fetch(`${API_URL}/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(credentials),
-    });
-
-    if (!response.ok) {
-      const error: ApiError = await response.json();
-      throw new Error(error.error || 'Error al iniciar sesión');
-    }
-
-    return response.json();
-  },
-
-  // Guardar token en localStorage
+  // Autenticación y Tokens
   setToken(token: string) {
     localStorage.setItem('token', token);
   },
 
-  // Obtener token del localStorage
   getToken(): string | null {
     return localStorage.getItem('token');
   },
 
-  // Eliminar token del localStorage
   removeToken() {
     localStorage.removeItem('token');
   },
 
-  // Verificar si hay un token válido
   isAuthenticated(): boolean {
     const token = this.getToken();
-    return token !== null && token !== '';
+    return Boolean(token && token.trim().length > 0);
   },
 
-  // Obtener headers con autenticación
-  getAuthHeaders(): HeadersInit {
+  getAuthHeaders(idempotencyKey?: string): HeadersInit {
     const token = this.getToken();
-    const headers: HeadersInit = {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
-    
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
-    
+    if (idempotencyKey) {
+      headers['Idempotency-Key'] = idempotencyKey;
+    }
     return headers;
+  },
+
+  async login(credentials: LoginRequest): Promise<LoginResponse> {
+    const response = await fetch(`${API_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || data.error || 'Error al iniciar sesión');
+    }
+    return data;
+  },
+
+  // Mesas
+  async getMesas(): Promise<Mesa[]> {
+    const response = await fetch(`${API_URL}/mesas`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Error al cargar mesas');
+    return data;
+  },
+
+  async updateEstadoMesa(id: number, estado: Mesa['estado']): Promise<void> {
+    const response = await fetch(`${API_URL}/mesas/${id}/estado`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ estado }),
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      throw new Error(data.message || 'Error al actualizar estado de la mesa');
+    }
+  },
+
+  // Productos
+  async getProductos(): Promise<Producto[]> {
+    const response = await fetch(`${API_URL}/productos`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Error al cargar productos');
+    return data;
+  },
+
+  // Pedidos
+  async getPedidos(area?: 'cocina' | 'bar', estado?: string, mesa_id?: number): Promise<Pedido[]> {
+    const params = new URLSearchParams();
+    if (area) params.append('area', area);
+    if (estado) params.append('estado', estado);
+    if (mesa_id) params.append('mesa_id', mesa_id.toString());
+
+    const response = await fetch(`${API_URL}/pedidos?${params.toString()}`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Error al cargar comandas');
+    return data;
+  },
+
+  async crearPedido(mesa_id: number, items: ItemComandaInput[], idempotencyKey?: string): Promise<Pedido> {
+    const response = await fetch(`${API_URL}/pedidos`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(idempotencyKey),
+      body: JSON.stringify({ mesa_id, items }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Error al registrar comanda');
+    return data.pedido;
+  },
+
+  async updateItemEstado(pedidoId: number, itemId: number, estado: DetallePedido['estado_item']): Promise<void> {
+    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/estado`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ estado }),
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      throw new Error(data.message || 'Error al actualizar ítem');
+    }
+  },
+
+  // Cuentas y Pagos
+  async getCuentas(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/cuentas`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Error al cargar cuentas');
+    return data;
+  },
+
+  async procesarPago(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
+    const response = await fetch(`${API_URL}/pagos/procesar`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(idempotencyKey),
+      body: JSON.stringify({ cuenta_id, pagos }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Error al procesar el pago');
+    return data;
   }
 };

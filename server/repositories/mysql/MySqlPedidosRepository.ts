@@ -1,0 +1,207 @@
+import db from '@/config/db';
+import { RowDataPacket, ResultSetHeader } from 'mysql2';
+import {
+    IPedidosRepository,
+    PedidoEntity,
+    ItemComandaInput
+} from '../interfaces/IPedidosRepository';
+import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
+
+export class MySqlPedidosRepository implements IPedidosRepository {
+    async findAll(mesa_id?: number, estado?: string, area?: string): Promise<PedidoEntity[]> {
+        let query = `
+            SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre
+            FROM pedidos p
+            JOIN mesas m ON p.mesa_id = m.id
+            JOIN usuarios u ON p.mesero_id = u.id
+        `;
+        const params: any[] = [];
+        const conditions: string[] = [];
+
+        if (mesa_id) {
+            conditions.push('p.mesa_id = ?');
+            params.push(mesa_id);
+        }
+        if (estado) {
+            conditions.push('p.estado = ?');
+            params.push(estado);
+        }
+        if (conditions.length > 0) {
+            query += ' WHERE ' + conditions.join(' AND ');
+        }
+        query += ' ORDER BY p.fecha_creacion DESC';
+
+        const [pedidos] = await db.query<RowDataPacket[]>(query, params);
+
+        if (pedidos.length === 0) {
+            return [];
+        }
+
+        const pedidoIds = pedidos.map(p => p.id);
+
+        let itemsQuery = `
+            SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo, pr.area
+            FROM detalle_pedido dp
+            JOIN productos pr ON dp.producto_id = pr.id
+            WHERE dp.pedido_id IN (?)
+        `;
+        const itemParams: any[] = [pedidoIds];
+
+        if (area) {
+            itemsQuery += ' AND pr.area = ?';
+            itemParams.push(area);
+        }
+
+        const [items] = await db.query<RowDataPacket[]>(itemsQuery, itemParams);
+
+        const itemsByPedidoId = new Map<number, any[]>();
+        for (const item of items) {
+            if (!itemsByPedidoId.has(item.pedido_id)) {
+                itemsByPedidoId.set(item.pedido_id, []);
+            }
+            itemsByPedidoId.get(item.pedido_id)!.push(item);
+        }
+
+        for (const pedido of pedidos) {
+            pedido.items = itemsByPedidoId.get(pedido.id) || [];
+        }
+
+        return (area ? pedidos.filter(p => p.items.length > 0) : pedidos) as PedidoEntity[];
+    }
+
+    async findById(id: number): Promise<PedidoEntity | null> {
+        const [rows] = await db.query<RowDataPacket[]>(`
+            SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre
+            FROM pedidos p
+            JOIN mesas m ON p.mesa_id = m.id
+            JOIN usuarios u ON p.mesero_id = u.id
+            WHERE p.id = ?
+        `, [id]);
+
+        if (rows.length === 0) return null;
+
+        const pedido = rows[0] as PedidoEntity;
+
+        const [items] = await db.query<RowDataPacket[]>(`
+            SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo, pr.area
+            FROM detalle_pedido dp
+            JOIN productos pr ON dp.producto_id = pr.id
+            WHERE dp.pedido_id = ?
+        `, [pedido.id]);
+
+        pedido.items = items as any;
+        return pedido;
+    }
+
+    async createTransactional(
+        mesa_id: number,
+        mesero_id: number,
+        items: ItemComandaInput[]
+    ): Promise<number> {
+        const conn = await db.getConnection();
+        let pedidoId: number;
+
+        try {
+            await conn.beginTransaction();
+
+            const [pedidoResult] = await conn.query<ResultSetHeader>(
+                'INSERT INTO pedidos (mesa_id, mesero_id, estado) VALUES (?, ?, ?)',
+                [mesa_id, mesero_id, 'pendiente']
+            );
+            pedidoId = pedidoResult.insertId;
+
+            for (const item of items) {
+                const [prodRows] = await conn.query<RowDataPacket[]>(
+                    'SELECT id, nombre, precio, disponible FROM productos WHERE id = ?',
+                    [item.producto_id]
+                );
+
+                if (prodRows.length === 0) {
+                    throw new NotFoundError(`Producto con ID ${item.producto_id} no existe.`);
+                }
+
+                const producto = prodRows[0];
+                if (!producto.disponible) {
+                    throw new BadRequestError(`El producto "${producto.nombre}" no está disponible.`);
+                }
+
+                await conn.query(
+                    `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item)
+                     VALUES (?, ?, ?, ?, ?, 'pendiente')`,
+                    [pedidoId, item.producto_id, item.cantidad, producto.precio, item.observaciones || null]
+                );
+            }
+
+            await conn.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ?", [mesa_id]);
+            await conn.commit();
+            return pedidoId;
+        } catch (err) {
+            await conn.rollback();
+            throw err;
+        } finally {
+            conn.release();
+        }
+    }
+
+    async updateItemEstado(pedidoId: number, itemId: number, estado: string): Promise<boolean> {
+        const [result] = await db.query<ResultSetHeader>(
+            'UPDATE detalle_pedido SET estado_item = ? WHERE id = ? AND pedido_id = ?',
+            [estado, itemId, pedidoId]
+        );
+
+        if (result.affectedRows === 0) return false;
+
+        const [pendientesPreparacion] = await db.query<RowDataPacket[]>(
+            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('listo', 'servido')",
+            [pedidoId]
+        );
+
+        const [noServidos] = await db.query<RowDataPacket[]>(
+            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item != 'servido'",
+            [pedidoId]
+        );
+
+        if (noServidos[0].total === 0) {
+            // Todos los platillos y bebidas fueron entregados a la mesa
+            await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
+            const [pedRows] = await db.query<RowDataPacket[]>('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
+            if (pedRows.length > 0) {
+                await db.query("UPDATE mesas SET estado = 'servido' WHERE id = ?", [pedRows[0].mesa_id]);
+            }
+        } else if (pendientesPreparacion[0].total === 0) {
+            // Todos los platillos están listos en barra o pase esperando retiro
+            await db.query("UPDATE pedidos SET estado = 'listo' WHERE id = ? AND estado != 'servido'", [pedidoId]);
+        }
+
+        return true;
+    }
+
+    async cancelar(id: number): Promise<{ success: boolean; mesa_id: number; liberarMesa: boolean }> {
+        const [pedidoRows] = await db.query<RowDataPacket[]>('SELECT * FROM pedidos WHERE id = ?', [id]);
+        if (pedidoRows.length === 0) {
+            throw new NotFoundError(`El pedido #${id} no existe.`);
+        }
+
+        const pedido = pedidoRows[0];
+        if (pedido.estado === 'cancelado') {
+            throw new BadRequestError('El pedido ya está cancelado.');
+        }
+        if (pedido.estado === 'servido') {
+            throw new BadRequestError('No se puede cancelar un pedido servido.');
+        }
+
+        await db.query("UPDATE pedidos SET estado = 'cancelado' WHERE id = ?", [id]);
+
+        const [otrosPedidos] = await db.query<RowDataPacket[]>(
+            "SELECT id FROM pedidos WHERE mesa_id = ? AND estado NOT IN ('cancelado', 'servido') AND id != ?",
+            [pedido.mesa_id, id]
+        );
+
+        const liberarMesa = otrosPedidos.length === 0;
+        if (liberarMesa) {
+            await db.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [pedido.mesa_id]);
+        }
+
+        return { success: true, mesa_id: pedido.mesa_id, liberarMesa };
+    }
+}

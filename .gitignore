@@ -23,3 +23,8 @@ Thumbs.db
 # Temp
 *.tmp
 *.swp
+
+# SQLite dev database
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

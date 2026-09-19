@@ -1,13 +1,24 @@
 import { Router } from 'express';
-import { getAll, getById, create, updateItemEstado, cancelar } from '../controllers/pedidos.js';
 import { verificarToken, autorizarRol } from '../middleware/auth.js';
+import { validate } from '@/core/middlewares/validate';
+import { idempotency } from '@/core/middlewares/idempotency';
+import { crearPedidoSchema, cambiarEstadoItemSchema } from '@/schemas/pedidos.schema';
+import { container } from '@/core/container';
 
 const router = Router();
+const controller = container.pedidosController;
 
-router.get('/', verificarToken, getAll);
-router.get('/:id', verificarToken, getById);
-router.post('/', verificarToken, autorizarRol('mesero', 'administrador'), create);
-router.patch('/:pedidoId/items/:itemId/estado', verificarToken, updateItemEstado);
-router.patch('/:id/cancelar', verificarToken, autorizarRol('administrador'), cancelar);
+router.get('/', verificarToken, controller.getAll);
+router.get('/:id', verificarToken, controller.getById);
+router.post(
+    '/',
+    verificarToken,
+    autorizarRol('mesero', 'administrador'),
+    idempotency(),
+    validate(crearPedidoSchema),
+    controller.create
+);
+router.patch('/:pedidoId/items/:itemId/estado', verificarToken, validate(cambiarEstadoItemSchema), controller.updateItemEstado);
+router.patch('/:id/cancelar', verificarToken, autorizarRol('administrador'), controller.cancelar);
 
 export default router;

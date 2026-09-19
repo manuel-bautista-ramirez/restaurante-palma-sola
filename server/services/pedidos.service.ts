@@ -1,0 +1,127 @@
+import {
+    IPedidosRepository,
+    PedidoEntity,
+    ItemComandaInput
+} from '@/repositories/interfaces/IPedidosRepository';
+import { IMesasRepository } from '@/repositories/interfaces/IMesasRepository';
+import { AppError, NotFoundError, BadRequestError } from '@/core/errors/AppError';
+import { eventBus } from '@/core/events/eventBus';
+import { Result, ok, err } from '@/core/result/Result';
+
+export class PedidosService {
+    constructor(
+        private readonly pedidosRepo: IPedidosRepository,
+        private readonly mesasRepo: IMesasRepository
+    ) {}
+
+    async getAll(mesa_id?: number, estado?: string, area?: string): Promise<Result<PedidoEntity[], AppError>> {
+        const pedidos = await this.pedidosRepo.findAll(mesa_id, estado, area);
+        return ok(pedidos);
+    }
+
+    async getById(id: number): Promise<Result<PedidoEntity, NotFoundError>> {
+        const pedido = await this.pedidosRepo.findById(id);
+        if (!pedido) {
+            return err(new NotFoundError(`El pedido #${id} no fue encontrado.`));
+        }
+        return ok(pedido);
+    }
+
+    async create(mesa_id: number, mesero_id: number, items: ItemComandaInput[]): Promise<Result<PedidoEntity, AppError>> {
+        if (!items || items.length === 0) {
+            return err(new BadRequestError('El pedido debe incluir al menos un producto.'));
+        }
+
+        const mesa = await this.mesasRepo.findById(mesa_id);
+        if (!mesa) {
+            return err(new NotFoundError(`La mesa con ID ${mesa_id} no existe.`));
+        }
+
+        try {
+            const pedidoId = await this.pedidosRepo.createTransactional(mesa_id, mesero_id, items);
+            const pedidoResult = await this.getById(pedidoId);
+
+            if (pedidoResult.isErr()) {
+                return err(pedidoResult.error);
+            }
+
+            const nuevoPedido = pedidoResult.value;
+
+            // Notificar en tiempo real mediante el EventBus
+            eventBus.emitEvent('pedido:creado', { pedido: nuevoPedido });
+            eventBus.emitEvent('mesa:estado_cambiado', {
+                mesaId: mesa_id,
+                estado: 'en_proceso',
+                mesaNumero: nuevoPedido.mesa_numero
+            });
+
+            return ok(nuevoPedido);
+        } catch (dbErr: any) {
+            return err(dbErr);
+        }
+    }
+
+    async updateItemEstado(pedidoId: number, itemId: number, nuevoEstado: string): Promise<Result<{
+        pedidoId: number;
+        itemId: number;
+        estado: string;
+        productoNombre?: string;
+        mesaNumero?: number;
+    }, AppError>> {
+        const pedidoResult = await this.getById(pedidoId);
+        if (pedidoResult.isErr()) {
+            return err(pedidoResult.error);
+        }
+
+        const pedido = pedidoResult.value;
+        const item = pedido.items?.find(i => i.id === itemId);
+
+        if (!item) {
+            return err(new NotFoundError(`Ítem #${itemId} no encontrado en el pedido #${pedidoId}.`));
+        }
+
+        const updated = await this.pedidosRepo.updateItemEstado(pedidoId, itemId, nuevoEstado);
+        if (!updated) {
+            return err(new BadRequestError('No se pudo actualizar el estado del ítem.'));
+        }
+
+        eventBus.emitEvent('item:estado_cambiado', {
+            pedidoId,
+            itemId,
+            estado: nuevoEstado,
+            productoNombre: item.producto_nombre,
+            area: item.area,
+            mesaNumero: pedido.mesa_numero
+        });
+
+        return ok({
+            pedidoId,
+            itemId,
+            estado: nuevoEstado,
+            productoNombre: item.producto_nombre,
+            mesaNumero: pedido.mesa_numero
+        });
+    }
+
+    async cancelar(id: number): Promise<Result<{ success: boolean; message: string }, AppError>> {
+        try {
+            const resultado = await this.pedidosRepo.cancelar(id);
+
+            if (resultado.liberarMesa) {
+                eventBus.emitEvent('mesa:estado_cambiado', {
+                    mesaId: resultado.mesa_id,
+                    estado: 'disponible'
+                });
+            }
+
+            eventBus.emitEvent('pedido:cancelado', {
+                pedidoId: id,
+                mesaId: resultado.mesa_id
+            });
+
+            return ok({ success: true, message: `Pedido #${id} cancelado exitosamente.` });
+        } catch (cancelErr: any) {
+            return err(cancelErr);
+        }
+    }
+}
