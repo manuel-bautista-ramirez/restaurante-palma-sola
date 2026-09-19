@@ -229,6 +229,41 @@ export default function CajaPage() {
                     </span>
                   </div>
 
+                  {/* Desglose de platillos en la tarjeta de Caja */}
+                  {c.items && c.items.length > 0 && (
+                    <div className="my-2 p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-2xl">
+                      <div className="flex justify-between items-center text-[10px] font-black uppercase text-slate-400 pb-1.5 mb-1.5 border-b border-slate-800">
+                        <span className="flex items-center gap-1">
+                          <Icon icon="solar:notes-bold" className="w-3 h-3 text-emerald-400" />
+                          Consumo ({c.items.length} productos)
+                        </span>
+                        <span className="font-mono text-emerald-400 font-bold">${Number(c.subtotal).toFixed(2)}</span>
+                      </div>
+                      <div className="max-h-28 overflow-y-auto space-y-1.5 scrollbar-thin pr-1">
+                        {c.items.map((it: any) => (
+                          <div key={it.id} className="flex justify-between items-center text-xs gap-2">
+                            <span className="text-slate-200 truncate flex items-center gap-1.5">
+                              <span className="font-black text-white bg-slate-800 px-1.5 py-0.5 rounded text-[10px] font-display">
+                                {it.cantidad}x
+                              </span>
+                              <span className="truncate">{it.producto_nombre}</span>
+                            </span>
+                            <div className="text-right shrink-0">
+                              {it.cantidad > 1 && (
+                                <span className="text-[9px] text-slate-500 font-mono block">
+                                  ${Number(it.precio_unitario).toFixed(2)} c/u
+                                </span>
+                              )}
+                              <span className="text-slate-300 font-mono font-bold">
+                                ${(it.cantidad * it.precio_unitario).toFixed(2)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Desglose Económico */}
                   <div className="space-y-1 py-2 text-xs border-y border-slate-800/80 my-3">
                     <div className="flex justify-between text-slate-400 font-medium">
@@ -287,25 +322,45 @@ export default function CajaPage() {
               </button>
             </div>
 
-            {/* Desglose de Productos Consumidos */}
+            {/* Desglose Detallado de Productos Consumidos */}
             {cuentaSeleccionada.items && cuentaSeleccionada.items.length > 0 && (
-              <div className="mb-3 p-3 bg-slate-950/70 border border-slate-800 rounded-2xl">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2 flex items-center gap-1">
-                  <Icon icon="solar:notes-bold" className="w-3.5 h-3.5 text-emerald-400" />
-                  Consumo ({cuentaSeleccionada.items.length} productos)
-                </span>
-                <div className="max-h-28 overflow-y-auto space-y-1.5 scrollbar-thin pr-1">
+              <div className="mb-3.5 p-3.5 bg-slate-950/80 border border-slate-800 rounded-2xl shadow-inner">
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800/80">
+                  <span className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                    <Icon icon="solar:bill-list-bold" className="w-4 h-4 text-emerald-400" />
+                    Detalle de Cuenta ({cuentaSeleccionada.items.length} productos)
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    Subtotal: ${Number(cuentaSeleccionada.subtotal).toFixed(2)}
+                  </span>
+                </div>
+
+                <div className="max-h-36 overflow-y-auto space-y-2 scrollbar-thin pr-1">
                   {cuentaSeleccionada.items.map((it: any) => (
-                    <div key={it.id} className="flex justify-between items-center text-xs">
-                      <span className="text-slate-200 truncate flex items-center gap-1.5">
-                        <span className="text-[10px] font-bold text-emerald-400 bg-slate-900 px-1 py-0.2 rounded font-mono">
-                          {it.cantidad}x
-                        </span>
-                        <span className="truncate">{it.producto_nombre}</span>
-                      </span>
-                      <span className="text-slate-400 font-mono font-medium shrink-0 ml-2">
-                        ${(it.cantidad * it.precio_unitario).toFixed(2)}
-                      </span>
+                    <div key={it.id} className="flex justify-between items-center text-xs pb-1.5 border-b border-slate-900 last:border-0 last:pb-0">
+                      <div className="min-w-0 pr-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-black text-white bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-display">
+                            {it.cantidad}x
+                          </span>
+                          <span className="font-bold text-slate-100 truncate">{it.producto_nombre}</span>
+                        </div>
+                        {it.observaciones && (
+                          <p className="text-[10px] text-amber-300/90 pl-6 mt-0.5 truncate italic">
+                            Nota: {it.observaciones}
+                          </p>
+                        )}
+                      </div>
+                      <div className="text-right shrink-0 font-mono">
+                        <div className="font-bold text-emerald-300 text-xs">
+                          ${(it.cantidad * it.precio_unitario).toFixed(2)}
+                        </div>
+                        {it.cantidad > 1 && (
+                          <div className="text-[10px] text-slate-500">
+                            (${Number(it.precio_unitario).toFixed(2)} c/u)
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

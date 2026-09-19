@@ -48,6 +48,34 @@ export const cuentasModel = {
             JOIN mesas m ON c.mesa_id = m.id
             ORDER BY c.id DESC
         `);
+
+        if (rows.length === 0) return [];
+
+        try {
+            const pedidoIds = rows.map((r: any) => r.pedido_id);
+            const [allItems] = await db.query<RowDataPacket[]>(`
+                SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
+                FROM detalle_pedido dp
+                JOIN productos pr ON dp.producto_id = pr.id
+                WHERE dp.pedido_id IN (?)
+                ORDER BY dp.id ASC
+            `, [pedidoIds]);
+
+            const itemsByPedido = new Map<number, any[]>();
+            for (const item of (allItems || [])) {
+                if (!itemsByPedido.has(item.pedido_id)) {
+                    itemsByPedido.set(item.pedido_id, []);
+                }
+                itemsByPedido.get(item.pedido_id)!.push(item);
+            }
+
+            for (const cuenta of rows) {
+                cuenta.items = itemsByPedido.get(cuenta.pedido_id) || [];
+            }
+        } catch (itemErr: any) {
+            console.error('Error cargando items de cuentas:', itemErr.message);
+        }
+
         return rows;
     },
 

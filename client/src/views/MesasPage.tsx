@@ -506,8 +506,13 @@ export default function MesasPage() {
                             <Icon icon={item.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'} className="w-3 h-3" />
                             {item.area}
                           </span>
-                          <span className="text-[10px] text-slate-400 font-bold">
+                          <span className="text-[11px] text-emerald-400 font-bold font-mono">
                             ${(item.precio_unitario * item.cantidad).toFixed(2)}
+                            {item.cantidad > 1 && (
+                              <span className="text-slate-500 font-normal ml-1 text-[10px]">
+                                (${Number(item.precio_unitario).toFixed(2)} c/u)
+                              </span>
+                            )}
                           </span>
                         </div>
                       </div>
@@ -536,6 +541,25 @@ export default function MesasPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Resumen de cuenta acumulada en el modal */}
+              {pedidoActivoModal && pedidoActivoModal.items && pedidoActivoModal.items.length > 0 && (
+                <div className="p-3 bg-slate-950/90 border border-slate-800 rounded-2xl flex justify-between items-center mt-3 shadow-inner">
+                  <div>
+                    <span className="text-[10px] uppercase font-black text-slate-400 block tracking-wider">
+                      Cuenta Acumulada
+                    </span>
+                    <span className="text-xs text-slate-400">
+                      {pedidoActivoModal.items.reduce((s, i) => s + i.cantidad, 0)} productos consumidos
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xl font-black text-emerald-400 font-display font-mono">
+                      ${pedidoActivoModal.items.reduce((s, i) => s + (i.precio_unitario * i.cantidad), 0).toFixed(2)}
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
