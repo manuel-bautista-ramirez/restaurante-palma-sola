@@ -24,6 +24,19 @@ export const getById = async (req: Request, res: Response) => {
     }
 };
 
+export const getByMesa = async (req: Request, res: Response) => {
+    try {
+        const cuenta = await cuentasModel.getByMesaId(Number(req.params.mesaId));
+        if (!cuenta) {
+            return res.status(404).json({ error: 'No hay cuenta activa para esta mesa.' });
+        }
+        res.json(cuenta);
+    } catch (err) {
+        console.error('Error al obtener cuenta de mesa:', err);
+        res.status(500).json({ error: 'Error al obtener cuenta de la mesa.' });
+    }
+};
+
 export const generarPrecuenta = async (req: Request, res: Response) => {
     try {
         const { mesa_id, pedido_id, descuento } = req.body;

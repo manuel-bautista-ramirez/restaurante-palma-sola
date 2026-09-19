@@ -201,6 +201,24 @@ export const api = {
     return data;
   },
 
+  async getCuentaById(id: number): Promise<any> {
+    const response = await fetch(`${API_URL}/cuentas/${id}`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Error al cargar cuenta');
+    return data;
+  },
+
+  async getCuentaByMesaId(mesaId: number): Promise<any> {
+    const response = await fetch(`${API_URL}/cuentas/mesa/${mesaId}`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Error al cargar cuenta de la mesa');
+    return data;
+  },
+
   async procesarPago(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
     const response = await fetch(`${API_URL}/pagos/procesar`, {
       method: 'POST',

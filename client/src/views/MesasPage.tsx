@@ -400,13 +400,19 @@ export default function MesasPage() {
                       <span>Comanda</span>
                     </button>
 
-                    {mesa.estado === 'esperando_pago' && (
+                    {(mesa.estado === 'esperando_pago' || (pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0)) && (
                       <button
-                        onClick={(e) => {
+                        onClick={async (e) => {
                           e.stopPropagation();
+                          if (mesa.estado !== 'esperando_pago') {
+                            try {
+                              await api.updateEstadoMesa(mesa.id, 'esperando_pago');
+                              updateMesaLocal(mesa.id, 'esperando_pago');
+                            } catch (_) {}
+                          }
                           router.push(`/caja?mesaId=${mesa.id}`);
                         }}
-                        className="py-1.5 px-2.5 bg-yellow-500/90 hover:bg-yellow-400 text-slate-950 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 cursor-pointer"
+                        className="py-1.5 px-2.5 bg-yellow-500/90 hover:bg-yellow-400 text-slate-950 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 cursor-pointer shadow-sm"
                         title="Ir a Caja para Cobrar"
                       >
                         <Icon icon="solar:bill-list-bold" className="w-3.5 h-3.5" />
@@ -547,11 +553,19 @@ export default function MesasPage() {
               </button>
 
               <button
-                onClick={() => router.push(`/caja?mesaId=${modalMesa.id}`)}
-                className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                onClick={async () => {
+                  if (modalMesa.estado !== 'esperando_pago' && pedidoActivoModal) {
+                    try {
+                      await api.updateEstadoMesa(modalMesa.id, 'esperando_pago');
+                      updateMesaLocal(modalMesa.id, 'esperando_pago');
+                    } catch (_) {}
+                  }
+                  router.push(`/caja?mesaId=${modalMesa.id}`);
+                }}
+                className="w-full py-2.5 px-4 bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-yellow-500/20 transition cursor-pointer"
               >
                 <Icon icon="solar:wallet-money-bold" className="w-4 h-4" />
-                Ir a Caja y Cuentas
+                Cobrar / Liquidar Cuenta
               </button>
             </div>
 

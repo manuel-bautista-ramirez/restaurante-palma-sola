@@ -16,6 +16,12 @@ interface Cuenta {
   descuento: number;
   total: number;
   estado: string;
+  items?: Array<{
+    id: number;
+    producto_nombre: string;
+    cantidad: number;
+    precio_unitario: number;
+  }>;
 }
 
 const METODOS_PAGO_CONFIG = [
@@ -40,8 +46,13 @@ export default function CajaPage() {
   const [ticketFinal, setTicketFinal] = useState<any | null>(null);
   const { addToast } = useToastStore();
 
-  const abrirModalCobro = (cuenta: Cuenta) => {
-    setCuentaSeleccionada(cuenta);
+  const abrirModalCobro = async (cuenta: Cuenta) => {
+    try {
+      const detalle = await api.getCuentaById(cuenta.id);
+      setCuentaSeleccionada(detalle || cuenta);
+    } catch (_) {
+      setCuentaSeleccionada(cuenta);
+    }
     setPagos([
       {
         metodo_pago: 'efectivo',
@@ -58,9 +69,22 @@ export default function CajaPage() {
       setCuentas(activas);
 
       if (mesaIdParam) {
-        const encontrada = activas.find((c: any) => c.mesa_id === Number(mesaIdParam));
+        let encontrada = activas.find((c: any) => c.mesa_id === Number(mesaIdParam));
+        if (!encontrada) {
+          try {
+            encontrada = await api.getCuentaByMesaId(Number(mesaIdParam));
+          } catch (_) {}
+        }
+
         if (encontrada) {
           abrirModalCobro(encontrada);
+        } else {
+          addToast({
+            title: `Mesa #${mesaIdParam}`,
+            description: 'No se encontró cuenta activa pendiente de cobro en esta mesa.',
+            type: 'warning',
+            duration: 4000,
+          });
         }
       }
     } catch (err) {
@@ -68,7 +92,7 @@ export default function CajaPage() {
     } finally {
       setLoading(false);
     }
-  }, [mesaIdParam]);
+  }, [mesaIdParam, addToast]);
 
   useEffect(() => {
     cargarCuentas();
@@ -262,6 +286,31 @@ export default function CajaPage() {
                 <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Desglose de Productos Consumidos */}
+            {cuentaSeleccionada.items && cuentaSeleccionada.items.length > 0 && (
+              <div className="mb-3 p-3 bg-slate-950/70 border border-slate-800 rounded-2xl">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2 flex items-center gap-1">
+                  <Icon icon="solar:notes-bold" className="w-3.5 h-3.5 text-emerald-400" />
+                  Consumo ({cuentaSeleccionada.items.length} productos)
+                </span>
+                <div className="max-h-28 overflow-y-auto space-y-1.5 scrollbar-thin pr-1">
+                  {cuentaSeleccionada.items.map((it: any) => (
+                    <div key={it.id} className="flex justify-between items-center text-xs">
+                      <span className="text-slate-200 truncate flex items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-emerald-400 bg-slate-900 px-1 py-0.2 rounded font-mono">
+                          {it.cantidad}x
+                        </span>
+                        <span className="truncate">{it.producto_nombre}</span>
+                      </span>
+                      <span className="text-slate-400 font-mono font-medium shrink-0 ml-2">
+                        ${(it.cantidad * it.precio_unitario).toFixed(2)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Formulario de Pagos Divididos */}
             <div className="flex-1 overflow-y-auto space-y-3 pr-1 scrollbar-thin mb-4">

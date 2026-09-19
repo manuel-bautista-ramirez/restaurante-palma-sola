@@ -133,6 +133,19 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             }
 
             await conn.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ?", [mesa_id]);
+
+            // Sincronizar o crear cuenta abierta automáticamente para este pedido
+            const [itemSumRows] = await conn.query<RowDataPacket[]>(
+                'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
+                [pedidoId]
+            );
+            const subtotal = Number(itemSumRows[0]?.subtotal || 0);
+
+            await conn.query(
+                "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, 0, ?, 'abierta')",
+                [mesa_id, pedidoId, subtotal, subtotal]
+            );
+
             await conn.commit();
             return pedidoId;
         } catch (err) {
