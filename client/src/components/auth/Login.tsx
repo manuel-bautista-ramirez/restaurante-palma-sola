@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -28,8 +28,22 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const { setAuth } = useAuthStore();
+  const { setAuth, isAuthenticated, user } = useAuthStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      if (user.rol === 'cocinero') {
+        navigate('/cocina', { replace: true });
+      } else if (user.rol === 'barman') {
+        navigate('/bar', { replace: true });
+      } else if (user.rol === 'cajero') {
+        navigate('/caja', { replace: true });
+      } else {
+        navigate('/mesas', { replace: true });
+      }
+    }
+  }, [isAuthenticated, user, navigate]);
 
   const handleQuickSelect = (u: QuickUser) => {
     setUsuario(u.usuario);

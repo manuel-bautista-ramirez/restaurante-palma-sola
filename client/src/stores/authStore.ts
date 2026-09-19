@@ -6,46 +6,56 @@ interface AuthState {
   user: UserInfo | null;
   token: string | null;
   isAuthenticated: boolean;
+  isInitialized: boolean;
   setAuth: (user: UserInfo, token: string) => void;
   logout: () => void;
   initAuth: () => void;
 }
 
+const getStoredAuth = () => {
+  try {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+
+    if (token && userStr) {
+      const user: UserInfo = JSON.parse(userStr);
+      // Conectar socket automáticamente si las credenciales existen
+      socketService.connect(user.rol);
+      return { user, token, isAuthenticated: true, isInitialized: true };
+    }
+  } catch (_) {
+    try {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+    } catch {}
+  }
+  return { user: null, token: null, isAuthenticated: false, isInitialized: true };
+};
+
+const initial = getStoredAuth();
+
 export const useAuthStore = create<AuthState>((set) => ({
-  user: null,
-  token: null,
-  isAuthenticated: false,
+  user: initial.user,
+  token: initial.token,
+  isAuthenticated: initial.isAuthenticated,
+  isInitialized: initial.isInitialized,
 
   setAuth: (user, token) => {
     api.setToken(token);
     localStorage.setItem('user', JSON.stringify(user));
     socketService.connect(user.rol);
-    set({ user, token, isAuthenticated: true });
+    set({ user, token, isAuthenticated: true, isInitialized: true });
   },
 
   logout: () => {
     api.removeToken();
     localStorage.removeItem('user');
     socketService.disconnect();
-    set({ user: null, token: null, isAuthenticated: false });
+    set({ user: null, token: null, isAuthenticated: false, isInitialized: true });
   },
 
   initAuth: () => {
-    const token = api.getToken();
-    const userStr = localStorage.getItem('user');
-
-    if (token && userStr) {
-      try {
-        const user: UserInfo = JSON.parse(userStr);
-        socketService.connect(user.rol);
-        set({ user, token, isAuthenticated: true });
-      } catch {
-        api.removeToken();
-        localStorage.removeItem('user');
-        set({ user: null, token: null, isAuthenticated: false });
-      }
-    } else {
-      set({ user: null, token: null, isAuthenticated: false });
-    }
+    const { user, token, isAuthenticated } = getStoredAuth();
+    set({ user, token, isAuthenticated, isInitialized: true });
   },
 }));
