@@ -1,5 +1,7 @@
+'use client';
+
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import Button from '@/components/ui/Button';
@@ -29,21 +31,21 @@ export default function Login() {
   const [error, setError] = useState('');
 
   const { setAuth, isAuthenticated, user } = useAuthStore();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   useEffect(() => {
     if (isAuthenticated && user) {
       if (user.rol === 'cocinero') {
-        navigate('/cocina', { replace: true });
+        router.replace('/cocina');
       } else if (user.rol === 'barman') {
-        navigate('/bar', { replace: true });
+        router.replace('/bar');
       } else if (user.rol === 'cajero') {
-        navigate('/caja', { replace: true });
+        router.replace('/caja');
       } else {
-        navigate('/mesas', { replace: true });
+        router.replace('/mesas');
       }
     }
-  }, [isAuthenticated, user, navigate]);
+  }, [isAuthenticated, user, router]);
 
   const handleQuickSelect = (u: QuickUser) => {
     setUsuario(u.usuario);
@@ -61,13 +63,13 @@ export default function Login() {
 
       // Redirección inteligente según el rol operativo
       if (response.user.rol === 'cocinero') {
-        navigate('/cocina');
+        router.replace('/cocina');
       } else if (response.user.rol === 'barman') {
-        navigate('/bar');
+        router.replace('/bar');
       } else if (response.user.rol === 'cajero') {
-        navigate('/caja');
+        router.replace('/caja');
       } else {
-        navigate('/mesas');
+        router.replace('/mesas');
       }
     } catch (err: any) {
       setError(err.message || 'Error al iniciar sesión');

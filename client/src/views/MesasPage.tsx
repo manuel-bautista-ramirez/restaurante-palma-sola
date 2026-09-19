@@ -1,5 +1,7 @@
+'use client';
+
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import { useTableStore } from '@/stores/tableStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -64,7 +66,7 @@ const ESTADOS_CONFIG: Record<
 export default function MesasPage() {
   const { mesas, loading, loadMesas, updateMesaLocal, filtroEstado, setFiltroEstado } = useTableStore();
   const { addToast } = useToastStore();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [modalMesa, setModalMesa] = useState<Mesa | null>(null);
@@ -389,7 +391,7 @@ export default function MesasPage() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        navigate(`/comanda/${mesa.id}`);
+                        router.push(`/comanda/${mesa.id}`);
                       }}
                       className="flex-1 py-1.5 px-2 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 shadow-sm cursor-pointer"
                       title="Tomar comanda"
@@ -402,7 +404,7 @@ export default function MesasPage() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigate('/caja');
+                          router.push('/caja');
                         }}
                         className="py-1.5 px-2.5 bg-yellow-500/90 hover:bg-yellow-400 text-slate-950 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 cursor-pointer"
                         title="Ir a Caja para Cobrar"
@@ -536,7 +538,7 @@ export default function MesasPage() {
             <div className="space-y-2 pt-3 border-t border-slate-800">
               <button
                 onClick={() => {
-                  navigate(`/comanda/${modalMesa.id}`);
+                  router.push(`/comanda/${modalMesa.id}`);
                 }}
                 className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition cursor-pointer"
               >
@@ -545,7 +547,7 @@ export default function MesasPage() {
               </button>
 
               <button
-                onClick={() => navigate('/caja')}
+                onClick={() => router.push('/caja')}
                 className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Icon icon="solar:wallet-money-bold" className="w-4 h-4" />

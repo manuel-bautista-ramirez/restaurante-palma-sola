@@ -1,5 +1,7 @@
+'use client';
+
 import { useEffect, useState, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import { api, type Producto, type Pedido } from '@/services/api';
 import { socketService } from '@/services/socket';
@@ -18,8 +20,9 @@ const CATEGORIA_INFO: Record<string, { label: string; icon: string }> = {
 };
 
 export default function ComanderoPage() {
-  const { mesaId } = useParams<{ mesaId: string }>();
-  const navigate = useNavigate();
+  const params = useParams();
+  const mesaId = params?.mesaId as string;
+  const router = useRouter();
 
   const [productos, setProductos] = useState<Producto[]>([]);
   const [categoriaActiva, setCategoriaActiva] = useState<string>('todos');
@@ -202,7 +205,7 @@ export default function ComanderoPage() {
 
       clearCart();
       await cargarPedidoActivo();
-      navigate('/mesas');
+      router.push('/mesas');
     } catch (err: any) {
       setErrorEnvio(err.message || 'Error al enviar comanda.');
     } finally {
@@ -220,7 +223,7 @@ export default function ComanderoPage() {
           {/* Cabecera con botón de retorno y Mesa activa */}
           <div className="flex items-center justify-between gap-4 mb-4">
             <button
-              onClick={() => navigate('/mesas')}
+              onClick={() => router.push('/mesas')}
               className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-bold transition cursor-pointer"
             >
               <Icon icon="solar:arrow-left-bold" className="w-4 h-4" />

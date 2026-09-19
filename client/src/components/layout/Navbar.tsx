@@ -1,15 +1,18 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { Icon } from '@iconify/react';
 
 export default function Navbar() {
   const { user, logout } = useAuthStore();
-  const location = useLocation();
-  const navigate = useNavigate();
+  const pathname = usePathname();
+  const router = useRouter();
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    router.push('/login');
   };
 
   const navItems = [
@@ -48,7 +51,7 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo y Nombre */}
-          <Link to="/mesas" className="flex items-center gap-3 group">
+          <Link href="/mesas" className="flex items-center gap-3 group">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
               <Icon icon="solar:palm-tree-bold" className="w-6 h-6 text-white" />
             </div>
@@ -67,11 +70,11 @@ export default function Navbar() {
           {/* Navegación por rol en Desktop/Tablet */}
           <nav className="hidden md:flex items-center gap-1.5 bg-slate-950/60 p-1.5 rounded-2xl border border-slate-800/80">
             {visibleItems.map((item) => {
-              const isActive = location.pathname.startsWith(item.path);
+              const isActive = pathname?.startsWith(item.path);
               return (
                 <Link
                   key={item.path}
-                  to={item.path}
+                  href={item.path}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${
                     isActive
                       ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/30'
@@ -114,7 +117,7 @@ export default function Navbar() {
                 <button
                   onClick={handleLogout}
                   title="Cerrar sesión"
-                  className="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800/80 rounded-xl transition-all"
+                  className="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800/80 rounded-xl transition-all cursor-pointer"
                 >
                   <Icon icon="solar:logout-2-bold" className="w-4 h-4" />
                 </button>
@@ -126,11 +129,11 @@ export default function Navbar() {
         {/* Barra de Navegación Móvil Inferior */}
         <div className="md:hidden flex items-center justify-around py-2 border-t border-slate-800/80">
           {visibleItems.map((item) => {
-            const isActive = location.pathname.startsWith(item.path);
+            const isActive = pathname?.startsWith(item.path);
             return (
               <Link
                 key={item.path}
-                to={item.path}
+                href={item.path}
                 className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[10px] font-bold transition-all ${
                   isActive
                     ? 'text-emerald-400 font-extrabold'

@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useState } from 'react';
 import Navbar from '@/components/layout/Navbar';
 import { api, type ItemPagoInput } from '@/services/api';

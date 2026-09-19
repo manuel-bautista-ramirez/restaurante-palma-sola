@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+'use client';
+
+import { useEffect, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 
 interface ProtectedRouteProps {
@@ -9,20 +11,30 @@ interface ProtectedRouteProps {
 
 export default function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const { isAuthenticated, user, isInitialized } = useAuthStore();
+  const router = useRouter();
 
-  if (!isInitialized) {
+  useEffect(() => {
+    if (!isInitialized) return;
+
+    if (!isAuthenticated) {
+      router.replace('/login');
+      return;
+    }
+
+    if (allowedRoles && user && !allowedRoles.includes(user.rol)) {
+      if (user.rol === 'cocinero') router.replace('/cocina');
+      else if (user.rol === 'barman') router.replace('/bar');
+      else if (user.rol === 'cajero') router.replace('/caja');
+      else router.replace('/mesas');
+    }
+  }, [isAuthenticated, user, isInitialized, allowedRoles, router]);
+
+  if (!isInitialized || !isAuthenticated) {
     return null;
   }
 
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
-
   if (allowedRoles && user && !allowedRoles.includes(user.rol)) {
-    if (user.rol === 'cocinero') return <Navigate to="/cocina" replace />;
-    if (user.rol === 'barman') return <Navigate to="/bar" replace />;
-    if (user.rol === 'cajero') return <Navigate to="/caja" replace />;
-    return <Navigate to="/mesas" replace />;
+    return null;
   }
 
   return <>{children}</>;

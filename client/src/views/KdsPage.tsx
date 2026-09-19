@@ -1,5 +1,7 @@
+'use client';
+
 import { useEffect, useState, useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
+import { usePathname } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import { api, type Pedido } from '@/services/api';
 import { socketService } from '@/services/socket';
@@ -11,8 +13,8 @@ interface KdsPageProps {
 }
 
 export default function KdsPage({ areaOverride }: KdsPageProps) {
-  const location = useLocation();
-  const area = areaOverride || (location.pathname.includes('/bar') ? 'bar' : 'cocina');
+  const pathname = usePathname();
+  const area = areaOverride || (pathname?.includes('/bar') ? 'bar' : 'cocina');
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [loading, setLoading] = useState(true);
