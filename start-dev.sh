@@ -9,7 +9,7 @@ set -e
 
 echo "🌴 Iniciando Restaurante La Palma Sola..."
 echo "📡 Backend: http://localhost:3001"
-echo "💻 Frontend: http://localhost:5173"
+echo "💻 Frontend: http://localhost:3000 (Next.js 16)"
 echo "Presiona Ctrl+C para detener ambos servicios."
 echo ""
 
