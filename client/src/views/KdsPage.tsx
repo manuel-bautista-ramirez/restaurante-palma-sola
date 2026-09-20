@@ -148,25 +148,23 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div className="flex items-center gap-3">
             <div
-              className={`w-12 h-12 rounded-2xl border flex items-center justify-center ${
-                isCocina
+              className={`w-12 h-12 rounded-2xl border flex items-center justify-center ${isCocina
                   ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
                   : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400'
-              }`}
+                }`}
             >
-              <Icon icon={isCocina ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'} className="w-7 h-7" />
+              <Icon icon={isCocina ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} className="w-8 h-8" />
             </div>
             <div>
               <h1 className="text-2xl font-black tracking-tight text-white font-display flex items-center gap-2">
                 <span>{isCocina ? 'KDS Pantalla de Cocina' : 'BDS Pantalla de Bar'}</span>
                 <span
-                  className={`text-xs px-2.5 py-0.5 rounded-full font-extrabold border ${
-                    isCocina
+                  className={`text-xs px-2.5 py-0.5 rounded-full font-extrabold border ${isCocina
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                       : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-                  }`}
+                    }`}
                 >
-                  {comandasEnPreparacion.length} por marchar • {totalItemsEnPase} en pase
++                   Por marchar: {comandasEnPreparacion.length} • En pase: {totalItemsEnPase}
                 </span>
               </h1>
               <p className="text-xs text-slate-400 font-medium">
@@ -180,26 +178,24 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
             <div className="flex bg-slate-900 border border-slate-800 p-1 rounded-2xl">
               <button
                 onClick={() => setTabKds('preparacion')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                  tabKds === 'preparacion'
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${tabKds === 'preparacion'
                     ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
                     : 'text-slate-400 hover:text-white'
-                }`}
+                  }`}
               >
                 <Icon icon="solar:fire-bold" className="w-4 h-4" />
-                <span>En Preparación ({comandasEnPreparacion.length})</span>
+                <span>En preparación: {comandasEnPreparacion.length}</span>
               </button>
 
               <button
                 onClick={() => setTabKds('pase')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                  tabKds === 'pase'
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${tabKds === 'pase'
                     ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
                     : 'text-slate-400 hover:text-white'
-                }`}
+                  }`}
               >
                 <Icon icon="solar:bell-bing-bold" className="w-4 h-4" />
-                <span>En Pase / Barra ({totalItemsEnPase})</span>
+                <span>En pase / barra: {totalItemsEnPase}</span>
               </button>
             </div>
 
@@ -276,11 +272,18 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-start gap-2.5">
-                              <span className="flex-shrink-0 w-6 h-6 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-black text-xs flex items-center justify-center font-display">
+                              <span className={`shrink-0 w-12 h-12 rounded-xl border font-black text-xl flex items-center justify-center gap-0.5 font-display ${isCocina
+                                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                                  : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
+                                }`}>
                                 {item.cantidad}x
                               </span>
                               <div>
-                                <p className="text-sm font-extrabold text-white leading-tight">
+                                <p className="text-sm font-extrabold text-white leading-tight flex items-center gap-1.5">
+                                  <Icon
+                                    icon={isCocina ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'}
+                                    className={`w-5 h-5 shrink-0 ${isCocina ? 'text-amber-400' : 'text-cyan-400'}`}
+                                  />
                                   {item.producto_nombre}
                                 </p>
                                 {item.codigo && (
@@ -361,11 +364,15 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                         >
                           <div className="flex items-start justify-between">
                             <div className="flex items-start gap-2">
-                              <span className="w-6 h-6 rounded-lg bg-purple-500/20 text-purple-300 font-black text-xs flex items-center justify-center font-display">
+                              <span className="w-12 h-12 rounded-xl bg-purple-500/20 border border-purple-500/40 text-purple-300 font-black text-xl flex items-center justify-center font-display">
                                 {item.cantidad}x
                               </span>
                               <div>
-                                <p className="text-sm font-black text-white leading-tight">
+                                <p className="text-sm font-black text-white leading-tight flex items-center gap-1.5">
+                                  <Icon
+                                    icon={isCocina ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'}
+                                    className={`w-5 h-5 shrink-0 ${isCocina ? 'text-amber-400' : 'text-cyan-400'}`}
+                                  />
                                   {item.producto_nombre}
                                 </p>
                                 {item.observaciones && (

@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
@@ -254,7 +252,7 @@ export default function MesasPage() {
                 <h1 className="text-2xl font-black tracking-tight text-white font-display flex items-center gap-2">
                   <span>Plano de Mesas</span>
                   <span className="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-bold">
-                    {mesas.length} Mesas
+                    Mesas: {mesas.length}
                   </span>
                 </h1>
                 <p className="text-xs text-slate-400 font-medium">
@@ -368,13 +366,11 @@ export default function MesasPage() {
 
                         <div className="space-y-1 max-h-28 overflow-y-auto scrollbar-thin pr-0.5">
                           {pedidoMesa.items.map((it) => (
-                            <div key={it.id} className="text-[11px] flex items-center justify-between gap-1 text-slate-300">
-                              <span className="truncate flex items-center gap-1 font-semibold">
-                                <span className="text-[10px] font-black text-white bg-slate-800 px-1 rounded font-display">
+                            <div key={it.id} className="text-[11px] grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-2.5 text-slate-300">
+                              <span className="w-11 text-center text-[10px] font-black text-white bg-slate-800 px-1 py-0.5 rounded font-display">
                                   {it.cantidad}x
-                                </span>
-                                <span className="truncate text-slate-200">{it.producto_nombre}</span>
                               </span>
+                              <span className="truncate text-slate-200 font-semibold">{it.producto_nombre}</span>
                               <span
                                 className={`text-[9px] font-black shrink-0 px-1.5 py-0.5 rounded-md ${
                                   it.estado_item === 'listo'

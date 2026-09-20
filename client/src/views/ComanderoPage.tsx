@@ -210,7 +210,7 @@ export default function ComanderoPage() {
       }));
 
       await api.crearPedido(Number(mesaId), payload, idempotencyKey);
-      
+
       addToast({
         title: `¡Comanda Marchada con Éxito! 🌴`,
         description: `Mesa #${mesaId} enviada a Cocina y Bar en tiempo real (${items.length} items)`,
@@ -258,7 +258,7 @@ export default function ComanderoPage() {
                 >
                   <Icon icon="solar:notes-bold" className="w-4 h-4 text-purple-400" />
                   <span className="text-xs font-black">
-                    {itemsActivos.length} {itemsActivos.length === 1 ? 'platillo marchado' : 'platillos marchados'}
+                    Platillos marchados: {itemsActivos.length}
                   </span>
                   <span className="text-xs font-mono font-bold text-emerald-400 bg-slate-950/60 px-1.5 py-0.5 rounded-lg border border-slate-800">
                     ${totalActivo.toFixed(2)}
@@ -433,7 +433,7 @@ export default function ComanderoPage() {
                 Mesa #{mesaId}
               </h3>
             </div>
-            
+
             {/* Total acumulado general si existe orden previa */}
             {itemsActivos.length > 0 && (
               <span className="text-[11px] text-slate-400 font-bold flex items-center gap-1">
@@ -477,7 +477,7 @@ export default function ComanderoPage() {
               }`}
             >
               <Icon icon="solar:notes-bold" className="w-4 h-4" />
-              <span>Ya Ordenado</span>
+              <span>Ya ordenado: {itemsActivos.length}</span>
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
                   tabLateral === 'ordenado' ? 'bg-purple-800 text-white' : 'bg-slate-800 text-slate-300'
@@ -507,7 +507,7 @@ export default function ComanderoPage() {
                     <div>
                       <p className="text-xs font-black text-white">Esta mesa ya tiene orden activa</p>
                       <p className="text-[10px] text-purple-300">
-                        {itemsActivos.length} platillos ordenados (${totalActivo.toFixed(2)})
+                        Platillos ordenados: {itemsActivos.length} (${totalActivo.toFixed(2)})
                       </p>
                     </div>
                   </div>
@@ -640,7 +640,7 @@ export default function ComanderoPage() {
                 </div>
                 <div className="text-right">
                   <span className="text-[10px] font-bold text-slate-400 block">
-                    {itemsActivos.length} {itemsActivos.length === 1 ? 'platillo' : 'platillos'}
+                    Platillos: {itemsActivos.length}
                   </span>
                   {itemsListosCount > 0 && (
                     <span className="text-[10px] font-black text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-full border border-purple-500/40">
@@ -674,8 +674,8 @@ export default function ComanderoPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-lg bg-slate-800 text-white font-black text-xs flex items-center justify-center font-display shrink-0">
+                          <div className="flex items-center gap-3">
+                            <span className="w-10 h-8 rounded-lg bg-slate-800 text-white font-black text-sm flex items-center justify-center font-display shrink-0">
                               {item.cantidad}x
                             </span>
                             <p className="font-extrabold text-xs text-white truncate">

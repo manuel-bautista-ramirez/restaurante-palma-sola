@@ -74,6 +74,22 @@ export interface ItemPagoInput {
   referencia?: string;
 }
 
+function handleApiError(response: Response, data: any, fallback: string): never {
+  // El servidor usa { error: '...' } en 401/403 y { message: '...' } en otros errores
+  const message = data?.message || data?.error || fallback;
+
+  // Sesión expirada o token inválido → limpiar y redirigir al login
+  if (response.status === 401 || response.status === 403) {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    }
+  }
+
+  throw new Error(message);
+}
+
 export const api = {
   // Autenticación y Tokens
   setToken(token: string) {
@@ -127,7 +143,7 @@ export const api = {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar mesas');
+    if (!response.ok) handleApiError(response, data, 'Error al cargar mesas');
     return data;
   },
 
@@ -139,7 +155,7 @@ export const api = {
     });
     if (!response.ok) {
       const data = await response.json();
-      throw new Error(data.message || 'Error al actualizar estado de la mesa');
+      handleApiError(response, data, 'Error al actualizar estado de la mesa');
     }
   },
 
@@ -149,7 +165,7 @@ export const api = {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar productos');
+    if (!response.ok) handleApiError(response, data, 'Error al cargar productos');
     return data;
   },
 
@@ -164,7 +180,7 @@ export const api = {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar comandas');
+    if (!response.ok) handleApiError(response, data, 'Error al cargar comandas');
     return data;
   },
 
@@ -175,7 +191,7 @@ export const api = {
       body: JSON.stringify({ mesa_id, items }),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al registrar comanda');
+    if (!response.ok) handleApiError(response, data, 'Error al registrar comanda');
     return data.pedido;
   },
 
@@ -187,7 +203,7 @@ export const api = {
     });
     if (!response.ok) {
       const data = await response.json();
-      throw new Error(data.message || 'Error al actualizar ítem');
+      handleApiError(response, data, 'Error al actualizar ítem');
     }
   },
 
@@ -197,7 +213,7 @@ export const api = {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar cuentas');
+    if (!response.ok) handleApiError(response, data, 'Error al cargar cuentas');
     return data;
   },
 
@@ -206,7 +222,7 @@ export const api = {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar cuenta');
+    if (!response.ok) handleApiError(response, data, 'Error al cargar cuenta');
     return data;
   },
 
@@ -215,7 +231,7 @@ export const api = {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar cuenta de la mesa');
+    if (!response.ok) handleApiError(response, data, 'Error al cargar cuenta de la mesa');
     return data;
   },
 
@@ -226,7 +242,7 @@ export const api = {
       body: JSON.stringify({ cuenta_id, pagos }),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al procesar el pago');
+    if (!response.ok) handleApiError(response, data, 'Error al procesar el pago');
     return data;
   }
 };

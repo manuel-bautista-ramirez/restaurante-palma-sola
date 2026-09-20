@@ -73,7 +73,7 @@ export default function CajaPage() {
         if (!encontrada) {
           try {
             encontrada = await api.getCuentaByMesaId(Number(mesaIdParam));
-          } catch (_) {}
+          } catch (_) { }
         }
 
         if (encontrada) {
@@ -136,11 +136,11 @@ export default function CajaPage() {
 
     try {
       const res = await api.procesarPago(cuentaSeleccionada.id, pagos, idempotencyKey);
-      
+
       // Garantizar que la mesa quede libre (disponible) inmediatamente
       try {
         await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, 'disponible');
-      } catch (_) {}
+      } catch (_) { }
 
       addToast({
         title: `¡Cobro Exitoso! 💳`,
@@ -178,7 +178,7 @@ export default function CajaPage() {
               <h1 className="text-2xl font-black tracking-tight text-white font-display flex items-center gap-2">
                 <span>Caja y Liquidación</span>
                 <span className="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-extrabold">
-                  {cuentas.length} {cuentas.length === 1 ? 'Cuenta Pendiente' : 'Cuentas Pendientes'}
+                  Cuentas pendientes: {cuentas.length}
                 </span>
               </h1>
               <p className="text-xs text-slate-400 font-medium">
@@ -197,8 +197,7 @@ export default function CajaPage() {
         ) : cuentas.length === 0 ? (
           <div className="h-96 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm">
             <div className="w-16 h-16 rounded-3xl bg-slate-800/60 flex items-center justify-center mb-4 text-slate-500">
-              <Icon icon="solar:bill-list-bold" className="w-8 h-8 text-emerald-400/60" />
-            </div>
+              <Icon icon="solar:bill-list-bold" className="w-8 h-8 text-emerald-400/60" /> </div>
             <h3 className="text-xl font-bold text-white font-display">No hay cuentas pendientes</h3>
             <p className="text-xs text-slate-400 mt-1 max-w-sm">
               Todas las mesas están al día o no tienen comanda activa generada.
@@ -223,11 +222,10 @@ export default function CajaPage() {
                     </div>
 
                     <span
-                      className={`text-[10px] font-extrabold px-2.5 py-1 rounded-xl border flex items-center gap-1 ${
-                        c.estado === 'pre_cuenta'
+                      className={`text-[10px] font-extrabold px-2.5 py-1 rounded-xl border flex items-center gap-1 ${c.estado === 'pre_cuenta'
                           ? 'bg-yellow-950/40 text-yellow-300 border-yellow-800/60'
                           : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
-                      }`}
+                        }`}
                     >
                       <Icon icon="solar:clock-circle-bold" className="w-3.5 h-3.5" />
                       {c.estado === 'pre_cuenta' ? 'Pre-Cuenta Solicitada' : 'Abierta'}
@@ -240,20 +238,18 @@ export default function CajaPage() {
                       <div className="flex justify-between items-center text-[10px] font-black uppercase text-slate-400 pb-1.5 mb-1.5 border-b border-slate-800">
                         <span className="flex items-center gap-1">
                           <Icon icon="solar:notes-bold" className="w-3 h-3 text-emerald-400" />
-                          Consumo ({c.items.length} productos)
+                          Consumo: {c.items.length} productos
                         </span>
                         <span className="font-mono text-emerald-400 font-bold">${Number(c.subtotal).toFixed(2)}</span>
                       </div>
                       <div className="max-h-28 overflow-y-auto space-y-1.5 scrollbar-thin pr-1">
                         {c.items.map((it: any) => (
-                          <div key={it.id} className="flex justify-between items-center text-xs gap-2">
-                            <span className="text-slate-200 truncate flex items-center gap-1.5">
-                              <span className="font-black text-white bg-slate-800 px-1.5 py-0.5 rounded text-[10px] font-display">
+                          <div key={it.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_6rem] items-center text-xs gap-3">
+                            <span className="w-11 text-center font-black text-white bg-slate-800 px-1.5 py-1 rounded text-[10px] font-display">
                                 {it.cantidad}x
-                              </span>
-                              <span className="truncate">{it.producto_nombre}</span>
                             </span>
-                            <div className="text-right shrink-0">
+                            <span className="text-slate-200 truncate">{it.producto_nombre}</span>
+                            <div className="text-right min-w-0">
                               {it.cantidad > 1 && (
                                 <span className="text-[9px] text-slate-500 font-mono block">
                                   ${Number(it.precio_unitario).toFixed(2)} c/u
@@ -333,7 +329,7 @@ export default function CajaPage() {
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800/80">
                   <span className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                     <Icon icon="solar:bill-list-bold" className="w-4 h-4 text-emerald-400" />
-                    Detalle de Cuenta ({cuentaSeleccionada.items.length} productos)
+                    Detalle de cuenta: {cuentaSeleccionada.items.length} productos
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">
                     Subtotal: ${Number(cuentaSeleccionada.subtotal).toFixed(2)}
@@ -342,21 +338,19 @@ export default function CajaPage() {
 
                 <div className="max-h-36 overflow-y-auto space-y-2 scrollbar-thin pr-1">
                   {cuentaSeleccionada.items.map((it: any) => (
-                    <div key={it.id} className="flex justify-between items-center text-xs pb-1.5 border-b border-slate-900 last:border-0 last:pb-0">
-                      <div className="min-w-0 pr-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-black text-white bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-display">
+                    <div key={it.id} className="grid grid-cols-[3rem_minmax(0,1fr)_6.5rem] items-center text-xs gap-3 pb-1.5 border-b border-slate-900 last:border-0 last:pb-0">
+                      <span className="w-12 text-center font-black text-white bg-slate-800 px-1.5 py-1 rounded text-[11px] font-display">
                             {it.cantidad}x
-                          </span>
-                          <span className="font-bold text-slate-100 truncate">{it.producto_nombre}</span>
-                        </div>
+                      </span>
+                      <div className="min-w-0">
+                        <span className="font-bold text-slate-100 truncate block">{it.producto_nombre}</span>
                         {it.observaciones && (
-                          <p className="text-[10px] text-amber-300/90 pl-6 mt-0.5 truncate italic">
+                          <p className="text-[10px] text-amber-300/90 mt-0.5 truncate italic">
                             Nota: {it.observaciones}
                           </p>
                         )}
                       </div>
-                      <div className="text-right shrink-0 font-mono">
+                      <div className="text-right min-w-0 font-mono">
                         <div className="font-bold text-emerald-300 text-xs">
                           ${(it.cantidad * it.precio_unitario).toFixed(2)}
                         </div>

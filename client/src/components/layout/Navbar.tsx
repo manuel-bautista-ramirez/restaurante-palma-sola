@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { Icon } from '@iconify/react';
@@ -37,7 +38,7 @@ export default function Navbar() {
     {
       label: 'Bar BDS',
       path: '/bar',
-      icon: 'solar:cocktail-bold',
+      icon: 'solar:cup-hot-bold',
       roles: ['barman', 'administrador'],
     },
     {
@@ -58,12 +59,18 @@ export default function Navbar() {
         <div className="flex justify-between items-center h-16">
           {/* Logo y Nombre */}
           <Link href="/mesas" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-              <Icon icon="solar:palm-tree-bold" className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 rounded-2xl overflow-hidden bg-slate-800 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
+              <Image
+                src="/wallpapers/logo.jpg"
+                alt="Logo Restaurant Palma Sola"
+                width={40}
+                height={40}
+                className="w-full h-full object-contain"
+              />
             </div>
             <div>
-              <span className="font-extrabold text-base sm:text-lg tracking-wider bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display">
-                LA PALMA SOLA
+              <span className="font-extrabold text-sm sm:text-base tracking-wider bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display">
+                RESTAURANT PALMA SOLA
               </span>
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] text-slate-400 uppercase font-bold tracking-widest">
