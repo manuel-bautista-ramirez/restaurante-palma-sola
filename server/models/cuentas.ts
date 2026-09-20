@@ -43,9 +43,17 @@ export const cuentasModel = {
         }
 
         const [rows] = await db.query<RowDataPacket[]>(`
-            SELECT c.*, m.numero AS mesa_numero
+            SELECT 
+                c.*, 
+                m.numero AS mesa_numero,
+                p.mesero_id,
+                p.fecha_creacion AS pedido_fecha,
+                u.nombre AS mesero_nombre,
+                u.usuario AS mesero_usuario
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
+            LEFT JOIN pedidos p ON c.pedido_id = p.id
+            LEFT JOIN usuarios u ON p.mesero_id = u.id
             ORDER BY c.id DESC
         `);
 
@@ -76,14 +84,47 @@ export const cuentasModel = {
             console.error('Error cargando items de cuentas:', itemErr.message);
         }
 
+        try {
+            const cuentaIds = rows.map((r: any) => r.id);
+            const [pagosRows] = await db.query<RowDataPacket[]>(`
+                SELECT pg.*, uc.nombre AS cajero_nombre, uc.usuario AS cajero_usuario
+                FROM pagos pg
+                LEFT JOIN usuarios uc ON pg.cajero_id = uc.id
+                WHERE pg.cuenta_id IN (?)
+                ORDER BY pg.fecha_pago ASC
+            `, [cuentaIds]);
+
+            const pagosByCuenta = new Map<number, any[]>();
+            for (const pago of (pagosRows || [])) {
+                if (!pagosByCuenta.has(pago.cuenta_id)) {
+                    pagosByCuenta.set(pago.cuenta_id, []);
+                }
+                pagosByCuenta.get(pago.cuenta_id)!.push(pago);
+            }
+
+            for (const cuenta of rows) {
+                cuenta.pagos = pagosByCuenta.get(cuenta.id) || [];
+            }
+        } catch (pagosErr: any) {
+            console.error('Error cargando pagos de cuentas:', pagosErr.message);
+        }
+
         return rows;
     },
 
     async getById(id: number) {
         const [rows] = await db.query<RowDataPacket[]>(`
-            SELECT c.*, m.numero AS mesa_numero
+            SELECT 
+                c.*, 
+                m.numero AS mesa_numero,
+                p.mesero_id,
+                p.fecha_creacion AS pedido_fecha,
+                u.nombre AS mesero_nombre,
+                u.usuario AS mesero_usuario
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
+            LEFT JOIN pedidos p ON c.pedido_id = p.id
+            LEFT JOIN usuarios u ON p.mesero_id = u.id
             WHERE c.id = ?
         `, [id]);
 
@@ -97,15 +138,34 @@ export const cuentasModel = {
             WHERE dp.pedido_id = ?
         `, [cuenta.pedido_id]);
 
-        cuenta.items = items;
+        cuenta.items = items || [];
+
+        const [pagos] = await db.query<RowDataPacket[]>(`
+            SELECT pg.*, uc.nombre AS cajero_nombre, uc.usuario AS cajero_usuario
+            FROM pagos pg
+            LEFT JOIN usuarios uc ON pg.cajero_id = uc.id
+            WHERE pg.cuenta_id = ?
+            ORDER BY pg.fecha_pago ASC
+        `, [cuenta.id]);
+
+        cuenta.pagos = pagos || [];
+
         return cuenta;
     },
 
     async getByMesaId(mesaId: number) {
         const [rows] = await db.query<RowDataPacket[]>(`
-            SELECT c.*, m.numero AS mesa_numero
+            SELECT 
+                c.*, 
+                m.numero AS mesa_numero,
+                p.mesero_id,
+                p.fecha_creacion AS pedido_fecha,
+                u.nombre AS mesero_nombre,
+                u.usuario AS mesero_usuario
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
+            LEFT JOIN pedidos p ON c.pedido_id = p.id
+            LEFT JOIN usuarios u ON p.mesero_id = u.id
             WHERE c.mesa_id = ? AND c.estado != 'pagada'
             ORDER BY c.id DESC
             LIMIT 1
@@ -121,7 +181,18 @@ export const cuentasModel = {
             WHERE dp.pedido_id = ?
         `, [cuenta.pedido_id]);
 
-        cuenta.items = items;
+        cuenta.items = items || [];
+
+        const [pagos] = await db.query<RowDataPacket[]>(`
+            SELECT pg.*, uc.nombre AS cajero_nombre, uc.usuario AS cajero_usuario
+            FROM pagos pg
+            LEFT JOIN usuarios uc ON pg.cajero_id = uc.id
+            WHERE pg.cuenta_id = ?
+            ORDER BY pg.fecha_pago ASC
+        `, [cuenta.id]);
+
+        cuenta.pagos = pagos || [];
+
         return cuenta;
     },
 

@@ -12,12 +12,30 @@ interface AuthState {
   initAuth: () => void;
 }
 
+const isTokenExpired = (token: string): boolean => {
+  try {
+    const payloadBase64 = token.split('.')[1];
+    if (!payloadBase64) return true;
+    const decodedJson = atob(payloadBase64.replace(/-/g, '+').replace(/_/g, '/'));
+    const payload = JSON.parse(decodedJson);
+    if (!payload.exp) return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+};
+
 const getStoredAuth = () => {
   try {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
     const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
 
     if (token && userStr) {
+      if (isTokenExpired(token)) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        return { user: null, token: null, isAuthenticated: false, isInitialized: true };
+      }
       const user: UserInfo = JSON.parse(userStr);
       // Conectar socket automáticamente si las credenciales existen
       socketService.connect(user.rol);

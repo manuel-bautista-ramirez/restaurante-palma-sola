@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Producto } from '@/services/api';
 
 export interface CartItem {
+  id: string;
   producto: Producto;
   cantidad: number;
   observaciones?: string;
@@ -12,9 +13,9 @@ interface CartState {
   items: CartItem[];
   setMesaId: (id: number | null) => void;
   addItem: (producto: Producto, observaciones?: string) => void;
-  removeItem: (productoId: number) => void;
-  updateCantidad: (productoId: number, cantidad: number) => void;
-  updateObservaciones: (productoId: number, observaciones: string) => void;
+  removeItem: (idOrProductId: string | number) => void;
+  updateCantidad: (idOrProductId: string | number, cantidad: number) => void;
+  updateObservaciones: (idOrProductId: string | number, observaciones: string) => void;
   clearCart: () => void;
   getTotal: () => number;
   getItemCount: () => number;
@@ -28,40 +29,57 @@ export const useCartStore = create<CartState>((set, get) => ({
 
   addItem: (producto, observaciones) => {
     const { items } = get();
-    const existingIndex = items.findIndex((i) => i.producto.id === producto.id);
+    const obsNormalizada = (observaciones || '').trim();
+
+    // Si ya existe exactamente el mismo producto con las mismas modificaciones, agrupamos
+    const existingIndex = items.findIndex(
+      (i) => i.producto.id === producto.id && (i.observaciones || '').trim() === obsNormalizada
+    );
 
     if (existingIndex > -1) {
       const updated = [...items];
       updated[existingIndex].cantidad += 1;
-      if (observaciones) {
-        updated[existingIndex].observaciones = observaciones;
-      }
       set({ items: updated });
     } else {
-      set({ items: [...items, { producto, cantidad: 1, observaciones }] });
+      const newItem: CartItem = {
+        id: `${producto.id}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        producto,
+        cantidad: 1,
+        observaciones: obsNormalizada || undefined,
+      };
+      set({ items: [...items, newItem] });
     }
   },
 
-  removeItem: (productoId) => {
-    set({ items: get().items.filter((i) => i.producto.id !== productoId) });
-  },
-
-  updateCantidad: (productoId, cantidad) => {
-    if (cantidad <= 0) {
-      get().removeItem(productoId);
-      return;
-    }
+  removeItem: (idOrProductId) => {
     set({
-      items: get().items.map((i) =>
-        i.producto.id === productoId ? { ...i, cantidad } : i
+      items: get().items.filter(
+        (i) => i.id !== idOrProductId && i.producto.id !== idOrProductId
       ),
     });
   },
 
-  updateObservaciones: (productoId, observaciones) => {
+  updateCantidad: (idOrProductId, cantidad) => {
+    if (cantidad <= 0) {
+      get().removeItem(idOrProductId);
+      return;
+    }
     set({
       items: get().items.map((i) =>
-        i.producto.id === productoId ? { ...i, observaciones } : i
+        i.id === idOrProductId || i.producto.id === idOrProductId
+          ? { ...i, cantidad }
+          : i
+      ),
+    });
+  },
+
+  updateObservaciones: (idOrProductId, observaciones) => {
+    const obsNormalizada = (observaciones || '').trim();
+    set({
+      items: get().items.map((i) =>
+        i.id === idOrProductId || i.producto.id === idOrProductId
+          ? { ...i, observaciones: obsNormalizada || undefined }
+          : i
       ),
     });
   },
@@ -79,3 +97,4 @@ export const useCartStore = create<CartState>((set, get) => ({
     return get().items.reduce((sum, item) => sum + item.cantidad, 0);
   },
 }));
+

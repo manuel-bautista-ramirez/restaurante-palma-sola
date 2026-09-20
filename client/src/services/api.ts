@@ -74,6 +74,77 @@ export interface ItemPagoInput {
   referencia?: string;
 }
 
+export interface PagoRegistrado {
+  id: number;
+  cuenta_id: number;
+  cajero_id: number;
+  cajero_nombre?: string;
+  cajero_usuario?: string;
+  metodo_pago: 'efectivo' | 'tarjeta' | 'transferencia' | string;
+  monto: number;
+  efectivo_recibido?: number;
+  cambio?: number;
+  referencia?: string | null;
+  fecha_pago: string;
+}
+
+export interface ItemCuenta {
+  id: number;
+  pedido_id: number;
+  producto_id: number;
+  producto_nombre: string;
+  codigo?: string;
+  cantidad: number;
+  precio_unitario: number;
+  observaciones?: string | null;
+  estado_item?: string;
+}
+
+export interface Cuenta {
+  id: number;
+  mesa_id: number;
+  mesa_numero: number;
+  pedido_id: number;
+  subtotal: number;
+  descuento: number;
+  total: number;
+  estado: 'abierta' | 'pre_cuenta' | 'pagada' | string;
+  fecha_apertura: string;
+  fecha_cierre?: string | null;
+  mesero_id?: number;
+  mesero_nombre?: string;
+  mesero_usuario?: string;
+  pedido_fecha?: string;
+  items?: ItemCuenta[];
+  pagos?: PagoRegistrado[];
+}
+
+async function handleResponse<T>(response: Response, defaultError: string): Promise<T> {
+  let data: any = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 || (response.status === 403 && data?.error?.toLowerCase().includes('token'))) {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+      }
+    }
+
+    const message = data?.message || data?.error || defaultError;
+    throw new Error(message);
+  }
+
+  return data as T;
+}
+
 export const api = {
   // Autenticación y Tokens
   setToken(token: string) {
@@ -126,9 +197,7 @@ export const api = {
     const response = await fetch(`${API_URL}/mesas`, {
       headers: this.getAuthHeaders(),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar mesas');
-    return data;
+    return handleResponse<Mesa[]>(response, 'Error al cargar mesas');
   },
 
   async updateEstadoMesa(id: number, estado: Mesa['estado']): Promise<void> {
@@ -137,10 +206,7 @@ export const api = {
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ estado }),
     });
-    if (!response.ok) {
-      const data = await response.json();
-      throw new Error(data.message || 'Error al actualizar estado de la mesa');
-    }
+    await handleResponse<void>(response, 'Error al actualizar estado de la mesa');
   },
 
   // Productos
@@ -148,9 +214,7 @@ export const api = {
     const response = await fetch(`${API_URL}/productos`, {
       headers: this.getAuthHeaders(),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar productos');
-    return data;
+    return handleResponse<Producto[]>(response, 'Error al cargar productos');
   },
 
   // Pedidos
@@ -163,9 +227,7 @@ export const api = {
     const response = await fetch(`${API_URL}/pedidos?${params.toString()}`, {
       headers: this.getAuthHeaders(),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar comandas');
-    return data;
+    return handleResponse<Pedido[]>(response, 'Error al cargar comandas');
   },
 
   async crearPedido(mesa_id: number, items: ItemComandaInput[], idempotencyKey?: string): Promise<Pedido> {
@@ -174,8 +236,7 @@ export const api = {
       headers: this.getAuthHeaders(idempotencyKey),
       body: JSON.stringify({ mesa_id, items }),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al registrar comanda');
+    const data = await handleResponse<{ pedido: Pedido }>(response, 'Error al registrar comanda');
     return data.pedido;
   },
 
@@ -185,38 +246,29 @@ export const api = {
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ estado }),
     });
-    if (!response.ok) {
-      const data = await response.json();
-      throw new Error(data.message || 'Error al actualizar ítem');
-    }
+    await handleResponse<void>(response, 'Error al actualizar ítem');
   },
 
   // Cuentas y Pagos
-  async getCuentas(): Promise<any[]> {
+  async getCuentas(): Promise<Cuenta[]> {
     const response = await fetch(`${API_URL}/cuentas`, {
       headers: this.getAuthHeaders(),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar cuentas');
-    return data;
+    return handleResponse<Cuenta[]>(response, 'Error al cargar cuentas');
   },
 
-  async getCuentaById(id: number): Promise<any> {
+  async getCuentaById(id: number): Promise<Cuenta> {
     const response = await fetch(`${API_URL}/cuentas/${id}`, {
       headers: this.getAuthHeaders(),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar cuenta');
-    return data;
+    return handleResponse<Cuenta>(response, 'Error al cargar cuenta');
   },
 
-  async getCuentaByMesaId(mesaId: number): Promise<any> {
+  async getCuentaByMesaId(mesaId: number): Promise<Cuenta> {
     const response = await fetch(`${API_URL}/cuentas/mesa/${mesaId}`, {
       headers: this.getAuthHeaders(),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al cargar cuenta de la mesa');
-    return data;
+    return handleResponse<Cuenta>(response, 'Error al cargar cuenta de la mesa');
   },
 
   async procesarPago(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
@@ -225,8 +277,6 @@ export const api = {
       headers: this.getAuthHeaders(idempotencyKey),
       body: JSON.stringify({ cuenta_id, pagos }),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Error al procesar el pago');
-    return data;
+    return handleResponse<any>(response, 'Error al procesar el pago');
   }
 };

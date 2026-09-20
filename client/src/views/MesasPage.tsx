@@ -2,12 +2,14 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
 import { useTableStore } from '@/stores/tableStore';
 import { useToastStore } from '@/stores/toastStore';
 import { socketService } from '@/services/socket';
 import { api, type Mesa, type Pedido } from '@/services/api';
 import { Icon } from '@iconify/react';
+import { ObservacionesTags } from '@/components/ui/ObservacionesTags';
 
 const ESTADOS_CONFIG: Record<
   Mesa['estado'],
@@ -226,7 +228,9 @@ export default function MesasPage() {
                     </div>
                     <p className="text-xs font-black text-white truncate">{item.cantidad}x {item.producto_nombre}</p>
                     {item.observaciones && (
-                      <p className="text-[10px] text-amber-300 truncate font-medium">Nota: {item.observaciones}</p>
+                      <div className="mt-0.5">
+                        <ObservacionesTags observaciones={item.observaciones} size="xs" />
+                      </div>
                     )}
                   </div>
 
@@ -264,8 +268,18 @@ export default function MesasPage() {
             </div>
           </div>
 
-          {/* Filtros de Estado */}
-          <div className="flex flex-wrap gap-1.5 bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800">
+          {/* Controles: Filtros de Estado y Acceso Rápido a Historial */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/caja?tab=historial"
+              className="px-3.5 py-2 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 shadow-md cursor-pointer group"
+            >
+              <Icon icon="solar:history-bold" className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
+              <span>Historial y Aclaraciones</span>
+            </Link>
+
+            {/* Filtros de Estado */}
+            <div className="flex flex-wrap gap-1.5 bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800">
             {[
               { id: 'todos', label: 'Todas', count: contadores.todos, icon: 'solar:layers-minimalistic-bold' },
               { id: 'disponible', label: 'Libres', count: contadores.disponible, icon: 'solar:check-circle-bold' },
@@ -293,6 +307,7 @@ export default function MesasPage() {
                 </span>
               </button>
             ))}
+            </div>
           </div>
         </div>
 
@@ -512,9 +527,9 @@ export default function MesasPage() {
                           </span>
                         </div>
                         {item.observaciones && (
-                          <p className="text-[10px] text-amber-300 mt-1 truncate font-medium pl-8">
-                            Nota: {item.observaciones}
-                          </p>
+                          <div className="mt-1 pl-8">
+                            <ObservacionesTags observaciones={item.observaciones} size="xs" />
+                          </div>
                         )}
                         <div className="flex items-center gap-2 mt-1 pl-8">
                           <span className="text-[10px] text-slate-500 uppercase font-bold flex items-center gap-1">

@@ -7,6 +7,7 @@ import { api, type Pedido } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { useToastStore } from '@/stores/toastStore';
 import { Icon } from '@iconify/react';
+import ObservacionesTags from '@/components/ui/ObservacionesTags';
 
 interface KdsPageProps {
   areaOverride?: 'cocina' | 'bar';
@@ -293,9 +294,8 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                           </div>
 
                           {item.observaciones && (
-                            <div className="p-2 bg-amber-950/40 border border-amber-800/50 rounded-xl text-[11px] text-amber-300 font-semibold flex items-start gap-1.5">
-                              <Icon icon="solar:notes-bold" className="w-3.5 h-3.5 shrink-0 text-amber-400 mt-0.5" />
-                              <span>{item.observaciones}</span>
+                            <div className="mt-1">
+                              <ObservacionesTags observaciones={item.observaciones} size="sm" />
                             </div>
                           )}
 
@@ -369,9 +369,9 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                   {item.producto_nombre}
                                 </p>
                                 {item.observaciones && (
-                                  <p className="text-[10px] text-amber-300 mt-0.5 font-medium">
-                                    Nota: {item.observaciones}
-                                  </p>
+                                  <div className="mt-1">
+                                    <ObservacionesTags observaciones={item.observaciones} size="xs" />
+                                  </div>
                                 )}
                               </div>
                             </div>
