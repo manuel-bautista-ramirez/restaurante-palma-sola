@@ -3,8 +3,9 @@ import { io, Socket } from 'socket.io-client';
 // Detectar la IP actual de forma dinámica
 const getSocketUrl = () => {
   if (typeof window !== 'undefined') {
-    // Always use localhost to avoid network connectivity issues
-    return 'http://localhost:3001';
+    // Use the current hostname to support both localhost and network access
+    const hostname = window.location.hostname;
+    return `http://${hostname}:3001`;
   }
   return (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_WS_URL) || 'http://localhost:3001';
 };

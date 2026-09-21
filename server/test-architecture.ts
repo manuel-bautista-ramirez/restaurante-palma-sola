@@ -12,10 +12,10 @@ let totalTests = 0;
 function assert(condition: boolean, testName: string) {
     totalTests++;
     if (condition) {
-        console.log(`  ✅ [PASS] ${testName}`);
+        console.log(`   [PASS] ${testName}`);
         passedTests++;
     } else {
-        console.error(`  ❌ [FAIL] ${testName}`);
+        console.error(`  [FAIL] ${testName}`);
         process.exitCode = 1;
     }
 }

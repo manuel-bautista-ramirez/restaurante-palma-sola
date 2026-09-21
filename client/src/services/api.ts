@@ -1,9 +1,10 @@
 const getApiUrl = () => {
   if (typeof window !== 'undefined') {
-    // Always use localhost for API to avoid network connectivity issues
-    return 'http://localhost:3001/api';
+    // Use relative path to leverage Next.js rewrites proxy
+    // This works for both localhost and network access
+    return '/api';
   }
-  return (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || 'http://localhost:3001/api';
+  return (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || '/api';
 };
 const API_URL = getApiUrl();
 
