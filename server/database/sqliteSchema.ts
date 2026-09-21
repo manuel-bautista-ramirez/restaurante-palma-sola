@@ -136,14 +136,19 @@ export const initSqliteSchema = (db: Database.Database): void => {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             mesa_id INTEGER NOT NULL,
             pedido_id INTEGER NOT NULL UNIQUE,
+            pedido_ids TEXT,
             subtotal REAL NOT NULL,
             descuento REAL DEFAULT 0,
             total REAL NOT NULL,
-            estado TEXT CHECK(estado IN ('abierta', 'pre_cuenta', 'pagada')) DEFAULT 'abierta',
+            estado TEXT CHECK(estado IN ('abierta', 'pre_cuenta', 'pendiente_confirmacion', 'pagada')) DEFAULT 'abierta',
             fecha_apertura DATETIME DEFAULT CURRENT_TIMESTAMP,
             fecha_cierre DATETIME,
+            mesero_id INTEGER,
+            cajero_id INTEGER,
             FOREIGN KEY (mesa_id) REFERENCES mesas(id) ON DELETE RESTRICT,
-            FOREIGN KEY (pedido_id) REFERENCES pedidos(id) ON DELETE CASCADE
+            FOREIGN KEY (pedido_id) REFERENCES pedidos(id) ON DELETE CASCADE,
+            FOREIGN KEY (mesero_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+            FOREIGN KEY (cajero_id) REFERENCES usuarios(id) ON DELETE SET NULL
         );
         CREATE INDEX IF NOT EXISTS idx_cuentas_mesa ON cuentas(mesa_id);
         CREATE INDEX IF NOT EXISTS idx_cuentas_pedido ON cuentas(pedido_id);
@@ -223,5 +228,70 @@ export const initSqliteSchema = (db: Database.Database): void => {
         if (!tsErr.message.includes('duplicate column')) {
             console.error('Error al agregar timestamps:', tsErr.message);
         }
+    }
+
+    // Migración: agregar estado 'pendiente_confirmacion' y columnas mesero_id, cajero_id a cuentas
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='cuentas'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql) {
+            // Migrar CHECK constraint para incluir 'pendiente_confirmacion'
+            if (!tableInfo.sql.includes('pendiente_confirmacion')) {
+                console.log('🔄 Migrando tabla cuentas para incluir estado pendiente_confirmacion...');
+                db.exec(`
+                    PRAGMA foreign_keys = OFF;
+                    CREATE TABLE cuentas_migrated (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        mesa_id INTEGER NOT NULL,
+                        pedido_id INTEGER NOT NULL UNIQUE,
+                        subtotal REAL NOT NULL,
+                        descuento REAL DEFAULT 0,
+                        total REAL NOT NULL,
+                        estado TEXT CHECK(estado IN ('abierta', 'pre_cuenta', 'pendiente_confirmacion', 'pagada')) DEFAULT 'abierta',
+                        fecha_apertura DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        fecha_cierre DATETIME,
+                        mesero_id INTEGER,
+                        cajero_id INTEGER,
+                        FOREIGN KEY (mesa_id) REFERENCES mesas(id) ON DELETE RESTRICT,
+                        FOREIGN KEY (pedido_id) REFERENCES pedidos(id) ON DELETE CASCADE,
+                        FOREIGN KEY (mesero_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+                        FOREIGN KEY (cajero_id) REFERENCES usuarios(id) ON DELETE SET NULL
+                    );
+                    INSERT INTO cuentas_migrated (id, mesa_id, pedido_id, subtotal, descuento, total, estado, fecha_apertura, fecha_cierre)
+                        SELECT id, mesa_id, pedido_id, subtotal, descuento, total, estado, fecha_apertura, fecha_cierre FROM cuentas;
+                    DROP TABLE cuentas;
+                    ALTER TABLE cuentas_migrated RENAME TO cuentas;
+                    CREATE INDEX IF NOT EXISTS idx_cuentas_mesa ON cuentas(mesa_id);
+                    CREATE INDEX IF NOT EXISTS idx_cuentas_pedido ON cuentas(pedido_id);
+                    CREATE INDEX IF NOT EXISTS idx_cuentas_estado ON cuentas(estado);
+                    PRAGMA foreign_keys = ON;
+                `);
+                console.log('✅ Migración de cuentas completada exitosamente.');
+            } else {
+                // Solo agregar columnas si no existen
+                try {
+                    db.exec("ALTER TABLE cuentas ADD COLUMN mesero_id INTEGER");
+                } catch (e: any) {
+                    if (!e.message.includes('duplicate column')) {
+                        console.error('Error al agregar mesero_id:', e.message);
+                    }
+                }
+                try {
+                    db.exec("ALTER TABLE cuentas ADD COLUMN cajero_id INTEGER");
+                } catch (e: any) {
+                    if (!e.message.includes('duplicate column')) {
+                        console.error('Error al agregar cajero_id:', e.message);
+                    }
+                }
+                try {
+                    db.exec("ALTER TABLE cuentas ADD COLUMN pedido_ids TEXT");
+                } catch (e: any) {
+                    if (!e.message.includes('duplicate column')) {
+                        console.error('Error al agregar pedido_ids:', e.message);
+                    }
+                }
+            }
+        }
+    } catch (cuentasErr: any) {
+        console.error('Error durante migración de cuentas:', cuentasErr.message);
     }
 };

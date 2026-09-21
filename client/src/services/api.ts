@@ -255,6 +255,28 @@ export const api = {
     return data;
   },
 
+  async procesarPagoPendiente(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
+    const response = await fetch(`${API_URL}/pagos/procesar-pendiente`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(idempotencyKey),
+      body: JSON.stringify({ cuenta_id, pagos }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al procesar el pago pendiente');
+    return data;
+  },
+
+  async confirmarPago(cuenta_id: number): Promise<any> {
+    const response = await fetch(`${API_URL}/pagos/confirmar`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ cuenta_id }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al confirmar el pago');
+    return data;
+  },
+
   async marcarEntregado(pedidoId: number, itemId: number): Promise<void> {
     const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/entregar`, {
       method: 'PATCH',

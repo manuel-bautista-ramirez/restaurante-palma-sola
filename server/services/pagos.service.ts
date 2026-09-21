@@ -12,6 +12,96 @@ export class PagosService {
         return ok(pagos);
     }
 
+    async procesarPagoPendiente(cuenta_id: number, mesero_id: number, pagos: ItemPagoDTO[]): Promise<Result<{
+        cuenta: any;
+        pagos: PagoEntity[];
+    }, AppError>> {
+        if (!pagos || pagos.length === 0) {
+            return err(new BadRequestError('Debe registrar al menos un método de pago.'));
+        }
+
+        const cuenta = await this.pagosRepo.findCuentaById(cuenta_id);
+        if (!cuenta) {
+            return err(new NotFoundError(`La cuenta #${cuenta_id} no existe.`));
+        }
+
+        if (cuenta.estado === 'pagada' || cuenta.estado === 'pendiente_confirmacion') {
+            return err(new BadRequestError('Esta cuenta ya está siendo procesada o ha sido liquidada.'));
+        }
+
+        const totalCuenta = parseFloat(cuenta.total as any);
+        const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
+
+        if (sumaPagos < totalCuenta - 0.001) {
+            return err(new BadRequestError(
+                `El monto total abonado ($${sumaPagos.toFixed(2)}) no cubre el saldo de la cuenta ($${totalCuenta.toFixed(2)}).`
+            ));
+        }
+
+        try {
+            const pagosRegistrados = await this.pagosRepo.procesarPagoPendiente(
+                cuenta,
+                mesero_id,
+                pagos
+            );
+
+            eventBus.emitEvent('pago:pendiente', {
+                cuentaId: cuenta_id,
+                mesaId: cuenta.mesa_id,
+                total: cuenta.total,
+                pagos: pagosRegistrados,
+                meseroId: mesero_id
+            });
+
+            eventBus.emitEvent('mesa:estado_cambiado', {
+                mesaId: cuenta.mesa_id,
+                estado: 'esperando_pago'
+            });
+
+            return ok({
+                cuenta: { ...cuenta, estado: 'pendiente_confirmacion' },
+                pagos: pagosRegistrados
+            });
+        } catch (dbErr: any) {
+            return err(dbErr);
+        }
+    }
+
+    async confirmarPago(cuenta_id: number, cajero_id: number): Promise<Result<{
+        cuenta: any;
+    }, AppError>> {
+        const cuenta = await this.pagosRepo.findCuentaById(cuenta_id);
+        if (!cuenta) {
+            return err(new NotFoundError(`La cuenta #${cuenta_id} no existe.`));
+        }
+
+        if (cuenta.estado !== 'pendiente_confirmacion') {
+            return err(new BadRequestError('La cuenta no está pendiente de confirmación.'));
+        }
+
+        try {
+            const cuentaActualizada = await this.pagosRepo.confirmarPago(cuenta_id, cajero_id);
+
+            eventBus.emitEvent('pago:confirmado', {
+                cuentaId: cuenta_id,
+                mesaId: cuenta.mesa_id,
+                total: cuenta.total,
+                cajeroId: cajero_id
+            });
+
+            eventBus.emitEvent('mesa:estado_cambiado', {
+                mesaId: cuenta.mesa_id,
+                estado: 'disponible'
+            });
+
+            return ok({
+                cuenta: cuentaActualizada
+            });
+        } catch (dbErr: any) {
+            return err(dbErr);
+        }
+    }
+
     async procesarPago(cuenta_id: number, cajero_id: number, pagos: ItemPagoDTO[]): Promise<Result<{
         cuenta: any;
         pagos: PagoEntity[];
@@ -29,7 +119,10 @@ export class PagosService {
             return err(new BadRequestError('Esta cuenta ya ha sido liquidada previamente.'));
         }
 
-        const totalCuenta = parseFloat(cuenta.total as any);
+        // Obtener el total consolidado de todas las cuentas de la mesa
+        const todasLasCuentas = await this.pagosRepo.findCuentasByMesaId(cuenta.mesa_id);
+        const totalCuenta = todasLasCuentas.reduce((sum, c) => sum + Number(c.total), 0);
+
         const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
 
         if (sumaPagos < totalCuenta - 0.001) {

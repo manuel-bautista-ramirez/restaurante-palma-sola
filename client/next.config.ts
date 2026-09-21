@@ -3,7 +3,7 @@ import path from 'path';
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
-  allowedDevOrigins: ['192.168.1.15', '26.197.133.80'],
+  allowedDevOrigins: ['192.168.1.9', '192.168.1.4', '192.168.1.15', '26.197.133.80'],
   turbopack: {
     root: path.resolve(__dirname, '..'),
   },
@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/api/:path*',
-        destination: 'http://192.168.1.15:3001/api/:path*',
+        destination: 'http://192.168.1.9:3001/api/:path*',
       },
     ];
   },

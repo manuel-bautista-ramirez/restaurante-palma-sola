@@ -12,5 +12,10 @@ export const procesarPagoSchema = z.object({
     pagos: z.array(itemPagoSchema).min(1, 'Debe registrar al menos un método de pago')
 });
 
+export const confirmarPagoSchema = z.object({
+    cuenta_id: z.number({ message: 'El ID de la cuenta debe ser numérico' }).int().positive('El ID de la cuenta debe ser positivo')
+});
+
 export type ItemPagoDTO = z.infer<typeof itemPagoSchema>;
 export type ProcesarPagoDTO = z.infer<typeof procesarPagoSchema>;
+export type ConfirmarPagoDTO = z.infer<typeof confirmarPagoSchema>;

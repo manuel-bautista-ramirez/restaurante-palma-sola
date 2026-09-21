@@ -9,6 +9,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
                 'http://localhost:5173',
                 'http://localhost:5174',
                 'http://localhost:3000',
+                'http://192.168.1.9:3000',  // Red local actual
                 'http://192.168.1.15:3000',  // Red local (LAN)
                 'http://26.197.133.80:3000', // Red Hamachi
             ],
@@ -74,6 +75,16 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     // 4. Cuando se procesa un pago
     eventBus.onEvent('pago:procesado', (data) => {
         io.emit('pago_procesado', data);
+    });
+
+    // 5. Cuando se confirma un pago por el cajero
+    eventBus.onEvent('pago:confirmado', (data) => {
+        io.emit('pago_confirmado', data);
+    });
+
+    // 6. Cuando se procesa un pago pendiente por el mesero
+    eventBus.onEvent('pago:pendiente', (data) => {
+        io.emit('pago_pendiente', data);
     });
 
     // ==========================================
