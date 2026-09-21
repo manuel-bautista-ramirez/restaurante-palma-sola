@@ -68,6 +68,7 @@ export default function MesasPage() {
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [modalMesa, setModalMesa] = useState<Mesa | null>(null);
+  const [currentTime, setCurrentTime] = useState(Date.now());
 
   const cargarPedidos = useCallback(async () => {
     try {
@@ -81,6 +82,8 @@ export default function MesasPage() {
   useEffect(() => {
     loadMesas();
     cargarPedidos();
+
+    const timerInterval = setInterval(() => setCurrentTime(Date.now()), 5000);
 
     const handleMesaActualizada = (data: { mesaId: number; estado: Mesa['estado'] }) => {
       updateMesaLocal(data.mesaId, data.estado);
@@ -112,6 +115,7 @@ export default function MesasPage() {
     socketService.on('comanda_creada', handleComandaCreada);
 
     return () => {
+      clearInterval(timerInterval);
       socketService.off('estado_mesa_actualizado', handleMesaActualizada);
       socketService.off('pago_procesado', handlePagoProcesado);
       socketService.off('item_estado_actualizado', handleItemActualizado);
@@ -225,6 +229,35 @@ export default function MesasPage() {
     ? pedidos.find((p) => p.mesa_id === modalMesa.id && p.estado !== 'cancelado')
     : null;
 
+  // --- HELPERS PARA TIEMPO ---
+  const parseDate = (fechaStr: string): number => {
+    if (!fechaStr) return 0;
+    let safeStr = fechaStr;
+    if (fechaStr.length === 19 && fechaStr.includes(' ') && !fechaStr.includes('T')) {
+      safeStr = fechaStr.replace(' ', 'T') + 'Z';
+    }
+    return new Date(safeStr).getTime();
+  };
+
+  const getTimeSince = (fecha?: string | null): { label: string; seconds: number } => {
+    if (!fecha) return { label: '0 seg', seconds: 0 };
+    const diffMs = Math.max(0, currentTime - parseDate(fecha));
+    const totalSeg = Math.floor(diffMs / 1000);
+    if (totalSeg < 60) return { label: `${totalSeg} seg`, seconds: totalSeg };
+    const min = Math.floor(totalSeg / 60);
+    if (min < 60) return { label: `${min} min`, seconds: totalSeg };
+    const hrs = Math.floor(min / 60);
+    const remMin = min % 60;
+    return { label: `${hrs}h ${remMin}m`, seconds: totalSeg };
+  };
+
+  const getTimeColor = (seconds: number) => {
+    if (seconds < 600) return 'text-emerald-400';
+    if (seconds < 1200) return 'text-amber-400';
+    return 'text-rose-400';
+  };
+  // ---------------------------
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar />
@@ -270,6 +303,16 @@ export default function MesasPage() {
                         {item.observaciones && (
                           <p className="text-[10px] text-amber-300 truncate font-medium">Nota: {item.observaciones}</p>
                         )}
+                        {/* Indicador de tiempo esperando en barra */}
+                        {item.fecha_listo && (() => {
+                          const t = getTimeSince(item.fecha_listo);
+                          return (
+                            <span className={`text-[9px] font-semibold flex items-center gap-0.5 mt-0.5 ${getTimeColor(t.seconds)}`}>
+                              <Icon icon="solar:clock-circle-bold" className="w-2.5 h-2.5" />
+                              Esperando hace {t.label}
+                            </span>
+                          );
+                        })()}
                       </div>
 
                       <button

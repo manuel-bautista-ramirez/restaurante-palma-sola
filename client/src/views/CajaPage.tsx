@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import { api, type ItemPagoInput } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
+import { useAuthStore } from '@/stores/authStore';
 import { Icon } from '@iconify/react';
 
 interface Cuenta {
@@ -47,6 +48,7 @@ export default function CajaPage() {
   const [procesando, setProcesando] = useState(false);
   const [ticketFinal, setTicketFinal] = useState<any | null>(null);
   const { addToast } = useToastStore();
+  const { user } = useAuthStore();
 
   const abrirModalCobro = async (cuenta: Cuenta) => {
     try {
@@ -301,7 +303,7 @@ export default function CajaPage() {
                   className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
                 >
                   <Icon icon="solar:card-transfer-bold" className="w-5 h-5" />
-                  <span>Procesar Pago</span>
+                  <span>{user?.rol === 'mesero' ? 'Procesar Cobro' : 'Confirmar Pago'}</span>
                 </button>
               </div>
             ))}
@@ -499,7 +501,7 @@ export default function CajaPage() {
               className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
             >
               <Icon icon="solar:check-circle-bold" className="w-5 h-5" />
-              <span>{procesando ? 'Liquidando Cuenta...' : 'Confirmar y Cobrar'}</span>
+              <span>{procesando ? 'Procesando...' : (user?.rol === 'mesero' ? 'Procesar Cobro' : 'Confirmar Pago')}</span>
             </button>
           </div>
         </div>

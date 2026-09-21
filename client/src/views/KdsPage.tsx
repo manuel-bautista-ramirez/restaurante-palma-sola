@@ -173,7 +173,10 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     const totalSeg = Math.floor(diffMs / 1000);
     if (totalSeg < 60) return { label: `${totalSeg} seg`, seconds: totalSeg };
     const min = Math.floor(totalSeg / 60);
-    return { label: `${min} min`, seconds: totalSeg };
+    if (min < 60) return { label: `${min} min`, seconds: totalSeg };
+    const hrs = Math.floor(min / 60);
+    const remMin = min % 60;
+    return { label: `${hrs}h ${remMin}m`, seconds: totalSeg };
   };
 
   // Formato para diferencia entre 2 timestamps
@@ -183,7 +186,10 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     const totalSeg = Math.floor(diffMs / 1000);
     if (totalSeg < 60) return { label: `${totalSeg} seg`, seconds: totalSeg };
     const min = Math.floor(totalSeg / 60);
-    return { label: `${min} min`, seconds: totalSeg };
+    if (min < 60) return { label: `${min} min`, seconds: totalSeg };
+    const hrs = Math.floor(min / 60);
+    const remMin = min % 60;
+    return { label: `${hrs}h ${remMin}m`, seconds: totalSeg };
   };
 
   // Color de alerta según segundos
