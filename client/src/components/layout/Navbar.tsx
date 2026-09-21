@@ -66,6 +66,7 @@ export default function Navbar() {
                 width={40}
                 height={40}
                 className="w-full h-full object-contain"
+                style={{ width: 'auto', height: 'auto' }}
               />
             </div>
             <div>

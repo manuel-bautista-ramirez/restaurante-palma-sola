@@ -27,6 +27,8 @@ export interface PagoEntity {
 export interface IPagosRepository {
     findAll(): Promise<any[]>;
     findCuentaById(id: number): Promise<CuentaEntity | null>;
+    findCuentasByMesaId(mesa_id: number): Promise<CuentaEntity[]>;
+    findPagosByMesaId(mesa_id: number): Promise<PagoEntity[]>;
     procesarPagoPendiente(
         cuenta: CuentaEntity,
         mesero_id: number,

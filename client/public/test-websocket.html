@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test WebSocket</title>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+</head>
+<body>
+    <h1>Test WebSocket Restaurante Palma Sola</h1>
+    <div id="status">Desconectado</div>
+    <div id="messages"></div>
+
+    <script>
+        const statusDiv = document.getElementById('status');
+        const messagesDiv = document.getElementById('messages');
+
+        function addMessage(msg) {
+            const p = document.createElement('p');
+            p.textContent = msg;
+            messagesDiv.appendChild(p);
+        }
+
+        const socket = io('http://localhost:3001', {
+            path: '/ws',
+            transports: ['websocket'],
+            reconnectionAttempts: 3
+        });
+
+        socket.on('connect', () => {
+            statusDiv.textContent = 'Conectado: ' + socket.id;
+            statusDiv.style.color = 'green';
+            addMessage('Conectado al WebSocket');
+        });
+
+        socket.on('welcome', (data) => {
+            addMessage('Bienvenida: ' + data.message);
+        });
+
+        socket.on('disconnect', () => {
+            statusDiv.textContent = 'Desconectado';
+            statusDiv.style.color = 'red';
+            addMessage('Desconectado del WebSocket');
+        });
+
+        socket.on('connect_error', (error) => {
+            statusDiv.textContent = 'Error: ' + error.message;
+            statusDiv.style.color = 'red';
+            addMessage('Error de conexión: ' + error.message);
+        });
+    </script>
+</body>
+</html>

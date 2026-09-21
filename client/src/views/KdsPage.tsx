@@ -56,6 +56,10 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   useEffect(() => {
     cargarComandas();
 
+    // Unirse a la sala según el área
+    const sala = area === 'cocina' ? 'cocinero' : 'barman';
+    socketService.connect(sala);
+
     const timerInterval = setInterval(() => setCurrentTime(Date.now()), 5000);
     const eventName = area === 'cocina' ? 'comanda_cocina' : 'comanda_bar';
 
@@ -64,7 +68,8 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       cargarComandas();
     };
 
-    const handleItemActualizado = () => {
+    const handleItemActualizado = (data: any) => {
+      console.log('📡 Cliente recibió item_estado_actualizado:', data);
       cargarComandas();
     };
 
@@ -81,12 +86,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   const handleIniciarPreparacion = async (pedidoId: number, itemId: number) => {
     try {
       await api.updateItemEstado(pedidoId, itemId, 'en_preparacion');
-      addToast({
-        title: '🔥 Preparando...',
-        description: 'El platillo está en preparación',
-        type: 'info',
-        duration: 3000,
-      });
+      // Notificación viene del WebSocket via useSocketToasts
       await cargarComandas();
     } catch (err: any) {
       alert(err.message || 'Error al iniciar preparación');
@@ -96,13 +96,13 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   // Paso 3: Cocinero termina y marca como Servido (sin notificar aún)
   const handleServirOrden = async (pedidoId: number, itemId: number) => {
     try {
+      // Marcar este cambio como reciente para evitar notificación duplicada
+      if (typeof window !== 'undefined' && (window as any).markRecentChange) {
+        (window as any).markRecentChange(pedidoId, itemId);
+      }
+
       await api.updateItemEstado(pedidoId, itemId, 'servido');
-      addToast({
-        title: '🍽️ Orden Servida',
-        description: 'Ahora presiona “Notificar Mesero” para que pase a recoger',
-        type: 'info',
-        duration: 4000,
-      });
+      // Notificación viene del WebSocket via useSocketToasts
       await cargarComandas();
     } catch (err: any) {
       alert(err.message || 'Error al marcar como servido');
@@ -112,13 +112,13 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   // Paso 4: Notificar al mesero (servido → listo, dispara notificación)
   const handleNotificarMesero = async (pedidoId: number, itemId: number) => {
     try {
+      // Marcar este cambio como reciente para evitar notificación duplicada
+      if (typeof window !== 'undefined' && (window as any).markRecentChange) {
+        (window as any).markRecentChange(pedidoId, itemId);
+      }
+
       await api.updateItemEstado(pedidoId, itemId, 'listo');
-      addToast({
-        title: '🔔 ¡Mesero Notificado!',
-        description: 'El mesero fue avisado para pasar a recoger el platillo',
-        type: 'ready',
-        duration: 5000,
-      });
+      // Notificación viene del WebSocket via useSocketToasts
       await cargarComandas();
     } catch (err: any) {
       alert(err.message || 'Error al notificar al mesero');
@@ -127,6 +127,11 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
 
   const handleRevertirPreparacion = async (pedidoId: number, itemId: number) => {
     try {
+      // Marcar este cambio como reciente para evitar notificación duplicada
+      if (typeof window !== 'undefined' && (window as any).markRecentChange) {
+        (window as any).markRecentChange(pedidoId, itemId);
+      }
+
       await api.updateItemEstado(pedidoId, itemId, 'en_preparacion');
       addToast({
         title: 'Platillo regresado a Preparación',
@@ -139,6 +144,17 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       alert(err.message || 'Error al revertir estado');
     }
   };
+
+  // Exportar función para marcar cambios recientes (para uso externo)
+  if (typeof window !== 'undefined') {
+    (window as any).markRecentChange = (pedidoId: number, itemId: number) => {
+      // Esta función es definida en useSocketToasts
+      // Aquí solo la registramos si no existe
+      if (!(window as any).markRecentChange) {
+        console.warn('markRecentChange no está disponible. Asegúrate de usar useSocketToasts en esta página.');
+      }
+    };
+  }
 
   const getTiempoTranscurrido = (fechaCreacion?: string) => {
     if (!fechaCreacion) return { minutos: 0, color: 'text-emerald-400 border-emerald-500/40 bg-emerald-950/40' };

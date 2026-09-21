@@ -30,6 +30,17 @@ export class MySqlPagosRepository implements IPagosRepository {
         return rows as CuentaEntity[];
     }
 
+    async findPagosByMesaId(mesa_id: number): Promise<PagoEntity[]> {
+        const [rows] = await db.query<RowDataPacket[]>(`
+            SELECT p.*
+            FROM pagos p
+            JOIN cuentas c ON p.cuenta_id = c.id
+            WHERE c.mesa_id = ?
+            ORDER BY p.fecha_pago DESC
+        `, [mesa_id]);
+        return rows as PagoEntity[];
+    }
+
     async procesarPagoPendiente(
         cuenta: CuentaEntity,
         mesero_id: number,

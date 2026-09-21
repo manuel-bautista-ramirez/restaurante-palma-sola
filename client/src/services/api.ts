@@ -1,6 +1,7 @@
 const getApiUrl = () => {
   if (typeof window !== 'undefined') {
-    return `${window.location.protocol}//${window.location.hostname}:3001/api`;
+    // Always use localhost for API to avoid network connectivity issues
+    return 'http://localhost:3001/api';
   }
   return (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || 'http://localhost:3001/api';
 };
@@ -124,6 +125,7 @@ export const api = {
       'Content-Type': 'application/json',
     };
     if (token) {
+
       headers['Authorization'] = `Bearer ${token}`;
     }
     if (idempotencyKey) {

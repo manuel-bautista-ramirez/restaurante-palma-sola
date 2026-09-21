@@ -200,9 +200,8 @@ export default function CajaPage() {
       }
 
       if (user?.rol === 'mesero') {
-        // Mesero: procesar pago pendiente de confirmación para la primera cuenta
-        const pedidoIds = cuentaSeleccionada.pedido_ids.split(',').map(Number);
-        const res = await api.procesarPagoPendiente(pedidoIds[0], pagos, idempotencyKey);
+        // Mesero: procesar pago pendiente de confirmación para la cuenta
+        const res = await api.procesarPagoPendiente(cuentaSeleccionada.cuenta_id, pagos, idempotencyKey);
 
         addToast({
           title: `¡Pago Procesado! 💰`,
@@ -256,16 +255,8 @@ export default function CajaPage() {
 
     setProcesando(true);
     try {
-      // Confirmar pagos para todos los pedidos de la mesa
-      const pedidoIds = cuenta.pedido_ids.split(',').map(Number);
-      
-      for (const pedidoId of pedidoIds) {
-        try {
-          await api.confirmarPago(pedidoId);
-        } catch (err) {
-          console.error(`Error confirmando pago del pedido ${pedidoId}:`, err);
-        }
-      }
+      // Confirmar pago de la cuenta completa
+      await api.confirmarPago(cuenta.cuenta_id);
 
       // Actualizar estado de la mesa
       try {

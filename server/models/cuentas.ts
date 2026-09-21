@@ -1,6 +1,9 @@
 import db from '../config/db.js';
 import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
+// Función auxiliar para detectar si estamos usando SQLite
+const isSqlite = (db as any).db !== undefined;
+
 export const cuentasModel = {
     async getAll() {
         try {
@@ -21,7 +24,7 @@ export const cuentasModel = {
 
                 // Buscar si ya existe una cuenta abierta para la mesa
                 const [existente] = await db.query<RowDataPacket[]>(
-                    'SELECT id, estado, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != "pagada"',
+                    "SELECT id, estado, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
                     [ped.mesa_id]
                 );
 
@@ -60,7 +63,7 @@ export const cuentasModel = {
 
         // Consolidar cuentas por mesa_id - una sola cuenta por mesa con todos los pedidos
         const [rows] = await db.query<RowDataPacket[]>(`
-            SELECT 
+            SELECT
                 c.mesa_id,
                 m.numero AS mesa_numero,
                 MIN(c.id) AS cuenta_id,
@@ -68,7 +71,7 @@ export const cuentasModel = {
                 SUM(c.descuento) AS descuento,
                 SUM(c.total) AS total,
                 MIN(c.estado) AS estado,
-                GROUP_CONCAT(DISTINCT c.pedido_id) AS pedido_ids,
+                ${isSqlite ? "group_concat(DISTINCT c.pedido_ids)" : "GROUP_CONCAT(DISTINCT c.pedido_ids)"} AS pedido_ids,
                 MAX(u.nombre) AS mesero_nombre,
                 MAX(u2.nombre) AS cajero_nombre
             FROM cuentas c
@@ -81,7 +84,7 @@ export const cuentasModel = {
                   OR EXISTS (
                       SELECT 1
                       FROM detalle_pedido dp
-                      WHERE dp.pedido_id = c.pedido_id
+                      WHERE ',' || c.pedido_ids || ',' LIKE '%,' || dp.pedido_id || ',%'
                         AND dp.estado_item = 'entregado'
                   )
               )

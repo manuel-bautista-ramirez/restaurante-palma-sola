@@ -99,11 +99,10 @@ console.log('========================================\n');
 try {
   updateNextConfig(localIP);
   
-  // Iniciar Next.js con la IP específica detectada
-  // Esto mostrará la IP específica en ambas líneas
-  console.log(`🚀 Iniciando Next.js en IP: ${localIP}`);
-  
-  const nextProcess = spawn('npx', ['next', 'dev', '-p', '3000', '-H', localIP], {
+  // Iniciar Next.js escuchando en todas las interfaces (localhost + IP de red)
+  console.log(`🚀 Iniciando Next.js en localhost y IP: ${localIP}`);
+
+  const nextProcess = spawn('npx', ['next', 'dev', '-p', '3000', '-H', '0.0.0.0'], {
     stdio: 'inherit',
     shell: true
   });

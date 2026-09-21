@@ -125,9 +125,10 @@ export class PagosService {
 
         const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
 
+        // REQUERIR que el pago cubra el total consolidado de la mesa
         if (sumaPagos < totalCuenta - 0.001) {
             return err(new BadRequestError(
-                `El monto total abonado ($${sumaPagos.toFixed(2)}) no cubre el saldo de la cuenta ($${totalCuenta.toFixed(2)}).`
+                `El monto total abonado ($${sumaPagos.toFixed(2)}) no cubre el saldo total de la mesa ($${totalCuenta.toFixed(2)}).`
             ));
         }
 

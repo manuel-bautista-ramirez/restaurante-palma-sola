@@ -1,6 +1,7 @@
 import { MySqlMesasRepository } from '@/repositories/mysql/MySqlMesasRepository';
 import { MySqlPedidosRepository } from '@/repositories/mysql/MySqlPedidosRepository';
 import { MySqlPagosRepository } from '@/repositories/mysql/MySqlPagosRepository';
+import { SqlitePagosRepository } from '@/repositories/sqlite/SqlitePagosRepository';
 
 import { MesasService } from '@/services/mesas.service';
 import { PedidosService } from '@/services/pedidos.service';
@@ -18,7 +19,11 @@ export class DIContainer {
     // 1. Repositorios de Infraestructura
     readonly mesasRepository = new MySqlMesasRepository();
     readonly pedidosRepository = new MySqlPedidosRepository();
-    readonly pagosRepository = new MySqlPagosRepository();
+    
+    // Usar SQLite si está activo, si no MySQL
+    readonly pagosRepository = process.env.DB_CLIENT === 'sqlite' || (!process.env.NODE_ENV?.includes('production') && process.env.DB_CLIENT !== 'mysql')
+        ? new SqlitePagosRepository()
+        : new MySqlPagosRepository();
 
     // 2. Capa de Servicios de Aplicación (Inyección de Repositorios)
     readonly mesasService = new MesasService(this.mesasRepository);

@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS cuentas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     mesa_id INT NOT NULL,
     pedido_id INT NOT NULL UNIQUE,
+    pedido_ids TEXT DEFAULT NULL,
     subtotal DECIMAL(10,2) NOT NULL,
     descuento DECIMAL(10,2) DEFAULT 0,
     total DECIMAL(10,2) NOT NULL,
