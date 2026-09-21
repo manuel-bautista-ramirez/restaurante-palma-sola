@@ -84,35 +84,34 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4 py-8 relative overflow-hidden">
+    <div className="h-screen flex items-center justify-center bg-slate-950 px-4 relative overflow-hidden">
       {/* Luces de fondo decorativas */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-cyan-600/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      <Card className="max-w-md w-full p-8 shadow-2xl rounded-3xl border border-slate-800 bg-slate-900/90 backdrop-blur-2xl relative z-10 text-white">
+      <Card className="max-w-md w-full p-4 shadow-2xl rounded-2xl border border-slate-800 bg-slate-900/90 backdrop-blur-2xl relative z-10 text-white">
         {/* Cabecera de Marca */}
-        <div className="text-center mb-6">
-          <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-emerald-600 to-teal-400 mx-auto flex items-center justify-center shadow-xl shadow-emerald-500/30 mb-3">
-            <Icon icon="solar:palm-tree-bold" className="w-9 h-9 text-white" />
+        <div className="text-center mb-4">
+          <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-emerald-600 to-teal-400 mx-auto flex items-center justify-center shadow-xl shadow-emerald-500/30 mb-2">
+            <Icon icon="solar:palm-tree-bold" className="w-7 h-7 text-white" />
           </div>
-          <h1 className="text-2xl font-black tracking-tight text-white font-display">
-            Restaurante La Palma Sola
+          <h1 className="text-lg font-black tracking-tight text-blue-950 font-display">
+            Restaurante La Palma Sola 🌴 
           </h1>
-          <p className="text-xs text-slate-400 mt-1 font-medium">
+          <p className="text-[10px] text-slate-400 mt-0.5 font-medium">
             Terminal Inteligente POS & KDS Realtime
           </p>
         </div>
 
         {/* Sección de Autocompletado Rápido con Iconify para Pruebas en Desarrollo */}
-        <div className="mb-6 p-4 bg-slate-950/60 border border-slate-800 rounded-2xl">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-              <Icon icon="solar:bolt-bold" className="w-3.5 h-3.5 text-emerald-400" />
-              Acceso Rápido (Modo Dev)
+        <div className="p-3 bg-slate-950/60 border border-slate-800 rounded-xl mb-3">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1">
+              <Icon icon="solar:bolt-bold" className="w-3 h-3 text-emerald-400" />
+              Acceso Rápido
             </span>
-            <span className="text-[10px] text-slate-500 font-medium">Autocompletar con 1 clic</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             {TEST_USERS.map((u) => {
               const isSelected = usuario === u.usuario;
               return (
@@ -120,15 +119,15 @@ export default function Login() {
                   key={u.usuario}
                   type="button"
                   onClick={() => handleQuickSelect(u)}
-                  className={`flex items-center gap-2 p-2 rounded-xl text-left border text-xs font-bold transition-all duration-150 ${u.badgeColor} ${
+                  className={`flex flex-col items-center gap-1 p-2 rounded-lg text-center border text-[10px] font-bold transition-all duration-150 ${u.badgeColor} ${
                     isSelected ? 'ring-2 ring-emerald-400 shadow-md shadow-emerald-500/20' : ''
                   }`}
                   title={`Seleccionar ${u.nombre} (${u.rol})`}
                 >
-                  <Icon icon={u.icon} className="w-4 h-4 shrink-0" />
-                  <div className="truncate">
-                    <p className="leading-tight truncate font-extrabold">{u.nombre}</p>
-                    <p className="text-[9px] opacity-70 leading-tight font-medium">{u.rol}</p>
+                  <Icon icon={u.icon} className="w-5 h-5 shrink-0" />
+                  <div className="w-full">
+                    <p className="leading-tight font-extrabold text-[10px]">{u.nombre}</p>
+                    <p className="text-[8px] opacity-70 leading-tight font-medium">{u.rol}</p>
                   </div>
                 </button>
               );
@@ -137,40 +136,40 @@ export default function Login() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-rose-950/60 border border-rose-800 text-rose-300 text-xs font-semibold rounded-xl flex items-center gap-2">
-            <Icon icon="solar:danger-triangle-bold" className="w-4 h-4 shrink-0 text-rose-400" />
+          <div className="mb-2 p-1.5 bg-rose-950/60 border border-rose-800 text-rose-300 text-[10px] font-semibold rounded-lg flex items-center gap-1.5">
+            <Icon icon="solar:danger-triangle-bold" className="w-3 h-3 shrink-0 text-rose-400" />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-2">
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase tracking-wider">
+            <label className="block text-[9px] font-bold text-slate-300 mb-0.5 uppercase tracking-wider">
               Usuario
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                <Icon icon="solar:user-bold" className="w-4 h-4" />
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
+                <Icon icon="solar:user-bold" className="w-3.5 h-3.5" />
               </div>
               <input
                 id="usuario"
                 type="text"
                 value={usuario}
                 onChange={(e) => setUsuario(e.target.value)}
-                placeholder="admin, mesero1, cocinero1..."
+                placeholder="admin, mesero1..."
                 required
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 font-medium transition"
+                className="w-full pl-8 pr-2.5 py-1.5 bg-slate-950/70 border border-slate-800 rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium transition"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase tracking-wider">
+            <label className="block text-[9px] font-bold text-slate-300 mb-0.5 uppercase tracking-wider">
               Contraseña
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                <Icon icon="solar:lock-password-bold" className="w-4 h-4" />
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
+                <Icon icon="solar:lock-password-bold" className="w-3.5 h-3.5" />
               </div>
               <input
                 id="password"
@@ -179,29 +178,22 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 required
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 font-medium transition"
+                className="w-full pl-8 pr-2.5 py-1.5 bg-slate-950/70 border border-slate-800 rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium transition"
               />
             </div>
           </div>
 
-          <div className="pt-2">
+          <div className="pt-0.5">
             <Button
               type="submit"
               isLoading={isLoading}
-              className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-xl shadow-lg shadow-emerald-600/30 text-sm transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
+              className="w-full py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-md shadow-lg shadow-emerald-600/30 text-xs transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5"
             >
-              <Icon icon="solar:login-2-bold" className="w-4 h-4" />
+              <Icon icon="solar:login-2-bold" className="w-3.5 h-3.5" />
               Iniciar Sesión
             </Button>
           </div>
         </form>
-
-        <div className="mt-6 pt-4 border-t border-slate-800/80 text-center">
-          <p className="text-[11px] text-slate-400 flex items-center justify-center gap-1">
-            <Icon icon="solar:key-bold" className="w-3.5 h-3.5 text-emerald-400" />
-            Contraseña para testing: <code className="text-emerald-300 font-bold bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">palmasola123</code>
-          </p>
-        </div>
       </Card>
     </div>
   );
