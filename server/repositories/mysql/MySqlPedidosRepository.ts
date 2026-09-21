@@ -137,7 +137,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                 );
             }
 
-            await conn.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ?", [mesa_id]);
+            await conn.query("UPDATE mesas SET estado = 'ocupada' WHERE id = ?", [mesa_id]);
 
             // Sincronizar o crear cuenta abierta automáticamente para este pedido
             const [itemSumRows] = await conn.query<RowDataPacket[]>(
@@ -162,33 +162,81 @@ export class MySqlPedidosRepository implements IPedidosRepository {
     }
 
     async updateItemEstado(pedidoId: number, itemId: number, estado: string): Promise<boolean> {
+        // 'entregado' tiene su propio método dedicado: marcarEntregado()
+        if (estado === 'entregado') {
+            throw new BadRequestError("Use marcarEntregado() para establecer el estado 'entregado'.");
+        }
+
+        // Determinar qué campo de timestamp actualizar según el nuevo estado
+        let timestampField = '';
+        if (estado === 'en_preparacion') timestampField = ', fecha_inicio_preparacion = NOW()';
+        else if (estado === 'servido') timestampField = ', fecha_servido = NOW()';
+        else if (estado === 'listo') timestampField = ', fecha_listo = NOW()';
+
         const [result] = await db.query<ResultSetHeader>(
-            'UPDATE detalle_pedido SET estado_item = ? WHERE id = ? AND pedido_id = ?',
+            `UPDATE detalle_pedido SET estado_item = ?${timestampField} WHERE id = ? AND pedido_id = ?`,
             [estado, itemId, pedidoId]
         );
 
         if (result.affectedRows === 0) return false;
 
+        // Si se empieza a preparar un ítem, pasar pedido a 'en_preparacion' y mesa a 'en_proceso' (Preparando)
+        if (estado === 'en_preparacion') {
+            await db.query("UPDATE pedidos SET estado = 'en_preparacion' WHERE id = ? AND estado = 'pendiente'", [pedidoId]);
+            const [pedRows] = await db.query<RowDataPacket[]>('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
+            if (pedRows.length > 0) {
+                await db.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ? AND estado = 'ocupada'", [pedRows[0].mesa_id]);
+            }
+        }
+
+        // Items que aún no están listos para el mesero (pendiente o en preparación)
         const [pendientesPreparacion] = await db.query<RowDataPacket[]>(
-            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('listo', 'servido')",
+            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item IN ('pendiente', 'en_preparacion', 'servido')",
             [pedidoId]
         );
 
-        const [noServidos] = await db.query<RowDataPacket[]>(
-            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item != 'servido'",
+        // Items que ya fueron entregados a la mesa
+        const [noEntregados] = await db.query<RowDataPacket[]>(
+            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado')",
             [pedidoId]
         );
 
-        if (noServidos[0].total === 0) {
-            // Todos los platillos y bebidas fueron entregados a la mesa
+        if (noEntregados[0].total === 0) {
+            // Todos los platillos fueron entregados a la mesa
             await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
             const [pedRows] = await db.query<RowDataPacket[]>('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
                 await db.query("UPDATE mesas SET estado = 'servido' WHERE id = ?", [pedRows[0].mesa_id]);
             }
         } else if (pendientesPreparacion[0].total === 0) {
-            // Todos los platillos están listos en barra o pase esperando retiro
+            // Todos los platillos están listos en barra esperando al mesero
             await db.query("UPDATE pedidos SET estado = 'listo' WHERE id = ? AND estado != 'servido'", [pedidoId]);
+        }
+
+        return true;
+    }
+
+    async marcarEntregado(pedidoId: number, itemId: number): Promise<boolean> {
+        // Permite la transición listo / en_entrega → entregado
+        const [result] = await db.query<ResultSetHeader>(
+            "UPDATE detalle_pedido SET estado_item = 'entregado' WHERE id = ? AND pedido_id = ? AND estado_item IN ('listo', 'en_entrega')",
+            [itemId, pedidoId]
+        );
+
+        if (result.affectedRows === 0) return false;
+
+        // Si todos los ítems están entregados, marcar pedido/mesa como servido
+        const [noEntregados] = await db.query<RowDataPacket[]>(
+            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado', 'servido')",
+            [pedidoId]
+        );
+
+        if (noEntregados[0].total === 0) {
+            await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
+            const [pedRows] = await db.query<RowDataPacket[]>('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
+            if (pedRows.length > 0) {
+                await db.query("UPDATE mesas SET estado = 'servido' WHERE id = ?", [pedRows[0].mesa_id]);
+            }
         }
 
         return true;

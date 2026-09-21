@@ -51,7 +51,7 @@ export class PedidosService {
             eventBus.emitEvent('pedido:creado', { pedido: nuevoPedido });
             eventBus.emitEvent('mesa:estado_cambiado', {
                 mesaId: mesa_id,
-                estado: 'en_proceso',
+                estado: 'ocupada', // 'ocupada' = Pedido realizado, aún no preparando
                 mesaNumero: nuevoPedido.mesa_numero
             });
 
@@ -85,6 +85,15 @@ export class PedidosService {
             return err(new BadRequestError('No se pudo actualizar el estado del ítem.'));
         }
 
+        // Si el estado es 'en_preparacion', notificar cambio de estado de mesa a 'en_proceso' (Preparando)
+        if (nuevoEstado === 'en_preparacion' && pedido.mesa_id) {
+            eventBus.emitEvent('mesa:estado_cambiado', {
+                mesaId: pedido.mesa_id,
+                estado: 'en_proceso',
+                mesaNumero: pedido.mesa_numero
+            });
+        }
+
         eventBus.emitEvent('item:estado_cambiado', {
             pedidoId,
             itemId,
@@ -98,6 +107,68 @@ export class PedidosService {
             pedidoId,
             itemId,
             estado: nuevoEstado,
+            productoNombre: item.producto_nombre,
+            mesaNumero: pedido.mesa_numero
+        });
+    }
+
+    async marcarEntregado(pedidoId: number, itemId: number): Promise<Result<{
+        pedidoId: number;
+        itemId: number;
+        estado: string;
+        productoNombre?: string;
+        mesaNumero?: number;
+    }, AppError>> {
+        const pedidoResult = await this.getById(pedidoId);
+        if (pedidoResult.isErr()) {
+            return err(pedidoResult.error);
+        }
+
+        const pedido = pedidoResult.value;
+        const item = pedido.items?.find(i => i.id === itemId);
+
+        if (!item) {
+            return err(new NotFoundError(`Ítem #${itemId} no encontrado en el pedido #${pedidoId}.`));
+        }
+
+        if (item.estado_item !== 'listo' && item.estado_item !== 'en_entrega') {
+            return err(new BadRequestError(`El ítem debe estar en estado 'listo' o 'en_entrega' para poder entregarlo. Estado actual: '${item.estado_item}'.`));
+        }
+
+        const updated = await this.pedidosRepo.marcarEntregado(pedidoId, itemId);
+        if (!updated) {
+            return err(new BadRequestError('No se pudo marcar el ítem como entregado.'));
+        }
+
+        // Emitir evento para que el socket notifique a todos los clientes
+        eventBus.emitEvent('item:estado_cambiado', {
+            pedidoId,
+            itemId,
+            estado: 'entregado',
+            productoNombre: item.producto_nombre,
+            area: item.area,
+            mesaNumero: pedido.mesa_numero
+        });
+
+        // Verificar si todos los ítems fueron entregados para actualizar estado de mesa a 'servido'
+        const pedidoPostEntrega = await this.getById(pedidoId);
+        if (pedidoPostEntrega.isOk()) {
+            const noEntregados = (pedidoPostEntrega.value.items || []).filter(
+                (i: any) => i.estado_item !== 'entregado' && i.estado_item !== 'servido'
+            );
+            if (noEntregados.length === 0 && pedido.mesa_id) {
+                eventBus.emitEvent('mesa:estado_cambiado', {
+                    mesaId: pedido.mesa_id,
+                    estado: 'servido',
+                    mesaNumero: pedido.mesa_numero
+                });
+            }
+        }
+
+        return ok({
+            pedidoId,
+            itemId,
+            estado: 'entregado',
             productoNombre: item.producto_nombre,
             mesaNumero: pedido.mesa_numero
         });

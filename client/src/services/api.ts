@@ -53,7 +53,10 @@ export interface DetallePedido {
   cantidad: number;
   precio_unitario: number;
   observaciones?: string | null;
-  estado_item: 'pendiente' | 'en_preparacion' | 'listo' | 'servido';
+  estado_item: 'pendiente' | 'en_preparacion' | 'listo' | 'en_entrega' | 'servido' | 'entregado';
+  fecha_inicio_preparacion?: string | null;
+  fecha_servido?: string | null;
+  fecha_listo?: string | null;
 }
 
 export interface Pedido {
@@ -244,5 +247,16 @@ export const api = {
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al procesar el pago');
     return data;
-  }
+  },
+
+  async marcarEntregado(pedidoId: number, itemId: number): Promise<void> {
+    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/entregar`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      handleApiError(response, data, 'Error al marcar el ítem como entregado');
+    }
+  },
 };

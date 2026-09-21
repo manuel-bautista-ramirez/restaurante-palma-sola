@@ -175,23 +175,49 @@ export default function ComanderoPage() {
     }
   };
 
-  const handleServirItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
+  const handleLlevarItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
     try {
-      await api.updateItemEstado(pedidoId, itemId, 'servido');
+      await api.updateItemEstado(pedidoId, itemId, 'en_entrega');
       addToast({
-        title: `¡Platillo Servido! 🍽️`,
+        title: `🚶 Llevando a mesa`,
+        description: `${nombreProducto || 'Platillo'} retirado. En camino a comensales`,
+        type: 'info',
+        duration: 3500,
+      });
+      await cargarPedidoActivo();
+    } catch (err: any) {
+      addToast({
+        title: 'Error al cambiar estado',
+        description: err.message || 'No se pudo actualizar',
+        type: 'warning',
+        duration: 4000,
+      });
+    }
+  };
+
+  const handleEntregarItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
+    try {
+      await api.marcarEntregado(pedidoId, itemId);
+      addToast({
+        title: `¡Platillo Entregado! 🍽️`,
         description: `${nombreProducto || 'Platillo'} entregado a los comensales`,
         type: 'success',
         duration: 3500,
       });
       await cargarPedidoActivo();
     } catch (err: any) {
-      alert(err.message || 'Error al marcar como servido');
+      addToast({
+        title: 'Error al entregar',
+        description: err.message || 'No se pudo marcar el ítem como entregado',
+        type: 'warning',
+        duration: 4000,
+      });
     }
   };
 
   const itemsActivos = pedidoActivo?.items || [];
   const itemsListosCount = itemsActivos.filter((i) => i.estado_item === 'listo').length;
+  const itemsEnEntregaCount = itemsActivos.filter((i) => i.estado_item === 'en_entrega').length;
   const totalActivo = itemsActivos.reduce((sum, i) => sum + i.precio_unitario * i.cantidad, 0);
 
   const handleEnviarComanda = async () => {
@@ -265,7 +291,12 @@ export default function ComanderoPage() {
                   </span>
                   {itemsListosCount > 0 && (
                     <span className="text-[10px] bg-purple-500 text-white font-black px-1.5 py-0.2 rounded-full animate-pulse">
-                      ¡{itemsListosCount} listo!
+                      ¡{itemsListosCount} en barra!
+                    </span>
+                  )}
+                  {itemsEnEntregaCount > 0 && (
+                    <span className="text-[10px] bg-cyan-500 text-white font-black px-1.5 py-0.2 rounded-full animate-pulse">
+                      ¡{itemsEnEntregaCount} en camino!
                     </span>
                   )}
                 </button>
@@ -644,7 +675,12 @@ export default function ComanderoPage() {
                   </span>
                   {itemsListosCount > 0 && (
                     <span className="text-[10px] font-black text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-full border border-purple-500/40">
-                      ¡{itemsListosCount} listo para servir!
+                      ¡{itemsListosCount} en barra!
+                    </span>
+                  )}
+                  {itemsEnEntregaCount > 0 && (
+                    <span className="text-[10px] font-black text-cyan-300 bg-cyan-500/20 px-2 py-0.5 rounded-full border border-cyan-500/40 ml-1">
+                      ¡{itemsEnEntregaCount} en camino!
                     </span>
                   )}
                 </div>
@@ -703,25 +739,50 @@ export default function ComanderoPage() {
                           </div>
                         </div>
 
-                        {/* Estado y Acción de Servir */}
+                        {/* Estado y Acción de Entregar */}
                         <div className="shrink-0 flex flex-col items-end gap-1">
                           {item.estado_item === 'listo' ? (
-                            <button
-                              onClick={() => pedidoActivo && handleServirItem(pedidoActivo.id, item.id, item.producto_nombre)}
-                              className="py-1.5 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
-                              <span>Entregar</span>
-                            </button>
-                          ) : item.estado_item === 'servido' ? (
-                            <span className="px-2 py-0.5 rounded-lg bg-purple-950/60 text-purple-300 border border-purple-800/60 text-[10px] font-extrabold flex items-center gap-1">
-                              <Icon icon="solar:dish-bold" className="w-3 h-3" />
-                              Servido
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="text-[9px] font-black text-purple-300 uppercase bg-purple-950/80 border border-purple-500/50 px-2 py-0.5 rounded-md animate-pulse flex items-center gap-1">
+                                <Icon icon="solar:bell-bing-bold" className="w-3 h-3 text-purple-400" />
+                                Listo en barra
+                              </span>
+                              <button
+                                onClick={() => pedidoActivo && handleLlevarItem(pedidoActivo.id, item.id, item.producto_nombre)}
+                                className="py-1 px-3 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-xs rounded-xl shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Icon icon="solar:walking-round-bold" className="w-4 h-4" />
+                                <span>Llevar a Mesa</span>
+                              </button>
+                            </div>
+                          ) : item.estado_item === 'en_entrega' ? (
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="text-[9px] font-black text-cyan-300 uppercase bg-cyan-950/80 border border-cyan-500/50 px-2 py-0.5 rounded-md flex items-center gap-1 animate-pulse">
+                                <Icon icon="solar:walking-round-bold" className="w-3 h-3 text-cyan-400" />
+                                Llevando a mesa
+                              </span>
+                              <button
+                                onClick={() => pedidoActivo && handleEntregarItem(pedidoActivo.id, item.id, item.producto_nombre)}
+                                className="py-1 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
+                              >
+                                <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
+                                <span>Marcar Entregado</span>
+                              </button>
+                            </div>
+                          ) : item.estado_item === 'entregado' ? (
+                            <span className="px-2 py-0.5 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 text-[10px] font-extrabold flex items-center gap-1">
+                              <Icon icon="solar:check-read-bold" className="w-3 h-3" />
+                              Entregado
                             </span>
-                          ) : (
+                          ) : item.estado_item === 'en_preparacion' ? (
                             <span className="px-2 py-0.5 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-800/60 text-[10px] font-extrabold flex items-center gap-1">
                               <Icon icon="solar:fire-bold" className="w-3 h-3" />
-                              En Cocina/Bar
+                              Preparando
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-lg bg-blue-950/60 text-blue-300 border border-blue-800/60 text-[10px] font-extrabold flex items-center gap-1">
+                              <Icon icon="solar:notes-bold" className="w-3 h-3" />
+                              Pedido
                             </span>
                           )}
                         </div>

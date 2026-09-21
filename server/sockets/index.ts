@@ -5,7 +5,13 @@ import { eventBus } from '../core/events/eventBus.js';
 export function setupSockets(httpServer: HttpServer): SocketIOServer {
     const io = new SocketIOServer(httpServer, {
         cors: {
-            origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:3000'],
+            origin: [
+                'http://localhost:5173',
+                'http://localhost:5174',
+                'http://localhost:3000',
+                'http://192.168.1.15:3000',  // Red local (LAN)
+                'http://26.197.133.80:3000', // Red Hamachi
+            ],
             methods: ['GET', 'POST'],
             credentials: true
         }

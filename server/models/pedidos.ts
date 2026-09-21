@@ -95,7 +95,7 @@ export const pedidosModel = {
                 );
             }
 
-            await conn.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ?", [mesa_id]);
+            await conn.query("UPDATE mesas SET estado = 'ocupada' WHERE id = ?", [mesa_id]);
             await conn.commit();
             return pedidoId;
         } catch (err) {

@@ -55,6 +55,19 @@ export class PedidosController {
         }
     };
 
+    marcarEntregado = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const pedidoId = Number(req.params.pedidoId);
+            const itemId = Number(req.params.itemId);
+
+            const result = await this.pedidosService.marcarEntregado(pedidoId, itemId);
+            if (result.isErr()) return next(result.error);
+            res.json({ message: 'Ítem marcado como entregado.', ...result.value });
+        } catch (err) {
+            next(err);
+        }
+    };
+
     cancelar = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const result = await this.pedidosService.cancelar(Number(req.params.id));

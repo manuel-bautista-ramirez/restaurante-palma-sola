@@ -118,7 +118,10 @@ export const initSqliteSchema = (db: Database.Database): void => {
             cantidad INTEGER NOT NULL,
             precio_unitario REAL NOT NULL,
             observaciones TEXT,
-            estado_item TEXT CHECK(estado_item IN ('pendiente', 'en_preparacion', 'listo', 'servido')) DEFAULT 'pendiente',
+            estado_item TEXT CHECK(estado_item IN ('pendiente', 'en_preparacion', 'listo', 'en_entrega', 'servido', 'entregado')) DEFAULT 'pendiente',
+            fecha_inicio_preparacion DATETIME,
+            fecha_servido DATETIME,
+            fecha_listo DATETIME,
             FOREIGN KEY (pedido_id) REFERENCES pedidos(id) ON DELETE CASCADE,
             FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE RESTRICT
         );
@@ -166,4 +169,59 @@ export const initSqliteSchema = (db: Database.Database): void => {
         CREATE INDEX IF NOT EXISTS idx_pagos_cajero ON pagos(cajero_id);
         CREATE INDEX IF NOT EXISTS idx_pagos_metodo ON pagos(metodo_pago);
     `);
+
+    // Migración automática para detalle_pedido si no contiene 'en_entrega' en su CHECK constraint
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='detalle_pedido'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql && (!tableInfo.sql.includes("'en_entrega'") || !tableInfo.sql.includes("'entregado'"))) {
+            console.log('🔄 Migrando tabla detalle_pedido en SQLite para incluir estado_item "en_entrega" y "entregado"...');
+            db.exec(`
+                PRAGMA foreign_keys = OFF;
+                CREATE TABLE detalle_pedido_migrated (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    pedido_id INTEGER NOT NULL,
+                    producto_id INTEGER NOT NULL,
+                    cantidad INTEGER NOT NULL,
+                    precio_unitario REAL NOT NULL,
+                    observaciones TEXT,
+                    estado_item TEXT CHECK(estado_item IN ('pendiente', 'en_preparacion', 'listo', 'en_entrega', 'servido', 'entregado')) DEFAULT 'pendiente',
+                    fecha_inicio_preparacion DATETIME,
+                    fecha_servido DATETIME,
+                    fecha_listo DATETIME,
+                    FOREIGN KEY (pedido_id) REFERENCES pedidos(id) ON DELETE CASCADE,
+                    FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE RESTRICT
+                );
+                INSERT INTO detalle_pedido_migrated (id, pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item)
+                    SELECT id, pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item FROM detalle_pedido;
+                DROP TABLE detalle_pedido;
+                ALTER TABLE detalle_pedido_migrated RENAME TO detalle_pedido;
+                CREATE INDEX IF NOT EXISTS idx_detalle_pedido_pedido ON detalle_pedido(pedido_id);
+                CREATE INDEX IF NOT EXISTS idx_detalle_pedido_producto ON detalle_pedido(producto_id);
+                CREATE INDEX IF NOT EXISTS idx_detalle_pedido_estado ON detalle_pedido(estado_item);
+                PRAGMA foreign_keys = ON;
+            `);
+            console.log('✅ Migración de detalle_pedido completada exitosamente.');
+        }
+    } catch (migErr: any) {
+        console.error('Error durante migración de detalle_pedido:', migErr.message);
+    }
+
+    // Migración: agregar columnas de timestamps si no existen
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='detalle_pedido'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql && !tableInfo.sql.includes('fecha_inicio_preparacion')) {
+            console.log('🔄 Agregando columnas de timestamps a detalle_pedido...');
+            db.exec(`
+                ALTER TABLE detalle_pedido ADD COLUMN fecha_inicio_preparacion DATETIME;
+                ALTER TABLE detalle_pedido ADD COLUMN fecha_servido DATETIME;
+                ALTER TABLE detalle_pedido ADD COLUMN fecha_listo DATETIME;
+            `);
+            console.log('✅ Columnas de timestamps agregadas exitosamente.');
+        }
+    } catch (tsErr: any) {
+        // Las columnas ya existen, ignorar
+        if (!tsErr.message.includes('duplicate column')) {
+            console.error('Error al agregar timestamps:', tsErr.message);
+        }
+    }
 };

@@ -33,13 +33,16 @@ export function useSocketToasts() {
       });
     };
 
-    // 3. Notificación para Meseros cuando un plato o bebida está listo
+    // 3. Notificación SOLO para Meseros cuando un plato o bebida está listo para recoger
     const handleItemListo = (data: any) => {
+      // El servidor ya emite item_listo solo a la sala 'mesero',
+      // pero añadimos una guarda por si el usuario tiene rol mixto.
+      if (user.rol !== 'mesero' && user.rol !== 'administrador') return;
       addToast({
-        title: `¡Platillo Listo para Servir! 🔔`,
-        description: `${data.nombre} está listo para llevar a Mesa #${data.mesa_numero}`,
+        title: `🔔 ¡Pendiente a entregar!`,
+        description: `${data.nombre} listo en barra — Mesa #${data.mesa_numero}. ¡Entregar a comensales!`,
         type: 'ready',
-        duration: 7000,
+        duration: 8000,
       });
     };
 

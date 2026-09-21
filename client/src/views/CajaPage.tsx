@@ -21,6 +21,8 @@ interface Cuenta {
     producto_nombre: string;
     cantidad: number;
     precio_unitario: number;
+    estado_item?: string;
+    observaciones?: string | null;
   }>;
 }
 
@@ -65,11 +67,11 @@ export default function CajaPage() {
   const cargarCuentas = useCallback(async () => {
     try {
       const data = await api.getCuentas();
-      const activas = data.filter((c: any) => c.estado !== 'pagada');
-      setCuentas(activas);
+      // El backend ya filtra: solo cuentas con al menos un ítem 'entregado' y no pagadas
+      setCuentas(data);
 
       if (mesaIdParam) {
-        let encontrada = activas.find((c: any) => c.mesa_id === Number(mesaIdParam));
+        let encontrada = data.find((c: any) => c.mesa_id === Number(mesaIdParam));
         if (!encontrada) {
           try {
             encontrada = await api.getCuentaByMesaId(Number(mesaIdParam));
@@ -81,7 +83,7 @@ export default function CajaPage() {
         } else {
           addToast({
             title: `Mesa #${mesaIdParam}`,
-            description: 'No se encontró cuenta activa pendiente de cobro en esta mesa.',
+            description: 'No se encontró cuenta con ítems entregados en esta mesa.',
             type: 'warning',
             duration: 4000,
           });
@@ -222,48 +224,53 @@ export default function CajaPage() {
                     </div>
 
                     <span
-                      className={`text-[10px] font-extrabold px-2.5 py-1 rounded-xl border flex items-center gap-1 ${c.estado === 'pre_cuenta'
+                      className={`text-[10px] font-extrabold px-2.5 py-1 rounded-xl border flex items-center gap-1 ${
+                        c.estado === 'pre_cuenta'
                           ? 'bg-yellow-950/40 text-yellow-300 border-yellow-800/60'
                           : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
-                        }`}
+                      }`}
                     >
                       <Icon icon="solar:clock-circle-bold" className="w-3.5 h-3.5" />
-                      {c.estado === 'pre_cuenta' ? 'Pre-Cuenta Solicitada' : 'Abierta'}
+                      {c.estado === 'pre_cuenta' ? 'Pre-Cuenta' : '✅ Listo para Cobrar'}
                     </span>
                   </div>
 
                   {/* Desglose de platillos en la tarjeta de Caja */}
-                  {c.items && c.items.length > 0 && (
-                    <div className="my-2 p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-2xl">
-                      <div className="flex justify-between items-center text-[10px] font-black uppercase text-slate-400 pb-1.5 mb-1.5 border-b border-slate-800">
-                        <span className="flex items-center gap-1">
-                          <Icon icon="solar:notes-bold" className="w-3 h-3 text-emerald-400" />
-                          Consumo: {c.items.length} productos
-                        </span>
-                        <span className="font-mono text-emerald-400 font-bold">${Number(c.subtotal).toFixed(2)}</span>
-                      </div>
-                      <div className="max-h-28 overflow-y-auto space-y-1.5 scrollbar-thin pr-1">
-                        {c.items.map((it: any) => (
-                          <div key={it.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_6rem] items-center text-xs gap-3">
-                            <span className="w-11 text-center font-black text-white bg-slate-800 px-1.5 py-1 rounded text-[10px] font-display">
-                                {it.cantidad}x
-                            </span>
-                            <span className="text-slate-200 truncate">{it.producto_nombre}</span>
-                            <div className="text-right min-w-0">
-                              {it.cantidad > 1 && (
-                                <span className="text-[9px] text-slate-500 font-mono block">
-                                  ${Number(it.precio_unitario).toFixed(2)} c/u
-                                </span>
-                              )}
-                              <span className="text-slate-300 font-mono font-bold">
-                                ${(it.cantidad * it.precio_unitario).toFixed(2)}
+                  {c.items && c.items.length > 0 && (() => {
+                    const entregados = c.items.filter((it: any) => it.estado_item === 'entregado');
+                    if (entregados.length === 0) return null;
+                    return (
+                      <div className="my-2 p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-2xl">
+                        <div className="flex justify-between items-center text-[10px] font-black uppercase text-slate-400 pb-1.5 mb-1.5 border-b border-slate-800">
+                          <span className="flex items-center gap-1">
+                            <Icon icon="solar:check-read-bold" className="w-3 h-3 text-emerald-400" />
+                            Entregados: {entregados.length} producto(s)
+                          </span>
+                          <span className="font-mono text-emerald-400 font-bold">${Number(c.subtotal).toFixed(2)}</span>
+                        </div>
+                        <div className="max-h-28 overflow-y-auto space-y-1.5 scrollbar-thin pr-1">
+                          {entregados.map((it: any) => (
+                            <div key={it.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_6rem] items-center text-xs gap-3">
+                              <span className="w-11 text-center font-black text-white bg-slate-800 px-1.5 py-1 rounded text-[10px] font-display">
+                                  {it.cantidad}x
                               </span>
+                              <span className="text-slate-200 truncate">{it.producto_nombre}</span>
+                              <div className="text-right min-w-0">
+                                {it.cantidad > 1 && (
+                                  <span className="text-[9px] text-slate-500 font-mono block">
+                                    ${Number(it.precio_unitario).toFixed(2)} c/u
+                                  </span>
+                                )}
+                                <span className="text-slate-300 font-mono font-bold">
+                                  ${(it.cantidad * it.precio_unitario).toFixed(2)}
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* Desglose Económico */}
                   <div className="space-y-1 py-2 text-xs border-y border-slate-800/80 my-3">

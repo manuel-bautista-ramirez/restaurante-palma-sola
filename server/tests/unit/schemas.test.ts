@@ -34,7 +34,7 @@ describe('Validación de Esquemas Zod (DTOs)', () => {
 
     describe('cambiarEstadoItemSchema', () => {
         it('debe aceptar estados válidos', () => {
-            const estados = ['pendiente', 'en_preparacion', 'listo', 'servido'];
+            const estados = ['pendiente', 'en_preparacion', 'listo', 'en_entrega', 'servido'];
             for (const estado of estados) {
                 expect(cambiarEstadoItemSchema.safeParse({ estado }).success).toBe(true);
             }

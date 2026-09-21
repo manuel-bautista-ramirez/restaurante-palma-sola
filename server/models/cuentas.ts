@@ -42,10 +42,19 @@ export const cuentasModel = {
             console.error('Error sincronizando cuentas activas:', syncErr.message);
         }
 
+        // Solo devolver cuentas cuyo pedido tenga al menos un ítem 'entregado'
+        // (el mesero ya lo entregó a la mesa → listo para cobrar)
         const [rows] = await db.query<RowDataPacket[]>(`
             SELECT c.*, m.numero AS mesa_numero
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
+            WHERE c.estado != 'pagada'
+              AND EXISTS (
+                  SELECT 1
+                  FROM detalle_pedido dp
+                  WHERE dp.pedido_id = c.pedido_id
+                    AND dp.estado_item = 'entregado'
+              )
             ORDER BY c.id DESC
         `);
 
