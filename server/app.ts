@@ -16,13 +16,10 @@ const app = express();
 
 app.use(requestIdMiddleware);
 app.use(cors({
-    origin: [
-        'http://localhost:5173',
-        'http://localhost:5174',
-        'http://localhost:3000',
-        'http://192.168.1.15:3000',  // Red local (LAN)
-        'http://26.197.133.80:3000', // Red Hamachi
-    ],
+    origin: (origin, callback) => {
+        // Permitir cualquier origen para accesos desde tablets/teléfonos en la red local
+        callback(null, true);
+    },
     credentials: true
 }));
 app.use(express.json());
