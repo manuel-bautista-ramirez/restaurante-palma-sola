@@ -95,6 +95,12 @@ export default function ComanderoPage() {
     fetchProductos();
     cargarPedidoActivo();
 
+    // Cargar usuario actual
+    const userStr = localStorage.getItem('user');
+    if (userStr) {
+      setUser(JSON.parse(userStr));
+    }
+
     const handleUpdate = () => {
       cargarPedidoActivo();
     };
@@ -243,6 +249,30 @@ export default function ComanderoPage() {
       addToast({
         title: 'Error al entregar',
         description: err.message || 'No se pudo marcar el ítem como entregado',
+        type: 'warning',
+        duration: 4000,
+      });
+    }
+  };
+
+  const handleCancelarPedido = async (pedidoId: number) => {
+    if (!confirm('¿Estás seguro de cancelar este pedido completo? Esta acción no se puede deshacer.')) {
+      return;
+    }
+
+    try {
+      await api.cancelarPedido(pedidoId);
+      addToast({
+        title: 'Pedido Cancelado',
+        description: 'El pedido ha sido cancelado correctamente',
+        type: 'warning',
+        duration: 4000,
+      });
+      await cargarPedidoActivo();
+    } catch (err: any) {
+      addToast({
+        title: 'Error al cancelar',
+        description: err.message || 'No se pudo cancelar el pedido',
         type: 'warning',
         duration: 4000,
       });
@@ -712,20 +742,31 @@ export default function ComanderoPage() {
                     ${totalActivo.toFixed(2)}
                   </span>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-bold text-slate-400 block">
-                    Platillos: {itemsActivos.length}
-                  </span>
-                  {itemsListosCount > 0 && (
-                    <span className="text-[10px] font-black text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-full border border-purple-500/40">
-                      ¡{itemsListosCount} en barra!
-                    </span>
+                <div className="flex items-center gap-2">
+                  {user?.rol === 'administrador' && pedidoActivo && (
+                    <button
+                      onClick={() => handleCancelarPedido(pedidoActivo.id)}
+                      className="py-1.5 px-3 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs rounded-xl shadow-lg shadow-rose-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Icon icon="solar:close-circle-bold" className="w-3.5 h-3.5" />
+                      <span>Cancelar Pedido</span>
+                    </button>
                   )}
-                  {itemsEnEntregaCount > 0 && (
-                    <span className="text-[10px] font-black text-cyan-300 bg-cyan-500/20 px-2 py-0.5 rounded-full border border-cyan-500/40 ml-1">
-                      ¡{itemsEnEntregaCount} en camino!
+                  <div className="text-right">
+                    <span className="text-[10px] font-bold text-slate-400 block">
+                      Platillos: {itemsActivos.length}
                     </span>
-                  )}
+                    {itemsListosCount > 0 && (
+                      <span className="text-[10px] font-black text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-full border border-purple-500/40">
+                        ¡{itemsListosCount} en barra!
+                      </span>
+                    )}
+                    {itemsEnEntregaCount > 0 && (
+                      <span className="text-[10px] font-black text-cyan-300 bg-cyan-500/20 px-2 py-0.5 rounded-full border border-cyan-500/40 ml-1">
+                        ¡{itemsEnEntregaCount} en camino!
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
