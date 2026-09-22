@@ -8,7 +8,7 @@ export const cuentasModel = {
     async getAll() {
         try {
             // Sincronizar automáticamente cualquier pedido activo para que siempre tenga cuenta disponible
-            const [pedidosActivos] = await db.query<RowDataPacket[]>(`
+            const pedidosActivos = await db.query<RowDataPacket[]>(`
                 SELECT p.id AS pedido_id, p.mesa_id
                 FROM pedidos p
                 JOIN mesas m ON p.mesa_id = m.id
@@ -16,14 +16,25 @@ export const cuentasModel = {
             `);
 
             for (const ped of (pedidosActivos || [])) {
-                const [itemSumRows] = await db.query<RowDataPacket[]>(
+                const itemSumRows = await db.query<RowDataPacket[]>(
                     'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
                     [ped.pedido_id]
                 );
                 const subtotal = Number(itemSumRows[0]?.subtotal || 0);
 
+                // Primero verificar si el pedido ya está en alguna cuenta
+                const pedidoEnCuenta = await db.query<RowDataPacket[]>(
+                    "SELECT id, estado, pedido_ids FROM cuentas WHERE pedido_ids LIKE ?",
+                    [`%${ped.pedido_id}%`]
+                );
+
+                // Si el pedido ya está en una cuenta pagada, no hacer nada
+                if (pedidoEnCuenta.length > 0 && pedidoEnCuenta[0].estado === 'pagada') {
+                    continue;
+                }
+
                 // Buscar si ya existe una cuenta abierta para la mesa
-                const [existente] = await db.query<RowDataPacket[]>(
+                const existente = await db.query<RowDataPacket[]>(
                     "SELECT id, estado, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
                     [ped.mesa_id]
                 );
@@ -43,7 +54,7 @@ export const cuentasModel = {
                     }
 
                     // Recalcular total sumando todos los pedidos de la mesa
-                    const [allPedidos] = await db.query<RowDataPacket[]>(
+                    const allPedidos = await db.query<RowDataPacket[]>(
                         'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
                         [pedidoIds]
                     );
@@ -62,7 +73,7 @@ export const cuentasModel = {
         }
 
         // Consolidar cuentas por mesa_id - una sola cuenta por mesa con todos los pedidos
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT
                 c.mesa_id,
                 m.numero AS mesa_numero,
@@ -100,7 +111,7 @@ export const cuentasModel = {
             
             if (pedidoIdsArray.length === 0) return [];
 
-            const [allItems] = await db.query<RowDataPacket[]>(`
+            const allItems = await db.query<RowDataPacket[]>(`
                 SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
                 FROM detalle_pedido dp
                 JOIN productos pr ON dp.producto_id = pr.id
@@ -133,7 +144,7 @@ export const cuentasModel = {
     },
 
     async getById(id: number) {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT c.*, m.numero AS mesa_numero
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
@@ -143,7 +154,7 @@ export const cuentasModel = {
         if (rows.length === 0) return null;
         const cuenta = rows[0];
 
-        const [items] = await db.query<RowDataPacket[]>(`
+        const items = await db.query<RowDataPacket[]>(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
@@ -155,7 +166,7 @@ export const cuentasModel = {
     },
 
     async getByMesaId(mesaId: number) {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT c.*, m.numero AS mesa_numero
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
@@ -167,7 +178,7 @@ export const cuentasModel = {
         if (rows.length === 0) return null;
         const cuenta = rows[0];
 
-        const [items] = await db.query<RowDataPacket[]>(`
+        const items = await db.query<RowDataPacket[]>(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
@@ -183,7 +194,7 @@ export const cuentasModel = {
         try {
             await conn.beginTransaction();
 
-            const [items] = await conn.query<RowDataPacket[]>(
+            const items = await conn.query<RowDataPacket[]>(
                 'SELECT cantidad, precio_unitario FROM detalle_pedido WHERE pedido_id = ?',
                 [pedido_id]
             );
@@ -191,7 +202,7 @@ export const cuentasModel = {
             const subtotal = items.reduce((sum, i) => sum + (i.cantidad * i.precio_unitario), 0);
             const total = Math.max(0, subtotal - descuento);
 
-            const [existing] = await conn.query<RowDataPacket[]>(
+            const existing = await conn.query<RowDataPacket[]>(
                 'SELECT id FROM cuentas WHERE pedido_id = ?',
                 [pedido_id]
             );
@@ -204,7 +215,7 @@ export const cuentasModel = {
                     [subtotal, descuento, total, cuentaId]
                 );
             } else {
-                const [result] = await conn.query<ResultSetHeader>(
+                const result = await conn.query<ResultSetHeader>(
                     "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, ?, ?, 'pre_cuenta')",
                     [mesa_id, pedido_id, subtotal, descuento, total]
                 );

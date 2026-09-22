@@ -3,17 +3,17 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
 export const mesasModel = {
     async getAll() {
-        const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM mesas ORDER BY numero ASC');
+        const rows = await db.query<RowDataPacket[]>('SELECT * FROM mesas ORDER BY numero ASC');
         return rows;
     },
 
     async getById(id: number) {
-        const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM mesas WHERE id = ?', [id]);
+        const rows = await db.query<RowDataPacket[]>('SELECT * FROM mesas WHERE id = ?', [id]);
         return rows.length > 0 ? rows[0] : null;
     },
 
     async create(numero: number, capacidad: number) {
-        const [result] = await db.query<ResultSetHeader>(
+        const result = await db.query<ResultSetHeader>(
             'INSERT INTO mesas (numero, capacidad) VALUES (?, ?)',
             [numero, capacidad]
         );
@@ -21,7 +21,7 @@ export const mesasModel = {
     },
 
     async updateEstado(id: number, estado: string) {
-        const [result] = await db.query<ResultSetHeader>(
+        const result = await db.query<ResultSetHeader>(
             'UPDATE mesas SET estado = ? WHERE id = ?',
             [estado, id]
         );

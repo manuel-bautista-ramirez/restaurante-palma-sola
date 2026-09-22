@@ -3,7 +3,7 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
 export const pagosModel = {
     async getAll() {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT p.*, c.total AS cuenta_total, m.numero AS mesa_numero, u.nombre AS cajero_nombre
             FROM pagos p
             JOIN cuentas c ON p.cuenta_id = c.id
@@ -19,7 +19,7 @@ export const pagosModel = {
         try {
             await conn.beginTransaction();
 
-            const [cuentaRows] = await conn.query<RowDataPacket[]>(
+            const cuentaRows = await conn.query<RowDataPacket[]>(
                 'SELECT * FROM cuentas WHERE id = ?',
                 [cuenta_id]
             );
@@ -47,7 +47,7 @@ export const pagosModel = {
                     ? Math.max(0, efectivoRecibido - parseFloat(pago.monto))
                     : 0;
 
-                const [result] = await conn.query<ResultSetHeader>(
+                const result = await conn.query<ResultSetHeader>(
                     `INSERT INTO pagos (cuenta_id, cajero_id, metodo_pago, monto, efectivo_recibido, cambio, referencia)
                      VALUES (?, ?, ?, ?, ?, ?, ?)`,
                     [cuenta_id, cajero_id, pago.metodo_pago, pago.monto, efectivoRecibido, cambio, pago.referencia || null]
@@ -59,7 +59,7 @@ export const pagosModel = {
             await conn.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [cuenta.pedido_id]);
             await conn.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [cuenta.mesa_id]);
 
-            const [items] = await conn.query<RowDataPacket[]>(
+            const items = await conn.query<RowDataPacket[]>(
                 'SELECT producto_id, cantidad FROM detalle_pedido WHERE pedido_id = ?',
                 [cuenta.pedido_id]
             );
@@ -70,7 +70,7 @@ export const pagosModel = {
                     [item.cantidad, item.producto_id]
                 );
 
-                const [inv] = await conn.query<RowDataPacket[]>(
+                const inv = await conn.query<RowDataPacket[]>(
                     'SELECT id FROM inventario WHERE producto_id = ?',
                     [item.producto_id]
                 );

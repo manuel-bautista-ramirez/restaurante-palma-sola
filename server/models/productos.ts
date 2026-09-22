@@ -29,12 +29,12 @@ export const productosModel = {
 
         query += ' ORDER BY c.id ASC, p.nombre ASC';
 
-        const [rows] = await db.query<RowDataPacket[]>(query, params);
+        const rows = await db.query<RowDataPacket[]>(query, params);
         return rows;
     },
 
     async getById(id: number) {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT p.*, c.nombre AS categoria_nombre,
                    COALESCE(i.existencia_actual, 0) AS stock
             FROM productos p
@@ -50,7 +50,7 @@ export const productosModel = {
         try {
             await conn.beginTransaction();
 
-            const [result] = await conn.query<ResultSetHeader>(
+            const result = await conn.query<ResultSetHeader>(
                 `INSERT INTO productos (categoria_id, codigo, nombre, descripcion, precio, area, disponible)
                  VALUES (?, ?, ?, ?, ?, ?, TRUE)`,
                 [data.categoria_id, data.codigo, data.nombre, data.descripcion || null, data.precio, data.area]
@@ -74,7 +74,7 @@ export const productosModel = {
     },
 
     async update(id: number, data: any) {
-        const [result] = await db.query<ResultSetHeader>(
+        const result = await db.query<ResultSetHeader>(
             `UPDATE productos
              SET categoria_id = COALESCE(?, categoria_id),
                  nombre = COALESCE(?, nombre),
@@ -89,7 +89,7 @@ export const productosModel = {
     },
 
     async getCategorias() {
-        const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM categorias ORDER BY id ASC');
+        const rows = await db.query<RowDataPacket[]>('SELECT * FROM categorias ORDER BY id ASC');
         return rows;
     }
 };

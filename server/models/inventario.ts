@@ -3,7 +3,7 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
 export const inventarioModel = {
     async getAll() {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT i.*, p.nombre AS producto_nombre, p.codigo, p.precio, p.area,
                    c.nombre AS categoria_nombre,
                    CASE
@@ -24,7 +24,7 @@ export const inventarioModel = {
         try {
             await conn.beginTransaction();
 
-            const [result] = await conn.query<ResultSetHeader>(
+            const result = await conn.query<ResultSetHeader>(
                 'UPDATE inventario SET existencia_actual = existencia_actual + ? WHERE producto_id = ?',
                 [cantidad, productoId]
             );
@@ -33,7 +33,7 @@ export const inventarioModel = {
                 throw new Error('Producto no encontrado en inventario.');
             }
 
-            const [inv] = await conn.query<RowDataPacket[]>(
+            const inv = await conn.query<RowDataPacket[]>(
                 'SELECT id FROM inventario WHERE producto_id = ?',
                 [productoId]
             );
@@ -71,7 +71,7 @@ export const inventarioModel = {
                 );
             }
 
-            const [inv] = await conn.query<RowDataPacket[]>(
+            const inv = await conn.query<RowDataPacket[]>(
                 'SELECT id FROM inventario WHERE producto_id = ?',
                 [productoId]
             );
@@ -93,7 +93,7 @@ export const inventarioModel = {
     },
 
     async getMovimientos() {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT mi.*, i.producto_id, p.nombre AS producto_nombre, p.codigo
             FROM movimientos_inventario mi
             JOIN inventario i ON mi.inventario_id = i.id

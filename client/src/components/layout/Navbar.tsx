@@ -47,6 +47,12 @@ export default function Navbar() {
       icon: 'solar:cash-out-bold',
       roles: ['cajero', 'administrador', 'mesero'],
     },
+    {
+      label: 'Inventario',
+      path: '/inventario',
+      icon: 'solar:box-bold',
+      roles: ['administrador'],
+    },
   ];
 
   const visibleItems = mounted && user

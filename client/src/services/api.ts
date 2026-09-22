@@ -85,6 +85,32 @@ export interface ItemPagoInput {
   referencia?: string;
 }
 
+export interface InventarioItem {
+  id: number;
+  producto_id: number;
+  existencia_actual: number;
+  existencia_minima: number;
+  ultima_actualizacion: string;
+  producto_nombre: string;
+  codigo: string;
+  precio: number;
+  area: 'cocina' | 'bar';
+  categoria_nombre: string;
+  estado_stock: 'agotado' | 'bajo' | 'disponible';
+}
+
+export interface MovimientoInventario {
+  id: number;
+  inventario_id: number;
+  tipo_movimiento: 'entrada' | 'salida_venta' | 'salida_merma' | 'ajuste';
+  cantidad: number;
+  motivo?: string;
+  fecha: string;
+  producto_id: number;
+  producto_nombre: string;
+  codigo: string;
+}
+
 function handleApiError(response: Response, data: any, fallback: string): never {
   // El servidor usa { error: '...' } en 401/403 y { message: '...' } en otros errores
   const message = data?.message || data?.error || fallback;
@@ -289,5 +315,46 @@ export const api = {
       const data = await response.json();
       handleApiError(response, data, 'Error al marcar el ítem como entregado');
     }
+  },
+
+  // Inventario
+  async getInventario(): Promise<InventarioItem[]> {
+    const response = await fetch(`${API_URL}/inventario`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar inventario');
+    return data;
+  },
+
+  async restockInventario(productoId: number, cantidad: number, motivo?: string): Promise<any> {
+    const response = await fetch(`${API_URL}/inventario/${productoId}/restock`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ cantidad, motivo }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al actualizar stock');
+    return data;
+  },
+
+  async ajusteInventario(productoId: number, tipo: 'salida_merma' | 'ajuste', cantidad: number, motivo: string): Promise<any> {
+    const response = await fetch(`${API_URL}/inventario/${productoId}/ajuste`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ tipo, cantidad, motivo }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al registrar ajuste');
+    return data;
+  },
+
+  async getMovimientosInventario(): Promise<MovimientoInventario[]> {
+    const response = await fetch(`${API_URL}/inventario/movimientos`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar movimientos');
+    return data;
   },
 };

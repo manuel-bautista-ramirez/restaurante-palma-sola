@@ -41,6 +41,7 @@ export default function ComanderoPage() {
   // Modal de notas/observaciones
   const [productoNota, setProductoNota] = useState<Producto | null>(null);
   const [notaTexto, setNotaTexto] = useState('');
+  const [editandoItem, setEditandoItem] = useState<number | null>(null);
 
   const {
     items,
@@ -48,6 +49,7 @@ export default function ComanderoPage() {
     addItem,
     removeItem,
     updateCantidad,
+    updateObservaciones,
     clearCart,
     getTotal,
     getItemCount,
@@ -153,26 +155,55 @@ export default function ComanderoPage() {
 
   const handleAgregarConNota = () => {
     if (productoNota) {
-      addItem(productoNota, notaTexto.trim() || undefined);
-      setRecentlyAddedId(productoNota.id);
-      setBumpCart(true);
+      if (editandoItem !== null) {
+        // Editando nota de item existente
+        updateObservaciones(editandoItem, notaTexto.trim() || undefined);
+        addToast({
+          title: `Nota actualizada`,
+          description: `${productoNota.nombre}`,
+          type: 'info',
+          duration: 3000,
+        });
+        setEditandoItem(null);
+      } else {
+        // Agregando nuevo item con nota
+        addItem(productoNota, notaTexto.trim() || undefined);
+        setRecentlyAddedId(productoNota.id);
+        setBumpCart(true);
 
-      if (tabLateral === 'ordenado') {
-        setTabLateral('nuevo');
+        if (tabLateral === 'ordenado') {
+          setTabLateral('nuevo');
+        }
+
+        addToast({
+          title: `Agregado: ${productoNota.nombre}`,
+          description: `Con nota: "${notaTexto.trim()}"`,
+          type: 'info',
+          duration: 3000,
+        });
+
+        setTimeout(() => setRecentlyAddedId(null), 700);
+        setTimeout(() => setBumpCart(false), 350);
       }
-
-      addToast({
-        title: `Agregado: ${productoNota.nombre}`,
-        description: `Con nota: "${notaTexto.trim()}"`,
-        type: 'info',
-        duration: 3000,
-      });
 
       setProductoNota(null);
       setNotaTexto('');
-      setTimeout(() => setRecentlyAddedId(null), 700);
-      setTimeout(() => setBumpCart(false), 350);
     }
+  };
+
+  const handleEditarNota = (producto: Producto, productoId: number, notaActual?: string) => {
+    setProductoNota(producto);
+    setNotaTexto(notaActual || '');
+    setEditandoItem(productoId);
+  };
+
+  const agregarNotaRapida = (nota: string) => {
+    setNotaTexto((prev) => {
+      if (prev) {
+        return prev + (prev.endsWith(' ') ? '' : ', ') + nota;
+      }
+      return nota;
+    });
   };
 
   const handleLlevarItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
@@ -612,13 +643,22 @@ export default function ComanderoPage() {
                             </button>
                           </div>
 
-                          <button
-                            onClick={() => removeItem(item.producto.id)}
-                            className="text-slate-500 hover:text-rose-400 p-1 transition cursor-pointer"
-                            title="Eliminar item"
-                          >
-                            <Icon icon="solar:trash-bin-trash-bold" className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleEditarNota(item.producto, item.producto.id, item.observaciones)}
+                              className="text-slate-500 hover:text-amber-400 p-1 transition cursor-pointer"
+                              title="Editar nota"
+                            >
+                              <Icon icon="solar:notes-bold" className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => removeItem(item.producto.id)}
+                              className="text-slate-500 hover:text-rose-400 p-1 transition cursor-pointer"
+                              title="Eliminar item"
+                            >
+                              <Icon icon="solar:trash-bin-trash-bold" className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -821,17 +861,81 @@ export default function ComanderoPage() {
               </div>
             </div>
 
+            {/* Botones de acceso rápido */}
+            <div className="grid grid-cols-2 gap-2 mb-3">
+              <button
+                onClick={() => agregarNotaRapida('Sin cebolla')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:ban-circle-bold" className="w-3.5 h-3.5 text-rose-400" />
+                Sin cebolla
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Sin chile')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:ban-circle-bold" className="w-3.5 h-3.5 text-rose-400" />
+                Sin chile
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Poco picante')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:fire-bold" className="w-3.5 h-3.5 text-amber-400" />
+                Poco picante
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Muy picante')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:fire-bold" className="w-3.5 h-3.5 text-red-400" />
+                Muy picante
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Salsa aparte')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:cup-bold" className="w-3.5 h-3.5 text-cyan-400" />
+                Salsa aparte
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Término medio')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:timer-bold" className="w-3.5 h-3.5 text-emerald-400" />
+                Término medio
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Bien cocido')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5 text-emerald-400" />
+                Bien cocido
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Poco hielo')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:cup-hot-bold" className="w-3.5 h-3.5 text-blue-400" />
+                Poco hielo
+              </button>
+            </div>
+
             <textarea
               value={notaTexto}
               onChange={(e) => setNotaTexto(e.target.value)}
-              placeholder="Ej: Término medio, sin cebolla, salsa aparte, poco hielo..."
+              placeholder="Ej: Cambiar guarnición por papas, sin limón, extra salsa..."
               className="w-full h-24 p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none font-medium mb-4"
               autoFocus
             />
 
             <div className="flex gap-2">
               <button
-                onClick={() => setProductoNota(null)}
+                onClick={() => {
+                  setProductoNota(null);
+                  setNotaTexto('');
+                  setEditandoItem(null);
+                }}
                 className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
               >
                 Cancelar
@@ -840,7 +944,7 @@ export default function ComanderoPage() {
                 onClick={handleAgregarConNota}
                 className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs transition shadow-lg shadow-amber-600/20 cursor-pointer"
               >
-                Agregar a Comanda
+                {editandoItem !== null ? 'Actualizar Nota' : 'Agregar a Comanda'}
               </button>
             </div>
           </div>

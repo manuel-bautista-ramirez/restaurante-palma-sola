@@ -124,8 +124,10 @@ export default function MesasPage() {
   }, [loadMesas, updateMesaLocal, cargarPedidos]);
 
   const mesasFiltradas = mesas.filter((m) => {
+    if (!m) return false;
+    const estadoMesa = m.estado || 'disponible';
     if (filtroEstado === 'todos') return true;
-    return m.estado === filtroEstado;
+    return estadoMesa === filtroEstado;
   });
 
   const cambiarEstado = async (mesaId: number, nuevoEstado: Mesa['estado']) => {
@@ -217,11 +219,11 @@ export default function MesasPage() {
 
   const contadores = {
     todos: mesas.length,
-    disponible: mesas.filter((m) => m.estado === 'disponible').length,
-    ocupada: mesas.filter((m) => m.estado === 'ocupada').length,
-    en_proceso: mesas.filter((m) => m.estado === 'en_proceso').length,
-    servido: mesas.filter((m) => m.estado === 'servido').length,
-    esperando_pago: mesas.filter((m) => m.estado === 'esperando_pago').length,
+    disponible: mesas.filter((m) => m && (m.estado === 'disponible' || m.estado === null)).length,
+    ocupada: mesas.filter((m) => m && m.estado === 'ocupada').length,
+    en_proceso: mesas.filter((m) => m && m.estado === 'en_proceso').length,
+    servido: mesas.filter((m) => m && m.estado === 'servido').length,
+    esperando_pago: mesas.filter((m) => m && m.estado === 'esperando_pago').length,
   };
 
   // Pedido activo de la mesa seleccionada en modal (sólo si no está disponible/libre)
@@ -447,8 +449,9 @@ export default function MesasPage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {mesasFiltradas.map((mesa) => {
-              const config = ESTADOS_CONFIG[mesa.estado] || ESTADOS_CONFIG.disponible;
-              const pedidoMesa = mesa.estado === 'disponible'
+              const estadoMesa = mesa.estado || 'disponible';
+              const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
+              const pedidoMesa = estadoMesa === 'disponible'
                 ? null
                 : pedidos.find((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
               const itemsListosMesa = (pedidoMesa?.items || []).filter((i) => i.estado_item === 'listo');

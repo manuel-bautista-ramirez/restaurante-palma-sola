@@ -3,7 +3,7 @@ import { RowDataPacket } from 'mysql2';
 
 export const reportesModel = {
     async ventasDelDia() {
-        const [ventas] = await db.query<RowDataPacket[]>(`
+        const ventas = await db.query<RowDataPacket[]>(`
             SELECT
                 COUNT(DISTINCT c.id) AS total_cuentas,
                 COALESCE(SUM(p.monto), 0) AS total_ventas,
@@ -15,7 +15,7 @@ export const reportesModel = {
             WHERE DATE(p.fecha_pago) = CURDATE()
         `);
 
-        const [platillosServidos] = await db.query<RowDataPacket[]>(`
+        const platillosServidos = await db.query<RowDataPacket[]>(`
             SELECT COALESCE(SUM(dp.cantidad), 0) AS total_platillos
             FROM detalle_pedido dp
             JOIN pedidos ped ON dp.pedido_id = ped.id
@@ -23,7 +23,7 @@ export const reportesModel = {
               AND ped.estado != 'cancelado'
         `);
 
-        const [comandas] = await db.query<RowDataPacket[]>(`
+        const comandas = await db.query<RowDataPacket[]>(`
             SELECT COUNT(*) AS total_comandas
             FROM pedidos
             WHERE DATE(fecha_creacion) = CURDATE()
@@ -39,7 +39,7 @@ export const reportesModel = {
     },
 
     async ventasPorMetodo() {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT
                 metodo_pago,
                 COUNT(*) AS cantidad_transacciones,
@@ -53,7 +53,7 @@ export const reportesModel = {
     },
 
     async topProductos(limit: number) {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT
                 pr.id,
                 pr.codigo,
@@ -75,7 +75,7 @@ export const reportesModel = {
     },
 
     async cancelaciones() {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<RowDataPacket[]>(`
             SELECT
                 p.id AS pedido_id,
                 m.numero AS mesa_numero,

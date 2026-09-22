@@ -5,6 +5,9 @@ import AppProviders from '@/components/providers/AppProviders';
 export const metadata: Metadata = {
   title: 'Restaurante La Palma Sola — POS & KDS',
   description: 'Sistema integral de punto de venta, comandas y visualización de cocina en tiempo real',
+  icons: {
+    icon: '/favicon.svg',
+  },
 };
 
 export default function RootLayout({

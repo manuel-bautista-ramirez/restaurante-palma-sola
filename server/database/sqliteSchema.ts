@@ -251,6 +251,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
                         fecha_cierre DATETIME,
                         mesero_id INTEGER,
                         cajero_id INTEGER,
+                        pedido_ids TEXT,
                         FOREIGN KEY (mesa_id) REFERENCES mesas(id) ON DELETE RESTRICT,
                         FOREIGN KEY (pedido_id) REFERENCES pedidos(id) ON DELETE CASCADE,
                         FOREIGN KEY (mesero_id) REFERENCES usuarios(id) ON DELETE SET NULL,
@@ -293,5 +294,20 @@ export const initSqliteSchema = (db: Database.Database): void => {
         }
     } catch (cuentasErr: any) {
         console.error('Error durante migración de cuentas:', cuentasErr.message);
+    }
+
+    // Migración: corregir mesas con estado NULL
+    try {
+        const nullCount = db.prepare("SELECT COUNT(*) as count FROM mesas WHERE estado IS NULL").get() as { count: number };
+        console.log(`🔍 Verificando mesas con estado NULL: ${nullCount.count} encontradas`);
+        if (nullCount.count > 0) {
+            console.log(`🔄 Corrigiendo ${nullCount.count} mesas con estado NULL...`);
+            db.exec("UPDATE mesas SET estado = 'disponible' WHERE estado IS NULL");
+            console.log('✅ Mesas con estado NULL corregidas exitosamente.');
+        } else {
+            console.log('✅ No hay mesas con estado NULL (todas tienen estado válido)');
+        }
+    } catch (mesasErr: any) {
+        console.error('Error al corregir estados de mesas:', mesasErr.message);
     }
 };

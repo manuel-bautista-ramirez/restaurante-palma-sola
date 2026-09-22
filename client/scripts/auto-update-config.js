@@ -42,58 +42,32 @@ function getPreferredIP() {
 }
 
 function updateNextConfig(ip) {
-  const configPath = join(__dirname, '..', 'next.config.ts');
-  let configContent = readFileSync(configPath, 'utf-8');
-
-  // Extraer las IPs existentes
-  const allowedDevOriginsMatch = configContent.match(/allowedDevOrigins:\s*\[([^\]]+)\]/);
-  const existingIPs = allowedDevOriginsMatch 
-    ? allowedDevOriginsMatch[1].split(',').map(s => s.trim().replace(/'/g, ''))
-    : [];
-
-  // Agregar la nueva IP si no existe
-  if (!existingIPs.includes(ip)) {
-    existingIPs.push(ip);
-  }
-
-  // Mantener solo las últimas 5 IPs para no saturar
-  const recentIPs = existingIPs.slice(-5);
-
-  // Actualizar allowedDevOrigins
-  configContent = configContent.replace(
-    /allowedDevOrigins:\s*\[[^\]]+\]/,
-    `allowedDevOrigins: [${recentIPs.map(ip => `'${ip}'`).join(', ')}]`
-  );
-
-  // Actualizar el destino de la API
-  configContent = configContent.replace(
-    /destination:\s*'http:\/\/[^:]+:3001\/api\/:path\*'/,
-    `destination: 'http://${ip}:3001/api/:path*'`
-  );
-
-  writeFileSync(configPath, configContent, 'utf-8');
-  console.log(`✅ Configuración actualizada con IP: ${ip}`);
+  // No modificamos next.config.ts ya que usamos allowedDevOrigins: ['*']
+  // y el destination es localhost, que funciona correctamente
+  console.log(`✅ IP detectada: ${ip} (sin modificar next.config.ts)`);
 }
 
 const allIPs = getAllIPs();
 const preferredIP = getPreferredIP();
 const localIP = preferredIP ? preferredIP.address : 'localhost';
 
-console.log('\n========================================');
-console.log('🌴 RESTAURANTE LA PALMA SOLA');
-console.log('========================================');
-console.log('📡 IPs disponibles:');
-allIPs.forEach(ip => {
-  const indicator = ip === preferredIP ? '⭐ ' : '   ';
-  const type = ip.isVPN ? '🔒 VPN' : '📶 Red';
-  console.log(`${indicator}${type} (${ip.interface}): ${ip.address}`);
-});
-console.log('========================================');
-console.log(`⭐ IP recomendada: ${localIP}`);
-console.log(`🌐 Acceso local: http://localhost:3000`);
-console.log(`🌐 Acceso red:  http://${localIP}:3000`);
-console.log(`🔗 Backend API: http://${localIP}:3001/api`);
-console.log('========================================\n');
+console.log('\n');
+console.log('╔══════════════════════════════════════════════════════════════╗');
+console.log('║     🌴 RESTAURANTE LA PALMA SOLA - SERVIDOR INICIADO          ║');
+console.log('╚══════════════════════════════════════════════════════════════╝');
+console.log('');
+console.log('📡 IP DETECTADA:', localIP);
+console.log('');
+console.log('🌐 ACCESO DESDE OTROS DISPOSITIVOS:');
+console.log(`   http://${localIP}:3000`);
+console.log('');
+console.log('🌐 ACCESO LOCAL:');
+console.log('   http://localhost:3000');
+console.log('');
+console.log('🔗 BACKEND API:');
+console.log(`   http://${localIP}:3001/api`);
+console.log('');
+console.log('══════════════════════════════════════════════════════════════\n');
 
 // Actualizar la configuración automáticamente
 try {
