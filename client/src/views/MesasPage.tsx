@@ -607,7 +607,7 @@ export default function MesasPage() {
             {/* Cabecera del Modal */}
             <div className="flex justify-between items-start mb-4 pb-3 border-b border-slate-800">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-black text-xl font-display">
+                <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-black text-xl font-display">
                   #{modalMesa.numero}
                 </div>
                 <div>

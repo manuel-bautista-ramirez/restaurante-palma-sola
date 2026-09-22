@@ -92,7 +92,7 @@ export default function ReportesPage() {
         </div>
 
         {/* Selector de Período */}
-        <div className="flex bg-slate-950/80 p-1 rounded-2xl border border-slate-800 mb-6">
+        <div className="flex bg-slate-950/80 p-1 rounded-2xl border border-slate-800 mb-6 overflow-x-auto">
           {(Object.keys(PERIODO_CONFIG) as Periodo[]).map((periodo) => {
             const config = PERIODO_CONFIG[periodo];
             const isActive = periodoActivo === periodo;
@@ -100,14 +100,17 @@ export default function ReportesPage() {
               <button
                 key={periodo}
                 onClick={() => setPeriodoActivo(periodo)}
-                className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                className={`shrink-0 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                   isActive
                     ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
                     : 'text-slate-400 hover:text-white hover:bg-slate-900/50'
                 }`}
               >
-                <Icon icon={config.icon} className="w-4 h-4" />
-                <span>{config.label}</span>
+                <Icon icon={config.icon} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span className="hidden sm:inline">{config.label}</span>
+                <span className="sm:hidden">
+                  {periodo === 'dia' ? 'Hoy' : periodo === 'semana' ? 'Semana' : periodo === 'quincena' ? '15 Días' : 'Mes'}
+                </span>
               </button>
             );
           })}

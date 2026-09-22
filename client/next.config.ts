@@ -1,12 +1,8 @@
 import type { NextConfig } from 'next';
-import path from 'path';
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
-  allowedDevOrigins: ['*'], // Permitir cualquier origen en desarrollo
-  turbopack: {
-    root: path.resolve(__dirname, '..'),
-  },
+  allowedDevOrigins: [process.env.DEV_IP || 'localhost', '127.0.0.1'], // IP dinámica desde variable de entorno
   async rewrites() {
     return [
       {

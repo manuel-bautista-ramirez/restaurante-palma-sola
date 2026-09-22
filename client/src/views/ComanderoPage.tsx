@@ -470,43 +470,48 @@ export default function ComanderoPage() {
                       )}
                     </div>
 
-                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between mt-2">
-                      <span className="text-base font-black text-emerald-400 font-display">
-                        ${Number(prod.precio).toFixed(2)}
-                      </span>
+                    <div className="pt-2 border-t border-slate-800/80 flex flex-col gap-2 mt-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-base font-black text-emerald-400 font-display">
+                          ${Number(prod.precio).toFixed(2)}
+                        </span>
 
-                      <div className="flex items-center gap-1">
-                        {/* Botón Nota Especial */}
-                        <button
-                          onClick={() => {
-                            setProductoNota(prod);
-                            setNotaTexto('');
-                          }}
-                          className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-700 transition cursor-pointer"
-                          title="Agregar con nota especial"
-                        >
-                          <Icon icon="solar:notes-bold" className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          {/* Botón Nota Especial */}
+                          <button
+                            onClick={() => {
+                              setProductoNota(prod);
+                              setNotaTexto('');
+                            }}
+                            className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-700 transition cursor-pointer"
+                            title="Agregar con nota especial"
+                          >
+                            <Icon icon="solar:notes-bold" className="w-4 h-4" />
+                          </button>
 
-                        {/* Botón Pedir con Feedback Táctil */}
-                        <button
-                          onClick={() => handlePedir(prod)}
-                          className={`px-3 py-1.5 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition-all duration-200 cursor-pointer shadow-md ${
-                            isJustAdded
-                              ? 'bg-emerald-400 text-slate-950 scale-105 shadow-emerald-400/40 font-black'
-                              : cantidadEnOrden > 0
-                              ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
-                              : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
-                          }`}
-                        >
-                          <Icon
-                            icon={isJustAdded ? 'solar:check-circle-bold' : 'solar:add-circle-bold'}
-                            className={`w-4 h-4 ${isJustAdded ? 'text-slate-950 animate-bump' : ''}`}
-                          />
-                          <span>
-                            {isJustAdded ? '¡Agregado!' : cantidadEnOrden > 0 ? `Pedir (+${cantidadEnOrden})` : 'Pedir'}
-                          </span>
-                        </button>
+                          {/* Botón Pedir con Feedback Táctil */}
+                          <button
+                            onClick={() => handlePedir(prod)}
+                            className={`px-2 py-1.5 rounded-xl font-extrabold text-[10px] sm:text-xs flex items-center gap-1 transition-all duration-200 cursor-pointer shadow-md ${
+                              isJustAdded
+                                ? 'bg-emerald-400 text-slate-950 scale-105 shadow-emerald-400/40 font-black'
+                                : cantidadEnOrden > 0
+                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                            }`}
+                          >
+                            <Icon
+                              icon={isJustAdded ? 'solar:check-circle-bold' : 'solar:add-circle-bold'}
+                              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isJustAdded ? 'text-slate-950 animate-bump' : ''}`}
+                            />
+                            <span className="hidden sm:inline">
+                              {isJustAdded ? '¡Agregado!' : cantidadEnOrden > 0 ? `Pedir (+${cantidadEnOrden})` : 'Pedir'}
+                            </span>
+                            <span className="sm:hidden">
+                              {isJustAdded ? '¡+' : cantidadEnOrden > 0 ? `+${cantidadEnOrden}` : '+'}
+                            </span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>

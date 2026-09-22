@@ -42,9 +42,8 @@ function getPreferredIP() {
 }
 
 function updateNextConfig(ip) {
-  // No modificamos next.config.ts ya que usamos allowedDevOrigins: ['*']
-  // y el destination es localhost, que funciona correctamente
-  console.log(`✅ IP detectada: ${ip} (sin modificar next.config.ts)`);
+  // No modificamos el archivo, usamos variable de entorno
+  console.log(`✅ IP detectada: ${ip} (usando variable de entorno)`);
 }
 
 const allIPs = getAllIPs();
@@ -76,9 +75,16 @@ try {
   // Iniciar Next.js escuchando en todas las interfaces (localhost + IP de red)
   console.log(`🚀 Iniciando Next.js en localhost y IP: ${localIP}`);
 
+  // Usar variable de entorno dinámica para la IP
+  const env = {
+    ...process.env,
+    DEV_IP: localIP,
+  };
+
   const nextProcess = spawn('npx', ['next', 'dev', '-p', '3000', '-H', '0.0.0.0'], {
     stdio: 'inherit',
-    shell: true
+    shell: true,
+    env
   });
 
   nextProcess.on('error', (error) => {
