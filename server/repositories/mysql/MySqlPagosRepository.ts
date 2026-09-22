@@ -1,5 +1,4 @@
 import db from '@/config/db';
-import { RowDataPacket, ResultSetHeader } from 'mysql2';
 import {
     IPagosRepository,
     CuentaEntity,
@@ -9,7 +8,7 @@ import { ItemPagoDTO } from '@/schemas/pagos.schema';
 
 export class MySqlPagosRepository implements IPagosRepository {
     async findAll(): Promise<any[]> {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const [rows] = await db.query(`
             SELECT p.*, c.total AS cuenta_total, m.numero AS mesa_numero, u.nombre AS cajero_nombre
             FROM pagos p
             JOIN cuentas c ON p.cuenta_id = c.id
@@ -21,17 +20,17 @@ export class MySqlPagosRepository implements IPagosRepository {
     }
 
     async findCuentaById(id: number): Promise<CuentaEntity | null> {
-        const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM cuentas WHERE id = ?', [id]);
+        const [rows] = await db.query('SELECT * FROM cuentas WHERE id = ?', [id]);
         return rows.length > 0 ? (rows[0] as CuentaEntity) : null;
     }
 
     async findCuentasByMesaId(mesa_id: number): Promise<CuentaEntity[]> {
-        const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM cuentas WHERE mesa_id = ? AND estado != "pagada"', [mesa_id]);
+        const [rows] = await db.query('SELECT * FROM cuentas WHERE mesa_id = ? AND estado != "pagada"', [mesa_id]);
         return rows as CuentaEntity[];
     }
 
     async findPagosByMesaId(mesa_id: number): Promise<PagoEntity[]> {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const [rows] = await db.query(`
             SELECT p.*
             FROM pagos p
             JOIN cuentas c ON p.cuenta_id = c.id
@@ -63,7 +62,7 @@ export class MySqlPagosRepository implements IPagosRepository {
                     ? Math.max(0, efectivoRecibido - monto)
                     : 0;
 
-                const [result] = await conn.query<ResultSetHeader>(
+                const [result] = await conn.query(
                     `INSERT INTO pagos (cuenta_id, cajero_id, metodo_pago, monto, efectivo_recibido, cambio, referencia)
                      VALUES (?, ?, ?, ?, ?, ?, ?)`,
                     [cuenta.id, mesero_id, pago.metodo_pago, monto, efectivoRecibido, cambio, pago.referencia || null]
@@ -108,7 +107,7 @@ export class MySqlPagosRepository implements IPagosRepository {
             await conn.beginTransaction();
 
             // Obtener la cuenta (sin FOR UPDATE para compatibilidad con SQLite)
-            const [cuentaRows] = await conn.query<RowDataPacket[]>(
+            const [cuentaRows] = await conn.query(
                 'SELECT * FROM cuentas WHERE id = ?',
                 [cuenta_id]
             );
@@ -136,7 +135,7 @@ export class MySqlPagosRepository implements IPagosRepository {
             await conn.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [cuenta.mesa_id]);
 
             // Descontar inventario de todos los pedidos de la mesa
-            const [items] = await conn.query<RowDataPacket[]>(
+            const [items] = await conn.query(
                 'SELECT dp.producto_id, dp.cantidad FROM detalle_pedido dp JOIN pedidos p ON dp.pedido_id = p.id WHERE p.mesa_id = ?',
                 [cuenta.mesa_id]
             );
@@ -147,7 +146,7 @@ export class MySqlPagosRepository implements IPagosRepository {
                     [item.cantidad, item.producto_id]
                 );
 
-                const [invRows] = await conn.query<RowDataPacket[]>(
+                const [invRows] = await conn.query(
                     'SELECT id FROM inventario WHERE producto_id = ?',
                     [item.producto_id]
                 );
@@ -164,7 +163,7 @@ export class MySqlPagosRepository implements IPagosRepository {
             await conn.commit();
 
             // Retornar la cuenta actualizada
-            const [updatedRows] = await conn.query<RowDataPacket[]>(
+            const [updatedRows] = await conn.query(
                 'SELECT * FROM cuentas WHERE id = ?',
                 [cuenta_id]
             );
@@ -199,7 +198,7 @@ export class MySqlPagosRepository implements IPagosRepository {
                     ? Math.max(0, efectivoRecibido - monto)
                     : 0;
 
-                const [result] = await conn.query<ResultSetHeader>(
+                const [result] = await conn.query(
                     `INSERT INTO pagos (cuenta_id, cajero_id, metodo_pago, monto, efectivo_recibido, cambio, referencia)
                      VALUES (?, ?, ?, ?, ?, ?, ?)`,
                     [cuenta.id, cajero_id, pago.metodo_pago, monto, efectivoRecibido, cambio, pago.referencia || null]
@@ -224,7 +223,7 @@ export class MySqlPagosRepository implements IPagosRepository {
             await conn.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [cuenta.mesa_id]);
 
             // Descontar inventario de todos los pedidos de la mesa
-            const [items] = await conn.query<RowDataPacket[]>(
+            const [items] = await conn.query(
                 'SELECT dp.producto_id, dp.cantidad FROM detalle_pedido dp JOIN pedidos p ON dp.pedido_id = p.id WHERE p.mesa_id = ?',
                 [cuenta.mesa_id]
             );
@@ -235,7 +234,7 @@ export class MySqlPagosRepository implements IPagosRepository {
                     [item.cantidad, item.producto_id]
                 );
 
-                const [invRows] = await conn.query<RowDataPacket[]>(
+                const [invRows] = await conn.query(
                     'SELECT id FROM inventario WHERE producto_id = ?',
                     [item.producto_id]
                 );

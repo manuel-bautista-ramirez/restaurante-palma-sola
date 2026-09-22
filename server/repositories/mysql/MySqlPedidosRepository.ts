@@ -1,5 +1,4 @@
 import db from '@/config/db';
-import { RowDataPacket, ResultSetHeader } from 'mysql2';
 import {
     IPedidosRepository,
     PedidoEntity,
@@ -35,13 +34,13 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         }
         query += ' ORDER BY p.fecha_creacion DESC';
 
-        const [pedidos] = await db.query<RowDataPacket[]>(query, params);
+        const [pedidos] = await db.query(query, params);
 
         if (pedidos.length === 0) {
             return [];
         }
 
-        const pedidoIds = pedidos.map(p => p.id);
+        const pedidoIds = pedidos.map((p: any) => p.id);
 
         let itemsQuery = `
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo, pr.area
@@ -56,7 +55,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             itemParams.push(area);
         }
 
-        const [items] = await db.query<RowDataPacket[]>(itemsQuery, itemParams);
+        const [items] = await db.query(itemsQuery, itemParams);
 
         const itemsByPedidoId = new Map<number, any[]>();
         for (const item of items) {
@@ -70,11 +69,11 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             pedido.items = itemsByPedidoId.get(pedido.id) || [];
         }
 
-        return (area ? pedidos.filter(p => p.items.length > 0) : pedidos) as PedidoEntity[];
+        return (area ? pedidos.filter((p: any) => p.items.length > 0) : pedidos) as PedidoEntity[];
     }
 
     async findById(id: number): Promise<PedidoEntity | null> {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const [rows] = await db.query(`
             SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre, c.estado AS cuenta_estado
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
@@ -87,7 +86,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
         const pedido = rows[0] as PedidoEntity;
 
-        const [items] = await db.query<RowDataPacket[]>(`
+        const [items] = await db.query(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo, pr.area
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
@@ -109,14 +108,14 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         try {
             await conn.beginTransaction();
 
-            const [pedidoResult] = await conn.query<ResultSetHeader>(
+            const [pedidoResult] = await conn.query(
                 'INSERT INTO pedidos (mesa_id, mesero_id, estado) VALUES (?, ?, ?)',
                 [mesa_id, mesero_id, 'pendiente']
             );
             pedidoId = pedidoResult.insertId;
 
             for (const item of items) {
-                const [prodRows] = await conn.query<RowDataPacket[]>(
+                const [prodRows] = await conn.query(
                     'SELECT id, nombre, precio, disponible FROM productos WHERE id = ?',
                     [item.producto_id]
                 );
@@ -140,7 +139,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             await conn.query("UPDATE mesas SET estado = 'ocupada' WHERE id = ?", [mesa_id]);
 
             // Sincronizar o crear cuenta abierta automáticamente para este pedido
-            const [itemSumRows] = await conn.query<RowDataPacket[]>(
+            const [itemSumRows] = await conn.query(
                 'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
                 [pedidoId]
             );
@@ -173,7 +172,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         else if (estado === 'servido') timestampField = ', fecha_servido = NOW()';
         else if (estado === 'listo') timestampField = ', fecha_listo = NOW()';
 
-        const [result] = await db.query<ResultSetHeader>(
+        const [result] = await db.query(
             `UPDATE detalle_pedido SET estado_item = ?${timestampField} WHERE id = ? AND pedido_id = ?`,
             [estado, itemId, pedidoId]
         );
@@ -183,20 +182,20 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         // Si se empieza a preparar un ítem, pasar pedido a 'en_preparacion' y mesa a 'en_proceso' (Preparando)
         if (estado === 'en_preparacion') {
             await db.query("UPDATE pedidos SET estado = 'en_preparacion' WHERE id = ? AND estado = 'pendiente'", [pedidoId]);
-            const [pedRows] = await db.query<RowDataPacket[]>('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
+            const [pedRows] = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
                 await db.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ? AND estado = 'ocupada'", [pedRows[0].mesa_id]);
             }
         }
 
         // Items que aún no están listos para el mesero (pendiente o en preparación)
-        const [pendientesPreparacion] = await db.query<RowDataPacket[]>(
+        const [pendientesPreparacion] = await db.query(
             "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item IN ('pendiente', 'en_preparacion', 'servido')",
             [pedidoId]
         );
 
         // Items que ya fueron entregados a la mesa
-        const [noEntregados] = await db.query<RowDataPacket[]>(
+        const [noEntregados] = await db.query(
             "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado')",
             [pedidoId]
         );
@@ -204,7 +203,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         if (noEntregados[0].total === 0) {
             // Todos los platillos fueron entregados a la mesa
             await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
-            const [pedRows] = await db.query<RowDataPacket[]>('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
+            const [pedRows] = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
                 await db.query("UPDATE mesas SET estado = 'servido' WHERE id = ?", [pedRows[0].mesa_id]);
             }
@@ -218,7 +217,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
     async marcarEntregado(pedidoId: number, itemId: number): Promise<boolean> {
         // Permite la transición listo / en_entrega → entregado
-        const [result] = await db.query<ResultSetHeader>(
+        const [result] = await db.query(
             "UPDATE detalle_pedido SET estado_item = 'entregado' WHERE id = ? AND pedido_id = ? AND estado_item IN ('listo', 'en_entrega')",
             [itemId, pedidoId]
         );
@@ -226,14 +225,14 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         if (result.affectedRows === 0) return false;
 
         // Si todos los ítems están entregados, marcar pedido/mesa como servido
-        const [noEntregados] = await db.query<RowDataPacket[]>(
+        const [noEntregados] = await db.query(
             "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado', 'servido')",
             [pedidoId]
         );
 
         if (noEntregados[0].total === 0) {
             await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
-            const [pedRows] = await db.query<RowDataPacket[]>('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
+            const [pedRows] = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
                 await db.query("UPDATE mesas SET estado = 'servido' WHERE id = ?", [pedRows[0].mesa_id]);
             }
@@ -243,7 +242,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
     }
 
     async cancelar(id: number): Promise<{ success: boolean; mesa_id: number; liberarMesa: boolean }> {
-        const [pedidoRows] = await db.query<RowDataPacket[]>('SELECT * FROM pedidos WHERE id = ?', [id]);
+        const [pedidoRows] = await db.query('SELECT * FROM pedidos WHERE id = ?', [id]);
         if (pedidoRows.length === 0) {
             throw new NotFoundError(`El pedido #${id} no existe.`);
         }
@@ -258,7 +257,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
         await db.query("UPDATE pedidos SET estado = 'cancelado' WHERE id = ?", [id]);
 
-        const [otrosPedidos] = await db.query<RowDataPacket[]>(
+        const [otrosPedidos] = await db.query(
             "SELECT id FROM pedidos WHERE mesa_id = ? AND estado NOT IN ('cancelado', 'servido') AND id != ?",
             [pedido.mesa_id, id]
         );

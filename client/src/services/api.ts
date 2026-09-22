@@ -317,6 +317,16 @@ export const api = {
     }
   },
 
+  async cancelarPedido(pedidoId: number): Promise<any> {
+    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/cancelar`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cancelar el pedido');
+    return data;
+  },
+
   // Inventario
   async getInventario(): Promise<InventarioItem[]> {
     const response = await fetch(`${API_URL}/inventario`, {
@@ -355,6 +365,53 @@ export const api = {
     });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al cargar movimientos');
+    return data;
+  },
+
+  // Reportes
+  async getVentasDelDia(): Promise<any> {
+    const response = await fetch(`${API_URL}/reportes/ventas-dia`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar ventas del día');
+    return data;
+  },
+
+  async getVentasPorPeriodo(periodo: 'dia' | 'semana' | 'quincena' | 'mes'): Promise<any> {
+    const response = await fetch(`${API_URL}/reportes/ventas-por-periodo?periodo=${periodo}`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar ventas por período');
+    return data;
+  },
+
+  async getVentasPorMetodo(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/reportes/ventas-por-metodo`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar ventas por método');
+    return data;
+  },
+
+  async getTopProductos(limit?: number): Promise<any[]> {
+    const url = limit ? `${API_URL}/reportes/top-productos?limit=${limit}` : `${API_URL}/reportes/top-productos`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar top productos');
+    return data;
+  },
+
+  async getCancelaciones(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/reportes/cancelaciones`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar cancelaciones');
     return data;
   },
 };

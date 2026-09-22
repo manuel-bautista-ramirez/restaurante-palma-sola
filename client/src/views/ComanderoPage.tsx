@@ -43,6 +43,9 @@ export default function ComanderoPage() {
   const [notaTexto, setNotaTexto] = useState('');
   const [editandoItem, setEditandoItem] = useState<number | null>(null);
 
+  // Usuario actual para verificar rol de administrador
+  const [user, setUser] = useState<any>(null);
+
   const {
     items,
     setMesaId,
@@ -356,7 +359,7 @@ export default function ComanderoPage() {
                   onClick={() => setCategoriaActiva(catId)}
                   className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-extrabold whitespace-nowrap transition-all duration-150 cursor-pointer ${
                     isSelected
-                      ? 'bg-linear-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30'
+                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30'
                       : 'bg-slate-900/80 text-slate-400 hover:text-white hover:bg-slate-800/80 border border-slate-800/80'
                   }`}
                 >
@@ -803,7 +806,7 @@ export default function ComanderoPage() {
                               </span>
                               <button
                                 onClick={() => pedidoActivo && handleEntregarItem(pedidoActivo.id, item.id, item.producto_nombre)}
-                                className="py-1 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
+                                className="py-1 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
                               >
                                 <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
                                 <span>Marcar Entregado</span>
