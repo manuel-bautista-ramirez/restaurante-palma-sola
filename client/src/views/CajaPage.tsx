@@ -444,7 +444,7 @@ export default function CajaPage() {
                   {mostrarBotonProcesar && (
                     <button
                       onClick={() => abrirModalCobro(c)}
-                      className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                      className="w-full py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
                     >
                       <Icon icon="solar:card-transfer-bold" className="w-5 h-5" />
                       <span>Procesar Cobro</span>
@@ -455,7 +455,7 @@ export default function CajaPage() {
                     <button
                       onClick={() => handleConfirmarPago(c)}
                       disabled={procesando}
-                      className="w-full py-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-amber-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                      className="w-full py-3 bg-linear-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-amber-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
                     >
                       <Icon icon="solar:check-circle-bold" className="w-5 h-5" />
                       <span>{procesando ? 'Confirmando...' : 'Confirmar Pago'}</span>
@@ -465,7 +465,7 @@ export default function CajaPage() {
                   {mostrarBotonCobrarDirecto && (
                     <button
                       onClick={() => abrirModalCobro(c)}
-                      className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                      className="w-full py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
                     >
                       <Icon icon="solar:card-transfer-bold" className="w-5 h-5" />
                       <span>Cobrar Directo</span>
@@ -514,7 +514,7 @@ export default function CajaPage() {
 
                 <div className="space-y-1.5">
                   {cuentaSeleccionada.items.map((it: any, index: number) => (
-                    <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2.5rem_minmax(0,1fr)_5rem] items-center text-[10px] gap-2 pb-1 border-b border-slate-900 last:border-0 last:pb-0">
+                    <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2.5rem_minmax(0,1fr)_5rem] items-center text-[10px] gap-2 pb-1 border-b border-slate-900 last:border-0">
                       <span className="w-10 text-center font-black text-white bg-slate-800 px-1 py-0.5 rounded text-[9px] font-display">
                             {it.cantidad}x
                       </span>
@@ -633,7 +633,7 @@ export default function CajaPage() {
                       placeholder="Referencia (opcional)"
                       value={p.referencia || ''}
                       onChange={(e) => actualizarPago(idx, 'referencia', e.target.value)}
-                      className="w-full px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[9px] text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[9px] placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   )}
                 </div>
@@ -668,7 +668,7 @@ export default function CajaPage() {
             <button
               onClick={handleCobrar}
               disabled={procesando || saldoRestante > 0}
-              className="w-full py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 text-[11px] transition-all duration-200 cursor-pointer"
+              className="w-full py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 text-[11px] transition-all duration-200 cursor-pointer"
             >
               <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
               <span>{procesando ? 'Procesando...' : (user?.rol === 'mesero' ? 'Procesar Cobro' : 'Confirmar Pago')}</span>

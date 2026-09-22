@@ -76,7 +76,7 @@ export default function Navbar() {
               />
             </div>
             <div>
-              <span className="font-extrabold text-sm sm:text-base tracking-wider bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display">
+              <span className="font-extrabold text-sm sm:text-base tracking-wider bg-gradient-to-tr from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display">
                 RESTAURANT PALMA SOLA
               </span>
               <div className="flex items-center gap-1.5">
@@ -97,7 +97,7 @@ export default function Navbar() {
                   href={item.path}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${
                     isActive
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/30'
+                      ? 'bg-gradient-to-tr from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/30'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                   }`}
                 >

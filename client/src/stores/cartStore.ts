@@ -14,7 +14,7 @@ interface CartState {
   addItem: (producto: Producto, observaciones?: string) => void;
   removeItem: (productoId: number) => void;
   updateCantidad: (productoId: number, cantidad: number) => void;
-  updateObservaciones: (productoId: number, observaciones: string) => void;
+  updateObservaciones: (productoId: number, observaciones?: string) => void;
   clearCart: () => void;
   getTotal: () => number;
   getItemCount: () => number;
@@ -61,7 +61,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   updateObservaciones: (productoId, observaciones) => {
     set({
       items: get().items.map((i) =>
-        i.producto.id === productoId ? { ...i, observaciones } : i
+        i.producto.id === productoId ? { ...i, observaciones: observaciones || undefined } : i
       ),
     });
   },

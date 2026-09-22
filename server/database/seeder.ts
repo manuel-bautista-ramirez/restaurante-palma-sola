@@ -83,49 +83,53 @@ export async function runSeeder(dbClient: any) {
     console.log('  ✅ 6 Categorías creadas');
 
     // 5. Productos con asignación de área (cocina / bar)
+    // controla_inventario: 1 = productos embotellados/stock físico, 0 = platillos preparados
     const productos = [
-        // Entradas (Cocina)
-        { id: 1, cat: 1, cod: 'ENT-01', nom: 'Guacamole Tradicional Palma Sola', desc: 'Con totopos de maíz azul y pico de gallo', precio: 95.0, area: 'cocina', stock: 40 },
-        { id: 2, cat: 1, cod: 'ENT-02', nom: 'Ceviche Mixto de Pescado y Pulpo', desc: 'Marinado al limón con pepino, cebolla morada y aguacate', precio: 185.0, area: 'cocina', stock: 25 },
-        { id: 3, cat: 1, cod: 'ENT-03', nom: 'Aguachile Verde de Camarón', desc: 'Camarones frescos en salsa de cilantro y serrano', precio: 210.0, area: 'cocina', stock: 20 },
-        { id: 4, cat: 1, cod: 'ENT-04', nom: 'Nachos del Puerto con Queso', desc: 'Bañados en queso fundido, frijoles y chiles toreados', precio: 130.0, area: 'cocina', stock: 30 },
+        // Entradas (Cocina) - NO controlan inventario (platillos preparados)
+        { id: 1, cat: 1, cod: 'ENT-01', nom: 'Guacamole Tradicional Palma Sola', desc: 'Con totopos de maíz azul y pico de gallo', precio: 95.0, area: 'cocina', stock: 0, controla: 0 },
+        { id: 2, cat: 1, cod: 'ENT-02', nom: 'Ceviche Mixto de Pescado y Pulpo', desc: 'Marinado al limón con pepino, cebolla morada y aguacate', precio: 185.0, area: 'cocina', stock: 0, controla: 0 },
+        { id: 3, cat: 1, cod: 'ENT-03', nom: 'Aguachile Verde de Camarón', desc: 'Camarones frescos en salsa de cilantro y serrano', precio: 210.0, area: 'cocina', stock: 0, controla: 0 },
+        { id: 4, cat: 1, cod: 'ENT-04', nom: 'Nachos del Puerto con Queso', desc: 'Bañados en queso fundido, frijoles y chiles toreados', precio: 130.0, area: 'cocina', stock: 0, controla: 0 },
 
-        // Platos Fuertes y Mariscos (Cocina)
-        { id: 5, cat: 3, cod: 'MAR-01', nom: 'Pescado Zarandeado 1kg', desc: 'Asado a la leña con adobo artesanal de achiote', precio: 360.0, area: 'cocina', stock: 15 },
-        { id: 6, cat: 3, cod: 'MAR-02', nom: 'Filete de Pescado al Ajillo', desc: 'Acompañado de arroz blanco y ensalada fresca', precio: 195.0, area: 'cocina', stock: 20 },
-        { id: 7, cat: 3, cod: 'MAR-03', nom: 'Tacos Gobernador (3 pzas)', desc: 'Tortilla de maíz con camarón, queso fundido y pimientos', precio: 165.0, area: 'cocina', stock: 35 },
-        { id: 8, cat: 3, cod: 'MAR-04', nom: 'Pulpo a las Brasas con Papas', desc: 'Tentáculo marinado con aceite de oliva y pimentón', precio: 280.0, area: 'cocina', stock: 12 },
-        { id: 9, cat: 2, cod: 'ESP-01', nom: 'Hamburguesa Palma Sola con Papas', desc: '200g de res angus, queso gouda y tocino crujiente', precio: 150.0, area: 'cocina', stock: 25 },
+        // Platos Fuertes y Mariscos (Cocina) - NO controlan inventario (platillos preparados)
+        { id: 5, cat: 3, cod: 'MAR-01', nom: 'Pescado Zarandeado 1kg', desc: 'Asado a la leña con adobo artesanal de achiote', precio: 360.0, area: 'cocina', stock: 0, controla: 0 },
+        { id: 6, cat: 3, cod: 'MAR-02', nom: 'Filete de Pescado al Ajillo', desc: 'Acompañado de arroz blanco y ensalada fresca', precio: 195.0, area: 'cocina', stock: 0, controla: 0 },
+        { id: 7, cat: 3, cod: 'MAR-03', nom: 'Tacos Gobernador (3 pzas)', desc: 'Tortilla de maíz con camarón, queso fundido y pimientos', precio: 165.0, area: 'cocina', stock: 0, controla: 0 },
+        { id: 8, cat: 3, cod: 'MAR-04', nom: 'Pulpo a las Brasas con Papas', desc: 'Tentáculo marinado con aceite de oliva y pimentón', precio: 280.0, area: 'cocina', stock: 0, controla: 0 },
+        { id: 9, cat: 2, cod: 'ESP-01', nom: 'Hamburguesa Palma Sola con Papas', desc: '200g de res angus, queso gouda y tocino crujiente', precio: 150.0, area: 'cocina', stock: 0, controla: 0 },
 
-        // Bebidas (Bar)
-        { id: 10, cat: 4, cod: 'BEB-01', nom: 'Limonada Natural con Chía (1L)', desc: 'Preparada al momento con hierbabuena fresca', precio: 65.0, area: 'bar', stock: 50 },
-        { id: 11, cat: 4, cod: 'BEB-02', nom: 'Agua de Horchata Artesanal (1L)', desc: 'Receta de la casa con canela de Ceilán', precio: 60.0, area: 'bar', stock: 40 },
-        { id: 12, cat: 4, cod: 'BEB-03', nom: 'Refresco Coca-Cola 355ml', desc: 'Lata fría servida con limón', precio: 40.0, area: 'bar', stock: 100 },
+        // Bebidas (Bar) - Aguas y refrescos SI controlan inventario (botellas)
+        { id: 10, cat: 4, cod: 'BEB-01', nom: 'Limonada Natural con Chía (1L)', desc: 'Preparada al momento con hierbabuena fresca', precio: 65.0, area: 'bar', stock: 50, controla: 0 },
+        { id: 11, cat: 4, cod: 'BEB-02', nom: 'Agua de Horchata Artesanal (1L)', desc: 'Receta de la casa con canela de Ceilán', precio: 60.0, area: 'bar', stock: 40, controla: 0 },
+        { id: 12, cat: 4, cod: 'BEB-03', nom: 'Refresco Coca-Cola 355ml', desc: 'Lata fría servida con limón', precio: 40.0, area: 'bar', stock: 100, controla: 1 },
 
-        // Coctelería y Cerveza (Bar)
-        { id: 13, cat: 5, cod: 'BAR-01', nom: 'Margarita Tradicional de la Casa', desc: 'Tequila reposado, licor de naranja y limón fresco', precio: 115.0, area: 'bar', stock: 30 },
-        { id: 14, cat: 5, cod: 'BAR-02', nom: 'Piña Colada Frappé', desc: 'Ron blanco, crema de coco y piña colada', precio: 125.0, area: 'bar', stock: 25 },
-        { id: 15, cat: 5, cod: 'BAR-03', nom: 'Mojito Cubano con Menta', desc: 'Ron añejo, hierbabuena macerada y agua mineral', precio: 115.0, area: 'bar', stock: 35 },
-        { id: 16, cat: 5, cod: 'BAR-04', nom: 'Cerveza Corona Extra 355ml', desc: 'Cerveza clara mexicana bien fría', precio: 50.0, area: 'bar', stock: 120 },
+        // Coctelería y Cerveza (Bar) - Cervezas SI controlan inventario, cocteles NO
+        { id: 13, cat: 5, cod: 'BAR-01', nom: 'Margarita Tradicional de la Casa', desc: 'Tequila reposado, licor de naranja y limón fresco', precio: 115.0, area: 'bar', stock: 0, controla: 0 },
+        { id: 14, cat: 5, cod: 'BAR-02', nom: 'Piña Colada Frappé', desc: 'Ron blanco, crema de coco y piña colada', precio: 125.0, area: 'bar', stock: 0, controla: 0 },
+        { id: 15, cat: 5, cod: 'BAR-03', nom: 'Mojito Cubano con Menta', desc: 'Ron añejo, hierbabuena macerada y agua mineral', precio: 115.0, area: 'bar', stock: 0, controla: 0 },
+        { id: 16, cat: 5, cod: 'BAR-04', nom: 'Cerveza Corona Extra 355ml', desc: 'Cerveza clara mexicana bien fría', precio: 50.0, area: 'bar', stock: 120, controla: 1 },
 
-        // Postres (Cocina)
-        { id: 17, cat: 6, cod: 'POS-01', nom: 'Flan Casero de Coco Caribeño', desc: 'Con caramelo suave y coco tostado', precio: 80.0, area: 'cocina', stock: 18 },
-        { id: 18, cat: 6, cod: 'POS-02', nom: 'Pay Helado de Limón Palma Sola', desc: 'Base de galleta crujiente y crema ácida dulce', precio: 75.0, area: 'cocina', stock: 15 }
+        // Postres (Cocina) - NO controlan inventario (platillos preparados)
+        { id: 17, cat: 6, cod: 'POS-01', nom: 'Flan Casero de Coco Caribeño', desc: 'Con caramelo suave y coco tostado', precio: 80.0, area: 'cocina', stock: 0, controla: 0 },
+        { id: 18, cat: 6, cod: 'POS-02', nom: 'Pay Helado de Limón Palma Sola', desc: 'Base de galleta crujiente y crema ácida dulce', precio: 75.0, area: 'cocina', stock: 0, controla: 0 }
     ];
 
     for (const p of productos) {
         await dbClient.query(
-            `INSERT INTO productos (id, categoria_id, codigo, nombre, descripcion, precio, area, disponible)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-            [p.id, p.cat, p.cod, p.nom, p.desc, p.precio, p.area]
+            `INSERT INTO productos (id, categoria_id, codigo, nombre, descripcion, precio, area, disponible, controla_inventario)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+            [p.id, p.cat, p.cod, p.nom, p.desc, p.precio, p.area, p.controla]
         );
 
-        await dbClient.query(
-            'INSERT INTO inventario (producto_id, existencia_actual, existencia_minima) VALUES (?, ?, 5)',
-            [p.id, p.stock]
-        );
+        // Solo crear registro de inventario si controla_inventario = 1
+        if (p.controla === 1) {
+            await dbClient.query(
+                'INSERT INTO inventario (producto_id, existencia_actual, existencia_minima) VALUES (?, ?, 5)',
+                [p.id, p.stock]
+            );
+        }
     }
-    console.log('  ✅ 18 Productos con inventario configurados (áreas cocina y bar)');
+    console.log('  ✅ 18 Productos configurados (solo productos embotellados controlan inventario)');
     console.log('  ✨ Base de datos limpia sin pedidos ni cuentas pendientes');
     console.log('🎉 Seeding completado exitosamente!');
 }

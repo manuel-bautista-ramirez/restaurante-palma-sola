@@ -87,7 +87,7 @@ export default function InventarioPage() {
       addToast({
         title: 'Error',
         description: 'No se pudo cargar el inventario',
-        type: 'error',
+        type: 'warning',
         duration: 3000,
       });
     } finally {
@@ -135,7 +135,7 @@ export default function InventarioPage() {
       addToast({
         title: 'Error',
         description: err.message || 'No se pudo actualizar el stock',
-        type: 'error',
+        type: 'warning',
         duration: 3000,
       });
     }
@@ -168,7 +168,7 @@ export default function InventarioPage() {
       addToast({
         title: 'Error',
         description: err.message || 'No se pudo registrar el ajuste',
-        type: 'error',
+        type: 'warning',
         duration: 3000,
       });
     }
@@ -434,7 +434,7 @@ export default function InventarioPage() {
                   value={cantidad}
                   onChange={(e) => setCantidad(e.target.value)}
                   min="1"
-                  className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                  className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                   placeholder="Cantidad"
                   autoFocus
                 />
@@ -445,7 +445,7 @@ export default function InventarioPage() {
                   type="text"
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                  className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                   placeholder="Ej: Compra mensual, reposición..."
                 />
               </div>
@@ -517,7 +517,7 @@ export default function InventarioPage() {
                   value={cantidad}
                   onChange={(e) => setCantidad(e.target.value)}
                   min="1"
-                  className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                  className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
                   placeholder="Cantidad"
                 />
               </div>
@@ -527,7 +527,7 @@ export default function InventarioPage() {
                   type="text"
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                  className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
                   placeholder="Ej: Producto dañado, error de conteo..."
                 />
               </div>

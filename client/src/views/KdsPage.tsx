@@ -118,7 +118,12 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       }
 
       await api.updateItemEstado(pedidoId, itemId, 'listo');
-      // Notificación viene del WebSocket via useSocketToasts
+      addToast({
+        title: '🔔 ¡Mesero Notificado!',
+        description: 'El mesero fue avisado para pasar a recoger el platillo',
+        type: 'ready',
+        duration: 5000,
+      });
       await cargarComandas();
     } catch (err: any) {
       alert(err.message || 'Error al notificar al mesero');
@@ -497,7 +502,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                             {esPendiente && (
                               <button
                                 onClick={() => handleIniciarPreparacion(pedido.id, item.id)}
-                                className="w-full mt-1 py-2.5 px-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-extrabold text-sm rounded-xl shadow-md shadow-amber-600/20 flex items-center justify-center gap-2 transition cursor-pointer"
+                                className="w-full mt-1 py-2.5 px-3 bg-linear-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-extrabold text-sm rounded-xl shadow-md shadow-amber-600/20 flex items-center justify-center gap-2 transition cursor-pointer"
                               >
                                 <Icon icon="solar:fire-bold" className="w-4 h-4" />
                                 🔥 Preparar
@@ -507,7 +512,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                             {esPreparando && (
                               <button
                                 onClick={() => handleServirOrden(pedido.id, item.id)}
-                                className="w-full mt-1 py-2.5 px-3 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white font-extrabold text-sm rounded-xl shadow-md shadow-violet-600/20 flex items-center justify-center gap-2 transition cursor-pointer"
+                                className="w-full mt-1 py-2.5 px-3 bg-linear-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white font-extrabold text-sm rounded-xl shadow-md shadow-violet-600/20 flex items-center justify-center gap-2 transition cursor-pointer"
                               >
                                 <Icon icon="solar:dish-bold" className="w-4 h-4" />
                                 🍽️ Servir
@@ -517,7 +522,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                             {esServido && (
                               <button
                                 onClick={() => handleNotificarMesero(pedido.id, item.id)}
-                                className="w-full mt-1 py-2.5 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-emerald-700/30 flex items-center justify-center gap-2 transition cursor-pointer animate-pulse"
+                                className="w-full mt-1 py-2.5 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-emerald-700/30 flex items-center justify-center gap-2 transition cursor-pointer animate-pulse"
                               >
                                 <Icon icon="solar:bell-bing-bold" className="w-4 h-4" />
                                 🔔 Notificar Mesero

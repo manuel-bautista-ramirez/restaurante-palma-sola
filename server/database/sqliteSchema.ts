@@ -56,6 +56,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
             precio REAL NOT NULL,
             area TEXT CHECK(area IN ('cocina', 'bar', 'barra', 'general')) DEFAULT 'cocina',
             disponible INTEGER DEFAULT 1,
+            controla_inventario INTEGER DEFAULT 0,
             fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (categoria_id) REFERENCES categorias(id) ON DELETE RESTRICT
         );
@@ -309,5 +310,19 @@ export const initSqliteSchema = (db: Database.Database): void => {
         }
     } catch (mesasErr: any) {
         console.error('Error al corregir estados de mesas:', mesasErr.message);
+    }
+
+    // Migración: agregar columna controla_inventario a productos
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='productos'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql && !tableInfo.sql.includes('controla_inventario')) {
+            console.log('🔄 Agregando columna controla_inventario a productos...');
+            db.exec("ALTER TABLE productos ADD COLUMN controla_inventario INTEGER DEFAULT 0");
+            console.log('✅ Columna controla_inventario agregada exitosamente.');
+        }
+    } catch (prodErr: any) {
+        if (!prodErr.message.includes('duplicate column')) {
+            console.error('Error al agregar controla_inventario:', prodErr.message);
+        }
     }
 };

@@ -135,30 +135,43 @@ export class SqliteInventarioRepository implements IInventarioRepository {
         try {
             await conn.beginTransaction();
 
-            const result = await conn.query(
-                'UPDATE inventario SET existencia_actual = MAX(0, existencia_actual - ?), ultima_actualizacion = CURRENT_TIMESTAMP WHERE producto_id = ?',
-                [cantidad, productoId]
-            );
-
-            if (result.changes === 0) {
-                throw new NotFoundError('Producto no encontrado en inventario.');
-            }
-
-            const inv = await conn.query(
-                'SELECT id, existencia_actual FROM inventario WHERE producto_id = ?',
+            // Verificar si el producto controla inventario
+            const prod = await conn.query(
+                'SELECT controla_inventario FROM productos WHERE id = ?',
                 [productoId]
             );
 
-            if (inv.length > 0) {
-                await conn.query(
-                    `INSERT INTO movimientos_inventario (inventario_id, tipo_movimiento, cantidad, motivo)
-                     VALUES (?, 'salida_venta', ?, 'Venta automática')`,
-                    [inv[0].id, cantidad]
+            if (prod.length === 0) {
+                throw new NotFoundError('Producto no encontrado.');
+            }
+
+            // Solo reducir inventario si controla_inventario = 1
+            if (prod[0].controla_inventario === 1) {
+                const result = await conn.query(
+                    'UPDATE inventario SET existencia_actual = MAX(0, existencia_actual - ?), ultima_actualizacion = CURRENT_TIMESTAMP WHERE producto_id = ?',
+                    [cantidad, productoId]
                 );
 
-                // Si el stock llega a 0, marcar producto como no disponible
-                if (inv[0].existencia_actual <= 0) {
-                    await conn.query('UPDATE productos SET disponible = 0 WHERE id = ?', [productoId]);
+                if (result.changes === 0) {
+                    throw new NotFoundError('Producto no encontrado en inventario.');
+                }
+
+                const inv = await conn.query(
+                    'SELECT id, existencia_actual FROM inventario WHERE producto_id = ?',
+                    [productoId]
+                );
+
+                if (inv.length > 0) {
+                    await conn.query(
+                        `INSERT INTO movimientos_inventario (inventario_id, tipo_movimiento, cantidad, motivo)
+                         VALUES (?, 'salida_venta', ?, 'Venta automática')`,
+                        [inv[0].id, cantidad]
+                    );
+
+                    // Si el stock llega a 0, marcar producto como no disponible
+                    if (inv[0].existencia_actual <= 0) {
+                        await conn.query('UPDATE productos SET disponible = 0 WHERE id = ?', [productoId]);
+                    }
                 }
             }
 

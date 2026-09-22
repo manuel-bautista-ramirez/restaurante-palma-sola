@@ -267,7 +267,7 @@ export default function MesasPage() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* BANDEJA DE DESPACHO Y CONTROL DE ENTREGA */}
         {(platillosListosEnPase.length > 0 || platillosEnEntrega.length > 0) && (
-          <div className="mb-6 bg-gradient-to-r from-purple-950/60 via-slate-900/80 to-emerald-950/60 border-2 border-purple-500/50 rounded-3xl p-4 shadow-2xl backdrop-blur-xl animate-toast-slide-in space-y-3">
+          <div className="mb-6 bg-linear-to-r from-purple-950/60 via-slate-900/80 to-emerald-950/60 border-2 border-purple-500/50 rounded-3xl p-4 shadow-2xl backdrop-blur-xl animate-toast-slide-in space-y-3">
             {/* Paso 1: Listos en barra para recoger */}
             {platillosListosEnPase.length > 0 && (
               <div>
@@ -319,7 +319,7 @@ export default function MesasPage() {
 
                       <button
                         onClick={() => handleLlevarAMesa(item.pedidoId, item.id, item.producto_nombre, item.mesaNumero)}
-                        className="shrink-0 py-2 px-3 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-xl text-xs font-black shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                        className="shrink-0 py-2 px-3 bg-linear-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-xl text-xs font-black shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
                         title="Marcar que lo llevas a la mesa"
                       >
                         <Icon icon="solar:walking-round-bold" className="w-4 h-4" />
@@ -372,7 +372,7 @@ export default function MesasPage() {
 
                       <button
                         onClick={() => handleMarcarEntregado(item.pedidoId, item.id, item.producto_nombre, item.mesaNumero)}
-                        className="shrink-0 py-2 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-black shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
+                        className="shrink-0 py-2 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-black shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
                         title="Confirmar que ya lo entregaste en la mesa"
                       >
                         <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
@@ -700,7 +700,7 @@ export default function MesasPage() {
                             </span>
                             <button
                               onClick={() => handleLlevarAMesa(pedidoActivoModal.id, item.id, item.producto_nombre, pedidoActivoModal.mesa_numero)}
-                              className="py-1.5 px-3 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-xs rounded-xl shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                              className="py-1.5 px-3 bg-linear-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-xs rounded-xl shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
                             >
                               <Icon icon="solar:walking-round-bold" className="w-4 h-4" />
                               <span>Llevar a Mesa</span>
@@ -714,7 +714,7 @@ export default function MesasPage() {
                             </span>
                             <button
                               onClick={() => handleMarcarEntregado(pedidoActivoModal.id, item.id, item.producto_nombre, pedidoActivoModal.mesa_numero)}
-                              className="py-1.5 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
+                              className="py-1.5 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
                             >
                               <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
                               <span>Marcar Entregado</span>
