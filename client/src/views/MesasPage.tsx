@@ -1,15 +1,11 @@
-'use client';
-
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
 import { useTableStore } from '@/stores/tableStore';
 import { useToastStore } from '@/stores/toastStore';
 import { socketService } from '@/services/socket';
 import { api, type Mesa, type Pedido } from '@/services/api';
 import { Icon } from '@iconify/react';
-import { ObservacionesTags } from '@/components/ui/ObservacionesTags';
 
 const ESTADOS_CONFIG: Record<
   Mesa['estado'],
@@ -24,15 +20,15 @@ const ESTADOS_CONFIG: Record<
     icon: 'solar:check-circle-bold',
   },
   ocupada: {
-    label: 'Ocupada',
+    label: 'Pedido',
     bg: 'bg-blue-950/20 hover:bg-blue-900/30 border-blue-500/40 hover:border-blue-400',
     border: 'border-blue-500',
     badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
     text: 'text-blue-400',
-    icon: 'solar:user-bold',
+    icon: 'solar:notes-bold',
   },
   en_proceso: {
-    label: 'En Preparación',
+    label: 'Preparando',
     bg: 'bg-amber-950/20 hover:bg-amber-900/30 border-amber-500/40 hover:border-amber-400',
     border: 'border-amber-500',
     badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
@@ -40,7 +36,7 @@ const ESTADOS_CONFIG: Record<
     icon: 'solar:fire-bold',
   },
   servido: {
-    label: 'Servido',
+    label: 'Servido / Entregado',
     bg: 'bg-purple-950/20 hover:bg-purple-900/30 border-purple-500/40 hover:border-purple-400',
     border: 'border-purple-500',
     badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
@@ -72,6 +68,7 @@ export default function MesasPage() {
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [modalMesa, setModalMesa] = useState<Mesa | null>(null);
+  const [currentTime, setCurrentTime] = useState(Date.now());
 
   const cargarPedidos = useCallback(async () => {
     try {
@@ -85,6 +82,8 @@ export default function MesasPage() {
   useEffect(() => {
     loadMesas();
     cargarPedidos();
+
+    const timerInterval = setInterval(() => setCurrentTime(Date.now()), 5000);
 
     const handleMesaActualizada = (data: { mesaId: number; estado: Mesa['estado'] }) => {
       updateMesaLocal(data.mesaId, data.estado);
@@ -116,6 +115,7 @@ export default function MesasPage() {
     socketService.on('comanda_creada', handleComandaCreada);
 
     return () => {
+      clearInterval(timerInterval);
       socketService.off('estado_mesa_actualizado', handleMesaActualizada);
       socketService.off('pago_procesado', handlePagoProcesado);
       socketService.off('item_estado_actualizado', handleItemActualizado);
@@ -124,8 +124,10 @@ export default function MesasPage() {
   }, [loadMesas, updateMesaLocal, cargarPedidos]);
 
   const mesasFiltradas = mesas.filter((m) => {
+    if (!m) return false;
+    const estadoMesa = m.estado || 'disponible';
     if (filtroEstado === 'todos') return true;
-    return m.estado === filtroEstado;
+    return estadoMesa === filtroEstado;
   });
 
   const cambiarEstado = async (mesaId: number, nuevoEstado: Mesa['estado']) => {
@@ -145,23 +147,49 @@ export default function MesasPage() {
     }
   };
 
-  const handleMarcarServido = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
+  const handleLlevarAMesa = async (pedidoId: number, itemId: number, nombreProducto?: string, mesaNumero?: number) => {
     try {
-      await api.updateItemEstado(pedidoId, itemId, 'servido');
+      await api.updateItemEstado(pedidoId, itemId, 'en_entrega');
       addToast({
-        title: `¡Platillo Servido! 🍽️`,
-        description: `${nombreProducto || 'Platillo'} entregado a los comensales`,
-        type: 'success',
-        duration: 4000,
+        title: `🚶 En camino a la mesa`,
+        description: `${nombreProducto || 'Platillo'} retirado de barra. Llevando a Mesa #${mesaNumero || ''}`,
+        type: 'info',
+        duration: 3500,
       });
       await cargarPedidos();
       await loadMesas();
     } catch (err: any) {
-      alert(err.message || 'Error al marcar como servido');
+      addToast({
+        title: 'Error al cambiar estado',
+        description: err.message || 'No se pudo marcar como en entrega',
+        type: 'warning',
+        duration: 4000,
+      });
     }
   };
 
-  // Platillos listos en barra o pase esperando que el mesero los recoja
+  const handleMarcarEntregado = async (pedidoId: number, itemId: number, nombreProducto?: string, mesaNumero?: number) => {
+    try {
+      await api.marcarEntregado(pedidoId, itemId);
+      addToast({
+        title: `¡Platillo Entregado! 🍽️`,
+        description: `${nombreProducto || 'Platillo'} entregado en Mesa #${mesaNumero || ''}`,
+        type: 'success',
+        duration: 3500,
+      });
+      await cargarPedidos();
+      await loadMesas();
+    } catch (err: any) {
+      addToast({
+        title: 'Error al entregar',
+        description: err.message || 'No se pudo marcar como entregado',
+        type: 'warning',
+        duration: 4000,
+      });
+    }
+  };
+
+  // 1. Platillos listos en barra o pase esperando que el mesero los recoja
   const platillosListosEnPase = pedidos.flatMap((p) => {
     const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
     if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
@@ -175,12 +203,27 @@ export default function MesasPage() {
       }));
   });
 
+  // 2. Platillos que el mesero ya retiró de cocina y está llevando a las mesas
+  const platillosEnEntrega = pedidos.flatMap((p) => {
+    const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
+    if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
+    return (p.items || [])
+      .filter((i) => i.estado_item === 'en_entrega')
+      .map((i) => ({
+        ...i,
+        pedidoId: p.id,
+        mesaNumero: p.mesa_numero,
+        mesaId: p.mesa_id,
+      }));
+  });
+
   const contadores = {
     todos: mesas.length,
-    disponible: mesas.filter((m) => m.estado === 'disponible').length,
-    en_proceso: mesas.filter((m) => m.estado === 'en_proceso').length,
-    servido: mesas.filter((m) => m.estado === 'servido').length,
-    esperando_pago: mesas.filter((m) => m.estado === 'esperando_pago').length,
+    disponible: mesas.filter((m) => m && (m.estado === 'disponible' || m.estado === null)).length,
+    ocupada: mesas.filter((m) => m && m.estado === 'ocupada').length,
+    en_proceso: mesas.filter((m) => m && m.estado === 'en_proceso').length,
+    servido: mesas.filter((m) => m && m.estado === 'servido').length,
+    esperando_pago: mesas.filter((m) => m && m.estado === 'esperando_pago').length,
   };
 
   // Pedido activo de la mesa seleccionada en modal (sólo si no está disponible/libre)
@@ -188,62 +231,158 @@ export default function MesasPage() {
     ? pedidos.find((p) => p.mesa_id === modalMesa.id && p.estado !== 'cancelado')
     : null;
 
+  // --- HELPERS PARA TIEMPO ---
+  const parseDate = (fechaStr: string): number => {
+    if (!fechaStr) return 0;
+    let safeStr = fechaStr;
+    if (fechaStr.length === 19 && fechaStr.includes(' ') && !fechaStr.includes('T')) {
+      safeStr = fechaStr.replace(' ', 'T') + 'Z';
+    }
+    return new Date(safeStr).getTime();
+  };
+
+  const getTimeSince = (fecha?: string | null): { label: string; seconds: number } => {
+    if (!fecha) return { label: '0 seg', seconds: 0 };
+    const diffMs = Math.max(0, currentTime - parseDate(fecha));
+    const totalSeg = Math.floor(diffMs / 1000);
+    if (totalSeg < 60) return { label: `${totalSeg} seg`, seconds: totalSeg };
+    const min = Math.floor(totalSeg / 60);
+    if (min < 60) return { label: `${min} min`, seconds: totalSeg };
+    const hrs = Math.floor(min / 60);
+    const remMin = min % 60;
+    return { label: `${hrs}h ${remMin}m`, seconds: totalSeg };
+  };
+
+  const getTimeColor = (seconds: number) => {
+    if (seconds < 600) return 'text-emerald-400';
+    if (seconds < 1200) return 'text-amber-400';
+    return 'text-rose-400';
+  };
+  // ---------------------------
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* BANDEJA DE DESPACHO / PASE DE COCINA & BAR */}
-        {platillosListosEnPase.length > 0 && (
-          <div className="mb-6 bg-gradient-to-r from-purple-950/60 via-slate-900/80 to-emerald-950/60 border-2 border-purple-500/50 rounded-3xl p-4 shadow-2xl backdrop-blur-xl animate-toast-slide-in">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <span className="relative flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-purple-500"></span>
-                </span>
-                <h2 className="text-sm font-black text-white font-display flex items-center gap-1.5 uppercase tracking-wider">
-                  <Icon icon="solar:bell-bing-bold" className="w-4 h-4 text-purple-400 animate-pulse" />
-                  Pase de Servicio: {platillosListosEnPase.length} {platillosListosEnPase.length === 1 ? 'platillo listo' : 'platillos listos'} en barra
-                </h2>
-              </div>
-              <span className="text-[11px] font-bold text-slate-400">Listos para llevar a las mesas</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {platillosListosEnPase.map((item) => (
-                <div
-                  key={`${item.pedidoId}-${item.id}`}
-                  className="bg-slate-950/80 border border-purple-500/30 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-md"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-xs font-black text-white bg-purple-500/20 border border-purple-500/40 px-2 py-0.5 rounded-lg font-display">
-                        Mesa #{item.mesaNumero}
-                      </span>
-                      <span className="text-[10px] uppercase font-extrabold text-slate-400 flex items-center gap-1">
-                        <Icon icon={item.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'} className="w-3 h-3" />
-                        {item.area}
-                      </span>
-                    </div>
-                    <p className="text-xs font-black text-white truncate">{item.cantidad}x {item.producto_nombre}</p>
-                    {item.observaciones && (
-                      <div className="mt-0.5">
-                        <ObservacionesTags observaciones={item.observaciones} size="xs" />
-                      </div>
-                    )}
+        {/* BANDEJA DE DESPACHO Y CONTROL DE ENTREGA */}
+        {(platillosListosEnPase.length > 0 || platillosEnEntrega.length > 0) && (
+          <div className="mb-6 bg-linear-to-r from-purple-950/60 via-slate-900/80 to-emerald-950/60 border-2 border-purple-500/50 rounded-3xl p-4 shadow-2xl backdrop-blur-xl animate-toast-slide-in space-y-3">
+            {/* Paso 1: Listos en barra para recoger */}
+            {platillosListosEnPase.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-3 w-3">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-purple-500"></span>
+                    </span>
+                    <h2 className="text-sm font-black text-white font-display flex items-center gap-1.5 uppercase tracking-wider">
+                      <Icon icon="solar:bell-bing-bold" className="w-4 h-4 text-purple-400 animate-pulse" />
+                      1. Listos en barra para recoger ({platillosListosEnPase.length})
+                    </h2>
                   </div>
-
-                  <button
-                    onClick={() => handleMarcarServido(item.pedidoId, item.id, item.producto_nombre)}
-                    className="shrink-0 py-2 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-black shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
-                    <span>Servir</span>
-                  </button>
+                  <span className="text-[11px] font-bold text-slate-400">Recoge en barra y marca que te lo llevas</span>
                 </div>
-              ))}
-            </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {platillosListosEnPase.map((item) => (
+                    <div
+                      key={`listo-${item.pedidoId}-${item.id}`}
+                      className="bg-slate-950/80 border border-purple-500/40 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-md"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <span className="text-xs font-black text-white bg-purple-500/20 border border-purple-500/40 px-2 py-0.5 rounded-lg font-display">
+                            Mesa #{item.mesaNumero}
+                          </span>
+                          <span className="text-[10px] uppercase font-extrabold text-slate-400 flex items-center gap-1">
+                            <Icon icon={item.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'} className="w-3 h-3" />
+                            {item.area}
+                          </span>
+                        </div>
+                        <p className="text-xs font-black text-white truncate">{item.cantidad}x {item.producto_nombre}</p>
+                        {item.observaciones && (
+                          <p className="text-[10px] text-amber-300 truncate font-medium">Nota: {item.observaciones}</p>
+                        )}
+                        {/* Indicador de tiempo esperando en barra */}
+                        {item.fecha_listo && (() => {
+                          const t = getTimeSince(item.fecha_listo);
+                          return (
+                            <span className={`text-[9px] font-semibold flex items-center gap-0.5 mt-0.5 ${getTimeColor(t.seconds)}`}>
+                              <Icon icon="solar:clock-circle-bold" className="w-2.5 h-2.5" />
+                              Esperando hace {t.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+
+                      <button
+                        onClick={() => handleLlevarAMesa(item.pedidoId, item.id, item.producto_nombre, item.mesaNumero)}
+                        className="shrink-0 py-2 px-3 bg-linear-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-xl text-xs font-black shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                        title="Marcar que lo llevas a la mesa"
+                      >
+                        <Icon icon="solar:walking-round-bold" className="w-4 h-4" />
+                        <span>Llevar a Mesa</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Paso 2: Llevando a las mesas — Confirmar entrega */}
+            {platillosEnEntrega.length > 0 && (
+              <div className={platillosListosEnPase.length > 0 ? 'pt-3 border-t border-slate-800' : ''}>
+                <div className="flex items-center justify-between mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-3 w-3">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-cyan-500"></span>
+                    </span>
+                    <h2 className="text-sm font-black text-cyan-200 font-display flex items-center gap-1.5 uppercase tracking-wider">
+                      <Icon icon="solar:walking-round-bold" className="w-4 h-4 text-cyan-400 animate-pulse" />
+                      2. Llevando a las mesas ({platillosEnEntrega.length}) — Confirmar al entregar
+                    </h2>
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-400">Marca como entregado al colocar en mesa</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {platillosEnEntrega.map((item) => (
+                    <div
+                      key={`entrega-${item.pedidoId}-${item.id}`}
+                      className="bg-slate-950/80 border border-cyan-500/40 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-md"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <span className="text-xs font-black text-white bg-cyan-500/20 border border-cyan-500/40 px-2 py-0.5 rounded-lg font-display">
+                            Mesa #{item.mesaNumero}
+                          </span>
+                          <span className="text-[10px] uppercase font-extrabold text-cyan-400 flex items-center gap-1">
+                            <Icon icon="solar:walking-round-bold" className="w-3 h-3" />
+                            En camino
+                          </span>
+                        </div>
+                        <p className="text-xs font-black text-white truncate">{item.cantidad}x {item.producto_nombre}</p>
+                        {item.observaciones && (
+                          <p className="text-[10px] text-amber-300 truncate font-medium">Nota: {item.observaciones}</p>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => handleMarcarEntregado(item.pedidoId, item.id, item.producto_nombre, item.mesaNumero)}
+                        className="shrink-0 py-2 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-black shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
+                        title="Confirmar que ya lo entregaste en la mesa"
+                      >
+                        <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
+                        <span>Marcar Entregado</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -258,7 +397,7 @@ export default function MesasPage() {
                 <h1 className="text-2xl font-black tracking-tight text-white font-display flex items-center gap-2">
                   <span>Plano de Mesas</span>
                   <span className="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-bold">
-                    {mesas.length} Mesas
+                    Mesas: {mesas.length}
                   </span>
                 </h1>
                 <p className="text-xs text-slate-400 font-medium">
@@ -268,22 +407,13 @@ export default function MesasPage() {
             </div>
           </div>
 
-          {/* Controles: Filtros de Estado y Acceso Rápido a Historial */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/caja?tab=historial"
-              className="px-3.5 py-2 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 shadow-md cursor-pointer group"
-            >
-              <Icon icon="solar:history-bold" className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
-              <span>Historial y Aclaraciones</span>
-            </Link>
-
-            {/* Filtros de Estado */}
-            <div className="flex flex-wrap gap-1.5 bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800">
+          {/* Filtros de Estado */}
+          <div className="flex flex-wrap gap-1.5 bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800">
             {[
               { id: 'todos', label: 'Todas', count: contadores.todos, icon: 'solar:layers-minimalistic-bold' },
               { id: 'disponible', label: 'Libres', count: contadores.disponible, icon: 'solar:check-circle-bold' },
-              { id: 'en_proceso', label: 'En Cocina/Bar', count: contadores.en_proceso, icon: 'solar:fire-bold' },
+              { id: 'ocupada', label: 'Pedido', count: contadores.ocupada, icon: 'solar:notes-bold' },
+              { id: 'en_proceso', label: 'Preparando', count: contadores.en_proceso, icon: 'solar:fire-bold' },
               { id: 'servido', label: 'Servidas', count: contadores.servido, icon: 'solar:dish-bold' },
               { id: 'esperando_pago', label: 'Cuenta', count: contadores.esperando_pago, icon: 'solar:wallet-money-bold' },
             ].map((f) => (
@@ -307,7 +437,6 @@ export default function MesasPage() {
                 </span>
               </button>
             ))}
-            </div>
           </div>
         </div>
 
@@ -320,11 +449,13 @@ export default function MesasPage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {mesasFiltradas.map((mesa) => {
-              const config = ESTADOS_CONFIG[mesa.estado] || ESTADOS_CONFIG.disponible;
-              const pedidoMesa = mesa.estado === 'disponible'
+              const estadoMesa = mesa.estado || 'disponible';
+              const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
+              const pedidoMesa = estadoMesa === 'disponible'
                 ? null
                 : pedidos.find((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
               const itemsListosMesa = (pedidoMesa?.items || []).filter((i) => i.estado_item === 'listo');
+              const itemsEnEntregaMesa = (pedidoMesa?.items || []).filter((i) => i.estado_item === 'en_entrega');
               const totalItemsMesa = (pedidoMesa?.items || []).reduce((sum, i) => sum + i.cantidad, 0);
 
               return (
@@ -360,11 +491,17 @@ export default function MesasPage() {
                       </span>
                     </div>
 
-                    {/* Alerta de Platillos Listos en Barra para esta Mesa */}
+                    {/* Alertas de Servicio para esta Mesa */}
                     {itemsListosMesa.length > 0 && (
-                      <div className="p-1.5 rounded-xl bg-purple-950/60 border border-purple-500/40 text-purple-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse mb-2">
+                      <div className="p-1.5 rounded-xl bg-purple-950/60 border border-purple-500/40 text-purple-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse mb-1.5">
                         <Icon icon="solar:bell-bing-bold" className="w-4 h-4 text-purple-400" />
-                        <span>¡{itemsListosMesa.length} {itemsListosMesa.length === 1 ? 'platillo listo!' : 'platillos listos!'}</span>
+                        <span>¡{itemsListosMesa.length} {itemsListosMesa.length === 1 ? 'platillo listo en barra' : 'platillos listos en barra'}!</span>
+                      </div>
+                    )}
+                    {itemsEnEntregaMesa.length > 0 && (
+                      <div className="p-1.5 rounded-xl bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 text-[11px] font-black flex items-center gap-1.5 mb-2">
+                        <Icon icon="solar:walking-round-bold" className="w-4 h-4 text-cyan-400 animate-pulse" />
+                        <span>¡{itemsEnEntregaMesa.length} llevando a la mesa!</span>
                       </div>
                     )}
 
@@ -383,27 +520,33 @@ export default function MesasPage() {
 
                         <div className="space-y-1 max-h-28 overflow-y-auto scrollbar-thin pr-0.5">
                           {pedidoMesa.items.map((it) => (
-                            <div key={it.id} className="text-[11px] flex items-center justify-between gap-1 text-slate-300">
-                              <span className="truncate flex items-center gap-1 font-semibold">
-                                <span className="text-[10px] font-black text-white bg-slate-800 px-1 rounded font-display">
+                            <div key={it.id} className="text-[11px] grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-2.5 text-slate-300">
+                              <span className="w-11 text-center text-[10px] font-black text-white bg-slate-800 px-1 py-0.5 rounded font-display">
                                   {it.cantidad}x
-                                </span>
-                                <span className="truncate text-slate-200">{it.producto_nombre}</span>
                               </span>
+                              <span className="truncate text-slate-200 font-semibold">{it.producto_nombre}</span>
                               <span
                                 className={`text-[9px] font-black shrink-0 px-1.5 py-0.5 rounded-md ${
                                   it.estado_item === 'listo'
                                     ? 'bg-purple-900/80 text-purple-200 border border-purple-500 animate-pulse'
-                                    : it.estado_item === 'servido'
-                                    ? 'bg-slate-800/80 text-slate-400'
-                                    : 'bg-amber-950/60 text-amber-300 border border-amber-800/40'
+                                    : it.estado_item === 'en_entrega'
+                                    ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-500/60 animate-pulse'
+                                    : it.estado_item === 'entregado'
+                                    ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40'
+                                    : it.estado_item === 'en_preparacion'
+                                    ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40'
+                                    : 'bg-blue-950/60 text-blue-300 border border-blue-800/40'
                                 }`}
                               >
                                 {it.estado_item === 'listo'
-                                  ? '🔔 Listo'
-                                  : it.estado_item === 'servido'
-                                  ? '✓ Servido'
-                                  : '⏳ Cocina'}
+                                  ? '🔔 En barra'
+                                  : it.estado_item === 'en_entrega'
+                                  ? '🚶 Llevando'
+                                  : it.estado_item === 'entregado'
+                                  ? '✓ Entregado'
+                                  : it.estado_item === 'en_preparacion'
+                                  ? '🔥 Preparando'
+                                  : '📝 Pedido'}
                               </span>
                             </div>
                           ))}
@@ -464,7 +607,7 @@ export default function MesasPage() {
             {/* Cabecera del Modal */}
             <div className="flex justify-between items-start mb-4 pb-3 border-b border-slate-800">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-black text-xl font-display">
+                <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-black text-xl font-display">
                   #{modalMesa.numero}
                 </div>
                 <div>
@@ -527,9 +670,9 @@ export default function MesasPage() {
                           </span>
                         </div>
                         {item.observaciones && (
-                          <div className="mt-1 pl-8">
-                            <ObservacionesTags observaciones={item.observaciones} size="xs" />
-                          </div>
+                          <p className="text-[10px] text-amber-300 mt-1 truncate font-medium pl-8">
+                            Nota: {item.observaciones}
+                          </p>
                         )}
                         <div className="flex items-center gap-2 mt-1 pl-8">
                           <span className="text-[10px] text-slate-500 uppercase font-bold flex items-center gap-1">
@@ -547,25 +690,50 @@ export default function MesasPage() {
                         </div>
                       </div>
 
-                      {/* Estado del Platillo & Botón para Servir */}
+                      {/* Estado del Platillo & Acciones de Entrega */}
                       <div className="shrink-0 flex flex-col items-end gap-1">
                         {item.estado_item === 'listo' ? (
-                          <button
-                            onClick={() => handleMarcarServido(pedidoActivoModal.id, item.id, item.producto_nombre)}
-                            className="py-1.5 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer"
-                          >
-                            <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
-                            <span>Entregar</span>
-                          </button>
-                        ) : item.estado_item === 'servido' ? (
-                          <span className="px-2 py-0.5 rounded-lg bg-purple-950/60 text-purple-300 border border-purple-800/60 text-[10px] font-extrabold flex items-center gap-1">
-                            <Icon icon="solar:dish-bold" className="w-3 h-3" />
-                            Servido
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="text-[9px] font-black text-purple-300 uppercase bg-purple-950/80 border border-purple-500/50 px-2 py-0.5 rounded-md animate-pulse flex items-center gap-1">
+                              <Icon icon="solar:bell-bing-bold" className="w-3 h-3 text-purple-400" />
+                              Listo en barra
+                            </span>
+                            <button
+                              onClick={() => handleLlevarAMesa(pedidoActivoModal.id, item.id, item.producto_nombre, pedidoActivoModal.mesa_numero)}
+                              className="py-1.5 px-3 bg-linear-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-xs rounded-xl shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Icon icon="solar:walking-round-bold" className="w-4 h-4" />
+                              <span>Llevar a Mesa</span>
+                            </button>
+                          </div>
+                        ) : item.estado_item === 'en_entrega' ? (
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="text-[9px] font-black text-cyan-300 uppercase bg-cyan-950/80 border border-cyan-500/50 px-2 py-0.5 rounded-md flex items-center gap-1 animate-pulse">
+                              <Icon icon="solar:walking-round-bold" className="w-3 h-3 text-cyan-400" />
+                              Llevando a mesa
+                            </span>
+                            <button
+                              onClick={() => handleMarcarEntregado(pedidoActivoModal.id, item.id, item.producto_nombre, pedidoActivoModal.mesa_numero)}
+                              className="py-1.5 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
+                            >
+                              <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
+                              <span>Marcar Entregado</span>
+                            </button>
+                          </div>
+                        ) : item.estado_item === 'entregado' ? (
+                          <span className="px-2 py-0.5 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 text-[10px] font-extrabold flex items-center gap-1">
+                            <Icon icon="solar:check-read-bold" className="w-3 h-3" />
+                            Entregado
                           </span>
-                        ) : (
+                        ) : item.estado_item === 'en_preparacion' ? (
                           <span className="px-2 py-0.5 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-800/60 text-[10px] font-extrabold flex items-center gap-1">
                             <Icon icon="solar:fire-bold" className="w-3 h-3" />
-                            En Cocina
+                            Preparando
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-lg bg-blue-950/60 text-blue-300 border border-blue-800/60 text-[10px] font-extrabold flex items-center gap-1">
+                            <Icon icon="solar:notes-bold" className="w-3 h-3" />
+                            Pedido
                           </span>
                         )}
                       </div>

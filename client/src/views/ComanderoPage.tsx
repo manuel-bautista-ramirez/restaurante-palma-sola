@@ -5,10 +5,9 @@ import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import { api, type Producto, type Pedido } from '@/services/api';
 import { socketService } from '@/services/socket';
-import { useCartStore, type CartItem } from '@/stores/cartStore';
+import { useCartStore } from '@/stores/cartStore';
 import { useToastStore } from '@/stores/toastStore';
 import { Icon } from '@iconify/react';
-import ObservacionesTags, { parsearObservaciones } from '@/components/ui/ObservacionesTags';
 
 const CATEGORIA_INFO: Record<string, { label: string; icon: string }> = {
   todos: { label: 'Todo el Menú', icon: 'solar:layers-minimalistic-bold' },
@@ -19,50 +18,6 @@ const CATEGORIA_INFO: Record<string, { label: string; icon: string }> = {
   '5': { label: 'Coctelería & Bar', icon: 'solar:cocktail-bold' },
   '6': { label: 'Postres', icon: 'solar:cupcake-bold' },
 };
-
-const PRESETS_QUITAR_COMIDA = [
-  'cebolla',
-  'jitomate',
-  'cilantro',
-  'picante',
-  'salsa',
-  'aguacate',
-  'mayonesa',
-  'queso',
-  'sal',
-  'crema',
-];
-
-const PRESETS_EXTRA_COMIDA = [
-  'extra queso',
-  'extra aguacate',
-  'extra tocino',
-  'extra salsa',
-  'doble porción',
-  'salsa aparte',
-  'término medio',
-  'bien cocido',
-  'extra limón',
-];
-
-const PRESETS_QUITAR_BEBIDA = [
-  'hielo',
-  'azúcar',
-  'jarabe',
-  'limón',
-  'sal escarchada',
-  'alcohol',
-];
-
-const PRESETS_EXTRA_BEBIDA = [
-  'extra hielo',
-  'bien frío',
-  'extra limón',
-  'escarchado chamoy',
-  'escarchado sal',
-  'refresco light',
-  'agua mineral',
-];
 
 export default function ComanderoPage() {
   const params = useParams();
@@ -83,16 +38,13 @@ export default function ComanderoPage() {
   const [recentlyAddedId, setRecentlyAddedId] = useState<number | null>(null);
   const [bumpCart, setBumpCart] = useState(false);
 
-  // Modal de personalización de ingredientes (quitar/extras/notas)
-  const [personalizacionModal, setPersonalizacionModal] = useState<{
-    producto: Producto;
-    cartItemId?: string;
-  } | null>(null);
-  const [ingredientesQuitar, setIngredientesQuitar] = useState<string[]>([]);
-  const [ingredientesExtra, setIngredientesExtra] = useState<string[]>([]);
-  const [customQuitar, setCustomQuitar] = useState('');
-  const [customExtra, setCustomExtra] = useState('');
-  const [notaLibre, setNotaLibre] = useState('');
+  // Modal de notas/observaciones
+  const [productoNota, setProductoNota] = useState<Producto | null>(null);
+  const [notaTexto, setNotaTexto] = useState('');
+  const [editandoItem, setEditandoItem] = useState<number | null>(null);
+
+  // Usuario actual para verificar rol de administrador
+  const [user, setUser] = useState<any>(null);
 
   const {
     items,
@@ -142,6 +94,12 @@ export default function ComanderoPage() {
     };
     fetchProductos();
     cargarPedidoActivo();
+
+    // Cargar usuario actual
+    const userStr = localStorage.getItem('user');
+    if (userStr) {
+      setUser(JSON.parse(userStr));
+    }
 
     const handleUpdate = () => {
       cargarPedidoActivo();
@@ -204,132 +162,126 @@ export default function ComanderoPage() {
     setTimeout(() => setBumpCart(false), 350);
   };
 
-  const abrirModalPersonalizacion = (producto: Producto) => {
-    setPersonalizacionModal({ producto });
-    setIngredientesQuitar([]);
-    setIngredientesExtra([]);
-    setCustomQuitar('');
-    setCustomExtra('');
-    setNotaLibre('');
-  };
+  const handleAgregarConNota = () => {
+    if (productoNota) {
+      if (editandoItem !== null) {
+        // Editando nota de item existente
+        updateObservaciones(editandoItem, notaTexto.trim() || undefined);
+        addToast({
+          title: `Nota actualizada`,
+          description: `${productoNota.nombre}`,
+          type: 'info',
+          duration: 3000,
+        });
+        setEditandoItem(null);
+      } else {
+        // Agregando nuevo item con nota
+        addItem(productoNota, notaTexto.trim() || undefined);
+        setRecentlyAddedId(productoNota.id);
+        setBumpCart(true);
 
-  const abrirModalEditarCartItem = (cartItem: CartItem) => {
-    const parsed = parsearObservaciones(cartItem.observaciones);
-    setPersonalizacionModal({
-      producto: cartItem.producto,
-      cartItemId: cartItem.id,
-    });
-    setIngredientesQuitar(parsed ? [...parsed.sinItems] : []);
-    setIngredientesExtra(parsed ? [...parsed.extraItems] : []);
-    setCustomQuitar('');
-    setCustomExtra('');
-    setNotaLibre(parsed?.notasExtra || '');
-  };
+        if (tabLateral === 'ordenado') {
+          setTabLateral('nuevo');
+        }
 
-  const toggleQuitar = (ingrediente: string) => {
-    const normalizado = ingrediente.trim().toLowerCase();
-    setIngredientesQuitar((prev) =>
-      prev.includes(normalizado)
-        ? prev.filter((i) => i !== normalizado)
-        : [...prev, normalizado]
-    );
-  };
+        addToast({
+          title: `Agregado: ${productoNota.nombre}`,
+          description: `Con nota: "${notaTexto.trim()}"`,
+          type: 'info',
+          duration: 3000,
+        });
 
-  const toggleExtra = (extra: string) => {
-    const normalizado = extra.trim().toLowerCase();
-    setIngredientesExtra((prev) =>
-      prev.includes(normalizado)
-        ? prev.filter((i) => i !== normalizado)
-        : [...prev, normalizado]
-    );
-  };
-
-  const handleAgregarCustomQuitar = () => {
-    if (!customQuitar.trim()) return;
-    const item = customQuitar.trim().toLowerCase();
-    if (!ingredientesQuitar.includes(item)) {
-      setIngredientesQuitar((prev) => [...prev, item]);
-    }
-    setCustomQuitar('');
-  };
-
-  const handleAgregarCustomExtra = () => {
-    if (!customExtra.trim()) return;
-    const item = customExtra.trim().toLowerCase();
-    if (!ingredientesExtra.includes(item)) {
-      setIngredientesExtra((prev) => [...prev, item]);
-    }
-    setCustomExtra('');
-  };
-
-  const construirObservaciones = () => {
-    const partes: string[] = [];
-    if (ingredientesQuitar.length > 0) {
-      partes.push(`[SIN: ${ingredientesQuitar.join(', ')}]`);
-    }
-    if (ingredientesExtra.length > 0) {
-      partes.push(`[EXTRA: ${ingredientesExtra.join(', ')}]`);
-    }
-    if (notaLibre.trim()) {
-      partes.push(notaLibre.trim());
-    }
-    return partes.join(' ');
-  };
-
-  const handleGuardarPersonalizacion = () => {
-    if (!personalizacionModal) return;
-
-    const { producto, cartItemId } = personalizacionModal;
-    const observacionesFinales = construirObservaciones();
-
-    if (cartItemId) {
-      updateObservaciones(cartItemId, observacionesFinales);
-      addToast({
-        title: `Actualizado: ${producto.nombre}`,
-        description: 'Personalización de ingredientes guardada',
-        type: 'info',
-        duration: 3000,
-      });
-    } else {
-      addItem(producto, observacionesFinales || undefined);
-      setRecentlyAddedId(producto.id);
-      setBumpCart(true);
-
-      if (tabLateral === 'ordenado') {
-        setTabLateral('nuevo');
+        setTimeout(() => setRecentlyAddedId(null), 700);
+        setTimeout(() => setBumpCart(false), 350);
       }
 
-      addToast({
-        title: `Agregado: ${producto.nombre}`,
-        description: observacionesFinales ? 'Con ingredientes personalizados' : 'Agregado a la comanda',
-        type: 'info',
-        duration: 3000,
-      });
-
-      setTimeout(() => setRecentlyAddedId(null), 700);
-      setTimeout(() => setBumpCart(false), 350);
+      setProductoNota(null);
+      setNotaTexto('');
     }
-
-    setPersonalizacionModal(null);
   };
 
-  const handleServirItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
+  const handleEditarNota = (producto: Producto, productoId: number, notaActual?: string) => {
+    setProductoNota(producto);
+    setNotaTexto(notaActual || '');
+    setEditandoItem(productoId);
+  };
+
+  const agregarNotaRapida = (nota: string) => {
+    setNotaTexto((prev) => {
+      if (prev) {
+        return prev + (prev.endsWith(' ') ? '' : ', ') + nota;
+      }
+      return nota;
+    });
+  };
+
+  const handleLlevarItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
     try {
-      await api.updateItemEstado(pedidoId, itemId, 'servido');
+      await api.updateItemEstado(pedidoId, itemId, 'en_entrega');
       addToast({
-        title: `¡Platillo Servido! 🍽️`,
+        title: `🚶 Llevando a mesa`,
+        description: `${nombreProducto || 'Platillo'} retirado. En camino a comensales`,
+        type: 'info',
+        duration: 3500,
+      });
+      await cargarPedidoActivo();
+    } catch (err: any) {
+      addToast({
+        title: 'Error al cambiar estado',
+        description: err.message || 'No se pudo actualizar',
+        type: 'warning',
+        duration: 4000,
+      });
+    }
+  };
+
+  const handleEntregarItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
+    try {
+      await api.marcarEntregado(pedidoId, itemId);
+      addToast({
+        title: `¡Platillo Entregado! 🍽️`,
         description: `${nombreProducto || 'Platillo'} entregado a los comensales`,
         type: 'success',
         duration: 3500,
       });
       await cargarPedidoActivo();
     } catch (err: any) {
-      alert(err.message || 'Error al marcar como servido');
+      addToast({
+        title: 'Error al entregar',
+        description: err.message || 'No se pudo marcar el ítem como entregado',
+        type: 'warning',
+        duration: 4000,
+      });
+    }
+  };
+
+  const handleCancelarPedido = async (pedidoId: number) => {
+    if (!confirm('¿Estás seguro de cancelar este pedido completo? Esta acción no se puede deshacer.')) {
+      return;
+    }
+
+    try {
+      await api.cancelarPedido(pedidoId);
+      addToast({
+        title: 'Pedido Cancelado',
+        description: 'El pedido ha sido cancelado correctamente',
+        type: 'warning',
+        duration: 4000,
+      });
+      await cargarPedidoActivo();
+    } catch (err: any) {
+      addToast({
+        title: 'Error al cancelar',
+        description: err.message || 'No se pudo cancelar el pedido',
+        type: 'warning',
+        duration: 4000,
+      });
     }
   };
 
   const itemsActivos = pedidoActivo?.items || [];
   const itemsListosCount = itemsActivos.filter((i) => i.estado_item === 'listo').length;
+  const itemsEnEntregaCount = itemsActivos.filter((i) => i.estado_item === 'en_entrega').length;
   const totalActivo = itemsActivos.reduce((sum, i) => sum + i.precio_unitario * i.cantidad, 0);
 
   const handleEnviarComanda = async () => {
@@ -348,7 +300,7 @@ export default function ComanderoPage() {
       }));
 
       await api.crearPedido(Number(mesaId), payload, idempotencyKey);
-      
+
       addToast({
         title: `¡Comanda Marchada con Éxito! 🌴`,
         description: `Mesa #${mesaId} enviada a Cocina y Bar en tiempo real (${items.length} items)`,
@@ -396,14 +348,19 @@ export default function ComanderoPage() {
                 >
                   <Icon icon="solar:notes-bold" className="w-4 h-4 text-purple-400" />
                   <span className="text-xs font-black">
-                    {itemsActivos.length} {itemsActivos.length === 1 ? 'platillo marchado' : 'platillos marchados'}
+                    Platillos marchados: {itemsActivos.length}
                   </span>
                   <span className="text-xs font-mono font-bold text-emerald-400 bg-slate-950/60 px-1.5 py-0.5 rounded-lg border border-slate-800">
                     ${totalActivo.toFixed(2)}
                   </span>
                   {itemsListosCount > 0 && (
                     <span className="text-[10px] bg-purple-500 text-white font-black px-1.5 py-0.2 rounded-full animate-pulse">
-                      ¡{itemsListosCount} listo!
+                      ¡{itemsListosCount} en barra!
+                    </span>
+                  )}
+                  {itemsEnEntregaCount > 0 && (
+                    <span className="text-[10px] bg-cyan-500 text-white font-black px-1.5 py-0.2 rounded-full animate-pulse">
+                      ¡{itemsEnEntregaCount} en camino!
                     </span>
                   )}
                 </button>
@@ -432,7 +389,7 @@ export default function ComanderoPage() {
                   onClick={() => setCategoriaActiva(catId)}
                   className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-extrabold whitespace-nowrap transition-all duration-150 cursor-pointer ${
                     isSelected
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30'
+                      ? 'bg-linear-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30'
                       : 'bg-slate-900/80 text-slate-400 hover:text-white hover:bg-slate-800/80 border border-slate-800/80'
                   }`}
                 >
@@ -513,40 +470,48 @@ export default function ComanderoPage() {
                       )}
                     </div>
 
-                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between mt-2">
-                      <span className="text-base font-black text-emerald-400 font-display">
-                        ${Number(prod.precio).toFixed(2)}
-                      </span>
+                    <div className="pt-2 border-t border-slate-800/80 flex flex-col gap-2 mt-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-base font-black text-emerald-400 font-display">
+                          ${Number(prod.precio).toFixed(2)}
+                        </span>
 
-                      <div className="flex items-center gap-1">
-                        {/* Botón Personalizar Ingredientes / Extras */}
-                        <button
-                          onClick={() => abrirModalPersonalizacion(prod)}
-                          className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-700 transition cursor-pointer"
-                          title="Personalizar ingredientes (quitar/extras/notas)"
-                        >
-                          <Icon icon="solar:tuning-square-2-bold" className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          {/* Botón Nota Especial */}
+                          <button
+                            onClick={() => {
+                              setProductoNota(prod);
+                              setNotaTexto('');
+                            }}
+                            className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-700 transition cursor-pointer"
+                            title="Agregar con nota especial"
+                          >
+                            <Icon icon="solar:notes-bold" className="w-4 h-4" />
+                          </button>
 
-                        {/* Botón Pedir con Feedback Táctil */}
-                        <button
-                          onClick={() => handlePedir(prod)}
-                          className={`px-3 py-1.5 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition-all duration-200 cursor-pointer shadow-md ${
-                            isJustAdded
-                              ? 'bg-emerald-400 text-slate-950 scale-105 shadow-emerald-400/40 font-black'
-                              : cantidadEnOrden > 0
-                              ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
-                              : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
-                          }`}
-                        >
-                          <Icon
-                            icon={isJustAdded ? 'solar:check-circle-bold' : 'solar:add-circle-bold'}
-                            className={`w-4 h-4 ${isJustAdded ? 'text-slate-950 animate-bump' : ''}`}
-                          />
-                          <span>
-                            {isJustAdded ? '¡Agregado!' : cantidadEnOrden > 0 ? `Pedir (+${cantidadEnOrden})` : 'Pedir'}
-                          </span>
-                        </button>
+                          {/* Botón Pedir con Feedback Táctil */}
+                          <button
+                            onClick={() => handlePedir(prod)}
+                            className={`px-2 py-1.5 rounded-xl font-extrabold text-[10px] sm:text-xs flex items-center gap-1 transition-all duration-200 cursor-pointer shadow-md ${
+                              isJustAdded
+                                ? 'bg-emerald-400 text-slate-950 scale-105 shadow-emerald-400/40 font-black'
+                                : cantidadEnOrden > 0
+                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                            }`}
+                          >
+                            <Icon
+                              icon={isJustAdded ? 'solar:check-circle-bold' : 'solar:add-circle-bold'}
+                              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isJustAdded ? 'text-slate-950 animate-bump' : ''}`}
+                            />
+                            <span className="hidden sm:inline">
+                              {isJustAdded ? '¡Agregado!' : cantidadEnOrden > 0 ? `Pedir (+${cantidadEnOrden})` : 'Pedir'}
+                            </span>
+                            <span className="sm:hidden">
+                              {isJustAdded ? '¡+' : cantidadEnOrden > 0 ? `+${cantidadEnOrden}` : '+'}
+                            </span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -568,7 +533,7 @@ export default function ComanderoPage() {
                 Mesa #{mesaId}
               </h3>
             </div>
-            
+
             {/* Total acumulado general si existe orden previa */}
             {itemsActivos.length > 0 && (
               <span className="text-[11px] text-slate-400 font-bold flex items-center gap-1">
@@ -612,7 +577,7 @@ export default function ComanderoPage() {
               }`}
             >
               <Icon icon="solar:notes-bold" className="w-4 h-4" />
-              <span>Ya Ordenado</span>
+              <span>Ya ordenado: {itemsActivos.length}</span>
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
                   tabLateral === 'ordenado' ? 'bg-purple-800 text-white' : 'bg-slate-800 text-slate-300'
@@ -642,7 +607,7 @@ export default function ComanderoPage() {
                     <div>
                       <p className="text-xs font-black text-white">Esta mesa ya tiene orden activa</p>
                       <p className="text-[10px] text-purple-300">
-                        {itemsActivos.length} platillos ordenados (${totalActivo.toFixed(2)})
+                        Platillos ordenados: {itemsActivos.length} (${totalActivo.toFixed(2)})
                       </p>
                     </div>
                   </div>
@@ -668,7 +633,7 @@ export default function ComanderoPage() {
                     const isItemJustAdded = recentlyAddedId === item.producto.id;
                     return (
                       <div
-                        key={item.id}
+                        key={item.producto.id}
                         className={`border p-3 rounded-2xl flex flex-col gap-1.5 transition-all duration-200 ${
                           isItemJustAdded
                             ? 'bg-slate-900 border-emerald-400 shadow-md shadow-emerald-500/20 scale-[1.01]'
@@ -690,16 +655,17 @@ export default function ComanderoPage() {
                         </div>
 
                         {item.observaciones && (
-                          <div className="pt-1">
-                            <ObservacionesTags observaciones={item.observaciones} size="xs" />
+                          <div className="p-1.5 bg-amber-950/30 border border-amber-900/50 rounded-lg text-[10px] text-amber-300 font-medium flex items-center gap-1.5">
+                            <Icon icon="solar:notes-bold" className="w-3 h-3 shrink-0 text-amber-400" />
+                            <span className="truncate">{item.observaciones}</span>
                           </div>
                         )}
 
-                        {/* Controles de Cantidad y Edición de Ingredientes */}
-                        <div className="flex items-center justify-between pt-1.5 border-t border-slate-900">
+                        {/* Controles de Cantidad */}
+                        <div className="flex items-center justify-between pt-1 border-t border-slate-900">
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => updateCantidad(item.id, item.cantidad - 1)}
+                              onClick={() => updateCantidad(item.producto.id, item.cantidad - 1)}
                               className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition cursor-pointer"
                             >
                               <Icon icon="solar:minus-circle-bold" className="w-4 h-4" />
@@ -708,7 +674,7 @@ export default function ComanderoPage() {
                               {item.cantidad}
                             </span>
                             <button
-                              onClick={() => updateCantidad(item.id, item.cantidad + 1)}
+                              onClick={() => updateCantidad(item.producto.id, item.cantidad + 1)}
                               className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition cursor-pointer"
                             >
                               <Icon icon="solar:add-circle-bold" className="w-4 h-4" />
@@ -717,16 +683,15 @@ export default function ComanderoPage() {
 
                           <div className="flex items-center gap-1">
                             <button
-                              onClick={() => abrirModalEditarCartItem(item)}
-                              className="p-1.5 text-slate-400 hover:text-amber-300 hover:bg-slate-800 rounded-lg transition cursor-pointer"
-                              title="Editar ingredientes / extras"
+                              onClick={() => handleEditarNota(item.producto, item.producto.id, item.observaciones)}
+                              className="text-slate-500 hover:text-amber-400 p-1 transition cursor-pointer"
+                              title="Editar nota"
                             >
-                              <Icon icon="solar:pen-new-square-bold" className="w-4 h-4" />
+                              <Icon icon="solar:notes-bold" className="w-4 h-4" />
                             </button>
-
                             <button
-                              onClick={() => removeItem(item.id)}
-                              className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition cursor-pointer"
+                              onClick={() => removeItem(item.producto.id)}
+                              className="text-slate-500 hover:text-rose-400 p-1 transition cursor-pointer"
                               title="Eliminar item"
                             >
                               <Icon icon="solar:trash-bin-trash-bold" className="w-4 h-4" />
@@ -760,7 +725,7 @@ export default function ComanderoPage() {
                 <button
                   onClick={handleEnviarComanda}
                   disabled={items.length === 0 || enviando}
-                  className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                  className="w-full py-3.5 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
                 >
                   <Icon icon="solar:plain-bold" className="w-4 h-4" />
                   <span>{enviando ? 'Enviando a Cocina/Bar...' : 'Marchar Comanda'}</span>
@@ -782,15 +747,31 @@ export default function ComanderoPage() {
                     ${totalActivo.toFixed(2)}
                   </span>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-bold text-slate-400 block">
-                    {itemsActivos.length} {itemsActivos.length === 1 ? 'platillo' : 'platillos'}
-                  </span>
-                  {itemsListosCount > 0 && (
-                    <span className="text-[10px] font-black text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-full border border-purple-500/40">
-                      ¡{itemsListosCount} listo para servir!
-                    </span>
+                <div className="flex items-center gap-2">
+                  {user?.rol === 'administrador' && pedidoActivo && (
+                    <button
+                      onClick={() => handleCancelarPedido(pedidoActivo.id)}
+                      className="py-1.5 px-3 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs rounded-xl shadow-lg shadow-rose-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Icon icon="solar:close-circle-bold" className="w-3.5 h-3.5" />
+                      <span>Cancelar Pedido</span>
+                    </button>
                   )}
+                  <div className="text-right">
+                    <span className="text-[10px] font-bold text-slate-400 block">
+                      Platillos: {itemsActivos.length}
+                    </span>
+                    {itemsListosCount > 0 && (
+                      <span className="text-[10px] font-black text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-full border border-purple-500/40">
+                        ¡{itemsListosCount} en barra!
+                      </span>
+                    )}
+                    {itemsEnEntregaCount > 0 && (
+                      <span className="text-[10px] font-black text-cyan-300 bg-cyan-500/20 px-2 py-0.5 rounded-full border border-cyan-500/40 ml-1">
+                        ¡{itemsEnEntregaCount} en camino!
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -818,8 +799,8 @@ export default function ComanderoPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-lg bg-slate-800 text-white font-black text-xs flex items-center justify-center font-display shrink-0">
+                          <div className="flex items-center gap-3">
+                            <span className="w-10 h-8 rounded-lg bg-slate-800 text-white font-black text-sm flex items-center justify-center font-display shrink-0">
                               {item.cantidad}x
                             </span>
                             <p className="font-extrabold text-xs text-white truncate">
@@ -828,9 +809,9 @@ export default function ComanderoPage() {
                           </div>
 
                           {item.observaciones && (
-                            <div className="mt-1 pl-8">
-                              <ObservacionesTags observaciones={item.observaciones} size="xs" />
-                            </div>
+                            <p className="text-[10px] text-amber-300 mt-1 truncate font-medium pl-8">
+                              Nota: {item.observaciones}
+                            </p>
                           )}
 
                           <div className="flex items-center gap-2 mt-1 pl-8">
@@ -847,25 +828,50 @@ export default function ComanderoPage() {
                           </div>
                         </div>
 
-                        {/* Estado y Acción de Servir */}
+                        {/* Estado y Acción de Entregar */}
                         <div className="shrink-0 flex flex-col items-end gap-1">
                           {item.estado_item === 'listo' ? (
-                            <button
-                              onClick={() => pedidoActivo && handleServirItem(pedidoActivo.id, item.id, item.producto_nombre)}
-                              className="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-[11px] rounded-xl shadow-md shadow-emerald-600/30 flex items-center gap-1 transition cursor-pointer shrink-0"
-                            >
-                              <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5" />
-                              <span>Servir</span>
-                            </button>
-                          ) : item.estado_item === 'servido' ? (
-                            <span className="px-2 py-0.5 rounded-lg bg-purple-950/60 text-purple-300 border border-purple-800/60 text-[10px] font-extrabold flex items-center gap-1">
-                              <Icon icon="solar:dish-bold" className="w-3 h-3" />
-                              Servido
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="text-[9px] font-black text-purple-300 uppercase bg-purple-950/80 border border-purple-500/50 px-2 py-0.5 rounded-md animate-pulse flex items-center gap-1">
+                                <Icon icon="solar:bell-bing-bold" className="w-3 h-3 text-purple-400" />
+                                Listo en barra
+                              </span>
+                              <button
+                                onClick={() => pedidoActivo && handleLlevarItem(pedidoActivo.id, item.id, item.producto_nombre)}
+                                className="py-1 px-3 bg-linear-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-xs rounded-xl shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Icon icon="solar:walking-round-bold" className="w-4 h-4" />
+                                <span>Llevar a Mesa</span>
+                              </button>
+                            </div>
+                          ) : item.estado_item === 'en_entrega' ? (
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="text-[9px] font-black text-cyan-300 uppercase bg-cyan-950/80 border border-cyan-500/50 px-2 py-0.5 rounded-md flex items-center gap-1 animate-pulse">
+                                <Icon icon="solar:walking-round-bold" className="w-3 h-3 text-cyan-400" />
+                                Llevando a mesa
+                              </span>
+                              <button
+                                onClick={() => pedidoActivo && handleEntregarItem(pedidoActivo.id, item.id, item.producto_nombre)}
+                                className="py-1 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
+                              >
+                                <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
+                                <span>Marcar Entregado</span>
+                              </button>
+                            </div>
+                          ) : item.estado_item === 'entregado' ? (
+                            <span className="px-2 py-0.5 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 text-[10px] font-extrabold flex items-center gap-1">
+                              <Icon icon="solar:check-read-bold" className="w-3 h-3" />
+                              Entregado
                             </span>
-                          ) : (
+                          ) : item.estado_item === 'en_preparacion' ? (
                             <span className="px-2 py-0.5 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-800/60 text-[10px] font-extrabold flex items-center gap-1">
                               <Icon icon="solar:fire-bold" className="w-3 h-3" />
-                              En Cocina/Bar
+                              Preparando
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-lg bg-blue-950/60 text-blue-300 border border-blue-800/60 text-[10px] font-extrabold flex items-center gap-1">
+                              <Icon icon="solar:notes-bold" className="w-3 h-3" />
+                              Pedido
                             </span>
                           )}
                         </div>
@@ -890,203 +896,104 @@ export default function ComanderoPage() {
         </div>
       </div>
 
-      {/* Modal de Personalización de Ingredientes y Extras */}
-      {personalizacionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl text-white max-h-[90vh] flex flex-col">
-            {/* Cabecera del modal */}
-            <div className="flex justify-between items-start pb-3 border-b border-slate-800 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-                  <Icon icon="solar:tuning-square-2-bold" className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-extrabold text-base text-white">
-                      {personalizacionModal.producto.nombre}
-                    </h4>
-                    <span className="text-xs font-mono font-bold text-emerald-400">
-                      ${Number(personalizacionModal.producto.precio).toFixed(2)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    {personalizacionModal.cartItemId
-                      ? 'Editar ingredientes de este ítem en el pedido'
-                      : 'Personalizar ingredientes (quitar o agregar extras)'}
-                  </p>
-                </div>
+      {/* Modal de Notas Especiales con Iconify */}
+      {productoNota && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-white">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                <Icon icon="solar:notes-bold" className="w-5 h-5" />
               </div>
+              <div>
+                <h4 className="font-extrabold text-sm text-white">{productoNota.nombre}</h4>
+                <p className="text-[11px] text-slate-400">Instrucción para cocina o bar</p>
+              </div>
+            </div>
 
+            {/* Botones de acceso rápido */}
+            <div className="grid grid-cols-2 gap-2 mb-3">
               <button
-                onClick={() => setPersonalizacionModal(null)}
-                className="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+                onClick={() => agregarNotaRapida('Sin cebolla')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
               >
-                <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
+                <Icon icon="solar:ban-circle-bold" className="w-3.5 h-3.5 text-rose-400" />
+                Sin cebolla
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Sin chile')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:ban-circle-bold" className="w-3.5 h-3.5 text-rose-400" />
+                Sin chile
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Poco picante')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:fire-bold" className="w-3.5 h-3.5 text-amber-400" />
+                Poco picante
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Muy picante')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:fire-bold" className="w-3.5 h-3.5 text-red-400" />
+                Muy picante
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Salsa aparte')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:cup-bold" className="w-3.5 h-3.5 text-cyan-400" />
+                Salsa aparte
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Término medio')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:timer-bold" className="w-3.5 h-3.5 text-emerald-400" />
+                Término medio
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Bien cocido')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5 text-emerald-400" />
+                Bien cocido
+              </button>
+              <button
+                onClick={() => agregarNotaRapida('Poco hielo')}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Icon icon="solar:cup-hot-bold" className="w-3.5 h-3.5 text-blue-400" />
+                Poco hielo
               </button>
             </div>
 
-            {/* Contenido con scroll */}
-            <div className="flex-1 overflow-y-auto space-y-4 pr-1 scrollbar-thin">
-              {/* Sección 1: Quitar Ingredientes (Sin...) */}
-              <div className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-black uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
-                    <Icon icon="solar:forbidden-circle-bold" className="w-4 h-4 text-rose-400" />
-                    Quitar Ingredientes (Sin...)
-                  </span>
-                  <span className="text-[10px] text-slate-500">Toca para marcar</span>
-                </div>
+            <textarea
+              value={notaTexto}
+              onChange={(e) => setNotaTexto(e.target.value)}
+              placeholder="Ej: Cambiar guarnición por papas, sin limón, extra salsa..."
+              className="w-full h-24 p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none font-medium mb-4"
+              autoFocus
+            />
 
-                <div className="flex flex-wrap gap-1.5 mb-3">
-                  {(personalizacionModal.producto.area === 'bar' ? PRESETS_QUITAR_BEBIDA : PRESETS_QUITAR_COMIDA).map((ing) => {
-                    const seleccionado = ingredientesQuitar.includes(ing.toLowerCase());
-                    return (
-                      <button
-                        key={ing}
-                        type="button"
-                        onClick={() => toggleQuitar(ing)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-                          seleccionado
-                            ? 'bg-rose-600 text-white border-rose-500 shadow-md shadow-rose-600/30'
-                            : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800'
-                        }`}
-                      >
-                        <Icon icon={seleccionado ? 'solar:close-circle-bold' : 'solar:forbidden-circle-bold'} className="w-3.5 h-3.5" />
-                        <span>Sin {ing}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Input para agregar otro ingrediente a quitar */}
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Otro ingrediente a quitar..."
-                    value={customQuitar}
-                    onChange={(e) => setCustomQuitar(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAgregarCustomQuitar();
-                      }
-                    }}
-                    className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAgregarCustomQuitar}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-rose-950/70 text-rose-400 border border-slate-700 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1"
-                  >
-                    <Icon icon="solar:add-circle-bold" className="w-3.5 h-3.5" />
-                    <span>Quitar</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Sección 2: Agregar Extras (Extra...) */}
-              <div className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                    <Icon icon="solar:add-circle-bold" className="w-4 h-4 text-emerald-400" />
-                    Agregar Extras (Con / Extra...)
-                  </span>
-                  <span className="text-[10px] text-slate-500">Toca para marcar</span>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 mb-3">
-                  {(personalizacionModal.producto.area === 'bar' ? PRESETS_EXTRA_BEBIDA : PRESETS_EXTRA_COMIDA).map((ext) => {
-                    const seleccionado = ingredientesExtra.includes(ext.toLowerCase());
-                    return (
-                      <button
-                        key={ext}
-                        type="button"
-                        onClick={() => toggleExtra(ext)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-                          seleccionado
-                            ? 'bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-600/30'
-                            : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800'
-                        }`}
-                      >
-                        <Icon icon={seleccionado ? 'solar:check-circle-bold' : 'solar:add-circle-bold'} className="w-3.5 h-3.5" />
-                        <span className="capitalize">{ext}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Input para agregar otro extra */}
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Otro extra personalizado..."
-                    value={customExtra}
-                    onChange={(e) => setCustomExtra(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAgregarCustomExtra();
-                      }
-                    }}
-                    className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAgregarCustomExtra}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-emerald-950/70 text-emerald-400 border border-slate-700 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1"
-                  >
-                    <Icon icon="solar:add-circle-bold" className="w-3.5 h-3.5" />
-                    <span>Extra</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Sección 3: Nota / Instrucción Especial */}
-              <div className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4">
-                <span className="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5 mb-2">
-                  <Icon icon="solar:notes-bold" className="w-4 h-4 text-amber-400" />
-                  Instrucción Especial o Alergias (Opcional)
-                </span>
-                <textarea
-                  value={notaLibre}
-                  onChange={(e) => setNotaLibre(e.target.value)}
-                  placeholder="Ej: salsa aparte, término medio, cliente alérgico a nuez..."
-                  rows={2}
-                  className="w-full p-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500 resize-none font-medium"
-                />
-              </div>
-
-              {/* Previsualización en Vivo */}
-              {(ingredientesQuitar.length > 0 || ingredientesExtra.length > 0 || notaLibre.trim()) && (
-                <div className="p-3 bg-slate-950/90 border border-slate-800 rounded-2xl space-y-1.5">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1">
-                    <Icon icon="solar:eye-bold" className="w-3.5 h-3.5 text-emerald-400" />
-                    Vista previa para Cocina / Bar:
-                  </span>
-                  <ObservacionesTags
-                    observaciones={construirObservaciones()}
-                    size="sm"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Acciones */}
-            <div className="flex gap-2 pt-4 border-t border-slate-800 mt-4">
+            <div className="flex gap-2">
               <button
-                type="button"
-                onClick={() => setPersonalizacionModal(null)}
-                className="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
+                onClick={() => {
+                  setProductoNota(null);
+                  setNotaTexto('');
+                  setEditandoItem(null);
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
               >
                 Cancelar
               </button>
               <button
-                type="button"
-                onClick={handleGuardarPersonalizacion}
-                className="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs transition shadow-lg shadow-emerald-600/30 cursor-pointer flex items-center justify-center gap-2"
+                onClick={handleAgregarConNota}
+                className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs transition shadow-lg shadow-amber-600/20 cursor-pointer"
               >
-                <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
-                <span>{personalizacionModal.cartItemId ? 'Guardar Cambios' : 'Agregar a Comanda'}</span>
+                {editandoItem !== null ? 'Actualizar Nota' : 'Agregar a Comanda'}
               </button>
             </div>
           </div>

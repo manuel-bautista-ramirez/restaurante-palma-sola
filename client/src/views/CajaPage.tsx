@@ -1,12 +1,34 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
-import { api, type Cuenta, type ItemPagoInput, type PagoRegistrado } from '@/services/api';
+import { api, type ItemPagoInput } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
+import { useAuthStore } from '@/stores/authStore';
+import { useSocketCaja } from '@/services/useSocketCaja';
 import { Icon } from '@iconify/react';
-import { ObservacionesTags } from '@/components/ui/ObservacionesTags';
+
+interface Cuenta {
+  cuenta_id: number;
+  mesa_id: number;
+  mesa_numero: number;
+  pedido_ids: string;
+  subtotal: number;
+  descuento: number;
+  total: number;
+  estado: string;
+  mesero_nombre?: string;
+  cajero_nombre?: string;
+  items?: Array<{
+    id: number;
+    producto_nombre: string;
+    cantidad: number;
+    precio_unitario: number;
+    estado_item?: string;
+    observaciones?: string | null;
+  }>;
+}
 
 const METODOS_PAGO_CONFIG = [
   { id: 'efectivo', label: 'Efectivo', icon: 'solar:banknote-bold', color: 'text-emerald-400' },
@@ -17,20 +39,10 @@ const METODOS_PAGO_CONFIG = [
 export default function CajaPage() {
   const searchParams = useSearchParams();
   const mesaIdParam = searchParams.get('mesaId');
-  const tabParam = searchParams.get('tab');
 
-  const [tabActiva, setTabActiva] = useState<'pendientes' | 'historial'>(
-    tabParam === 'historial' ? 'historial' : 'pendientes'
-  );
-
-  const [todasCuentas, setTodasCuentas] = useState<Cuenta[]>([]);
+  const [cuentas, setCuentas] = useState<Cuenta[]>([]);
   const [loading, setLoading] = useState(true);
   const [cuentaSeleccionada, setCuentaSeleccionada] = useState<Cuenta | null>(null);
-  const [cuentaAclaracion, setCuentaAclaracion] = useState<Cuenta | null>(null);
-
-  // Filtros del Historial
-  const [busquedaHistorial, setBusquedaHistorial] = useState('');
-  const [filtroFecha, setFiltroFecha] = useState<'hoy' | 'todas'>('hoy');
 
   const [pagos, setPagos] = useState<ItemPagoInput[]>([
     { metodo_pago: 'efectivo', monto: 0, efectivo_recibido: 0 },
@@ -39,14 +51,13 @@ export default function CajaPage() {
   const [procesando, setProcesando] = useState(false);
   const [ticketFinal, setTicketFinal] = useState<any | null>(null);
   const { addToast } = useToastStore();
+  const { user } = useAuthStore();
 
   const abrirModalCobro = async (cuenta: Cuenta) => {
-    try {
-      const detalle = await api.getCuentaById(cuenta.id);
-      setCuentaSeleccionada(detalle || cuenta);
-    } catch (_) {
-      setCuentaSeleccionada(cuenta);
-    }
+    // Como ahora las cuentas están consolidadas por mesa, usamos los datos directamente
+    // Agrupar items repetidos
+    const itemsAgrupados = agruparItemsRepetidos(cuenta.items || []);
+    setCuentaSeleccionada({ ...cuenta, items: itemsAgrupados });
     setPagos([
       {
         metodo_pago: 'efectivo',
@@ -56,36 +67,38 @@ export default function CajaPage() {
     ]);
   };
 
-  const abrirModalAclaracion = async (cuenta: Cuenta) => {
-    try {
-      const detalle = await api.getCuentaById(cuenta.id);
-      setCuentaAclaracion(detalle || cuenta);
-    } catch (_) {
-      setCuentaAclaracion(cuenta);
+  // Función para agrupar items repetidos
+  const agruparItemsRepetidos = (items: any[]) => {
+    const itemsMap = new Map<string, any>();
+    
+    for (const item of items) {
+      const key = item.producto_nombre;
+      if (itemsMap.has(key)) {
+        const existente = itemsMap.get(key);
+        existente.cantidad += item.cantidad;
+        existente.precio_unitario = item.precio_unitario; // Mantener el precio unitario original
+      } else {
+        itemsMap.set(key, { ...item });
+      }
     }
+    
+    return Array.from(itemsMap.values());
   };
 
   const cargarCuentas = useCallback(async () => {
     try {
       const data = await api.getCuentas();
-      setTodasCuentas(data);
-
-      const activas = data.filter((c) => c.estado !== 'pagada');
+      // El backend ahora devuelve cuentas consolidadas por mesa
+      setCuentas(data);
 
       if (mesaIdParam) {
-        let encontrada = activas.find((c) => c.mesa_id === Number(mesaIdParam));
-        if (!encontrada) {
-          try {
-            encontrada = await api.getCuentaByMesaId(Number(mesaIdParam));
-          } catch (_) {}
-        }
-
+        const encontrada = data.find((c: any) => c.mesa_id === Number(mesaIdParam));
         if (encontrada) {
           abrirModalCobro(encontrada);
         } else {
           addToast({
             title: `Mesa #${mesaIdParam}`,
-            description: 'No se encontró cuenta activa pendiente de cobro en esta mesa.',
+            description: 'No se encontró cuenta con ítems entregados en esta mesa.',
             type: 'warning',
             duration: 4000,
           });
@@ -102,121 +115,11 @@ export default function CajaPage() {
     cargarCuentas();
   }, [cargarCuentas]);
 
-  // Cuentas divididas
-  const cuentasPendientes = useMemo(
-    () => todasCuentas.filter((c) => c.estado !== 'pagada'),
-    [todasCuentas]
-  );
+  // Escuchar eventos de WebSocket para recargar cuentas automáticamente
+  useSocketCaja(() => {
+    cargarCuentas();
+  });
 
-  const cuentasPagadas = useMemo(
-    () => todasCuentas.filter((c) => c.estado === 'pagada'),
-    [todasCuentas]
-  );
-
-  // Filtrar Historial
-  const cuentasHistorialFiltradas = useMemo(() => {
-    const hoyInicio = new Date();
-    hoyInicio.setHours(0, 0, 0, 0);
-
-    return cuentasPagadas.filter((c) => {
-      // Filtro de fecha
-      if (filtroFecha === 'hoy') {
-        const fechaCobro = c.fecha_cierre
-          ? new Date(c.fecha_cierre)
-          : c.pagos && c.pagos.length > 0
-          ? new Date(c.pagos[0].fecha_pago)
-          : new Date(c.fecha_apertura);
-
-        if (fechaCobro < hoyInicio) return false;
-      }
-
-      // Filtro de texto
-      if (busquedaHistorial.trim()) {
-        const query = busquedaHistorial.toLowerCase();
-        const mesaMatch = `mesa ${c.mesa_numero}`.includes(query) || `${c.mesa_numero}` === query;
-        const folioMatch = `cuenta ${c.id}`.includes(query) || `${c.id}` === query;
-        const meseroMatch = (c.mesero_nombre || '').toLowerCase().includes(query);
-        const cajeroMatch = (c.pagos || []).some((p) =>
-          (p.cajero_nombre || '').toLowerCase().includes(query)
-        );
-        const metodoMatch = (c.pagos || []).some((p) =>
-          p.metodo_pago.toLowerCase().includes(query)
-        );
-
-        return mesaMatch || folioMatch || meseroMatch || cajeroMatch || metodoMatch;
-      }
-
-      return true;
-    });
-  }, [cuentasPagadas, filtroFecha, busquedaHistorial]);
-
-  // Métricas del Historial
-  const metricasHistorial = useMemo(() => {
-    const totalRecaudado = cuentasHistorialFiltradas.reduce(
-      (sum, c) => sum + Number(c.total || 0),
-      0
-    );
-    const cantidadTickets = cuentasHistorialFiltradas.length;
-    const ticketPromedio = cantidadTickets > 0 ? totalRecaudado / cantidadTickets : 0;
-
-    let totalEfectivo = 0;
-    let totalTarjeta = 0;
-    let totalTransferencia = 0;
-
-    for (const c of cuentasHistorialFiltradas) {
-      for (const p of c.pagos || []) {
-        const monto = Number(p.monto || 0);
-        if (p.metodo_pago === 'efectivo') totalEfectivo += monto;
-        else if (p.metodo_pago.includes('tarjeta')) totalTarjeta += monto;
-        else if (p.metodo_pago === 'transferencia') totalTransferencia += monto;
-      }
-    }
-
-    return {
-      totalRecaudado,
-      cantidadTickets,
-      ticketPromedio,
-      totalEfectivo,
-      totalTarjeta,
-      totalTransferencia,
-    };
-  }, [cuentasHistorialFiltradas]);
-
-  // Helpers de Formato
-  const formatearHora = (fechaStr?: string | null) => {
-    if (!fechaStr) return '--:--';
-    const fecha = new Date(fechaStr);
-    if (isNaN(fecha.getTime())) return fechaStr;
-    return fecha.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
-  };
-
-  const formatearFechaHora = (fechaStr?: string | null) => {
-    if (!fechaStr) return 'Fecha no registrada';
-    const fecha = new Date(fechaStr);
-    if (isNaN(fecha.getTime())) return fechaStr;
-    return fecha.toLocaleString([], {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
-  };
-
-  const calcularTiempoPermanencia = (inicioStr?: string | null, finStr?: string | null) => {
-    if (!inicioStr || !finStr) return null;
-    const inicio = new Date(inicioStr).getTime();
-    const fin = new Date(finStr).getTime();
-    if (isNaN(inicio) || isNaN(fin) || fin < inicio) return null;
-    const minutos = Math.round((fin - inicio) / (1000 * 60));
-    if (minutos < 60) return `${minutos} min`;
-    const horas = Math.floor(minutos / 60);
-    const minRestantes = minutos % 60;
-    return `${horas}h ${minRestantes}m`;
-  };
-
-  // Manejo de pagos en modal de cobro
   const agregarMetodoPago = () => {
     const totalActual = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
     const restante = Math.max(0, Number(cuentaSeleccionada?.total || 0) - totalActual);
@@ -251,35 +154,130 @@ export default function CajaPage() {
     if (!cuentaSeleccionada) return;
 
     setProcesando(true);
-    const idempotencyKey = `pago-cuenta-${cuentaSeleccionada.id}-${Date.now()}`;
+    const idempotencyKey = `pago-mesa-${cuentaSeleccionada.mesa_id}-${Date.now()}`;
 
     try {
-      const res = await api.procesarPago(cuentaSeleccionada.id, pagos, idempotencyKey);
+      // Refresh account state before processing to avoid stale state
+      const cuentaActualizada = await api.getCuentaById(cuentaSeleccionada.cuenta_id);
+      
+      // Check if account is already processed
+      if (cuentaActualizada.estado === 'pagada') {
+        addToast({
+          title: 'Cuenta ya liquidada',
+          description: 'Esta cuenta ya ha sido liquidada previamente.',
+          type: 'warning',
+          duration: 4000,
+        });
+        cargarCuentas();
+        setCuentaSeleccionada(null);
+        return;
+      }
 
-      // Garantizar que la mesa quede libre (disponible) inmediatamente
+      // If account is pending confirmation (mesero already charged), cajero confirms it
+      if (cuentaActualizada.estado === 'pendiente_confirmacion') {
+        await api.confirmarPago(cuentaSeleccionada.cuenta_id);
+
+        // Update mesa to available
+        try {
+          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, 'disponible');
+        } catch (_) { }
+
+        addToast({
+          title: `¡Pago Confirmado! ✅`,
+          description: `Mesa #${cuentaSeleccionada.mesa_numero} liquidada ($${totalCuenta.toFixed(2)})`,
+          type: 'success',
+          duration: 5000,
+        });
+
+        setTicketFinal({
+          cuenta: cuentaSeleccionada,
+          pagos: [],
+          fecha: new Date().toLocaleString(),
+        });
+        setCuentaSeleccionada(null);
+        cargarCuentas();
+        return;
+      }
+
+      if (user?.rol === 'mesero') {
+        // Mesero: procesar pago pendiente de confirmación para la cuenta
+        const res = await api.procesarPagoPendiente(cuentaSeleccionada.cuenta_id, pagos, idempotencyKey);
+
+        addToast({
+          title: `¡Pago Procesado! 💰`,
+          description: `Por favor entregue $${totalCuenta.toFixed(2)} a caja para confirmar la transacción`,
+          type: 'success',
+          duration: 6000,
+        });
+
+        setCuentaSeleccionada(null);
+        cargarCuentas();
+      } else {
+        // Cajero: procesar pago directo para la cuenta completa
+        await api.procesarPago(cuentaSeleccionada.cuenta_id, pagos, idempotencyKey);
+
+        addToast({
+          title: `¡Cobro Exitoso! 💳`,
+          description: `Mesa #${cuentaSeleccionada.mesa_numero} liquidada ($${totalCuenta.toFixed(2)}) y libre para nuevos clientes`,
+          type: 'success',
+          duration: 5000,
+        });
+
+        setTicketFinal({
+          cuenta: cuentaSeleccionada,
+          pagos: pagos,
+          fecha: new Date().toLocaleString(),
+        });
+        setCuentaSeleccionada(null);
+        cargarCuentas();
+      }
+    } catch (err: any) {
+      // If error is about account already processed, refresh and notify
+      if (err.message?.includes('ya está siendo procesada') || err.message?.includes('ya ha sido liquidada')) {
+        addToast({
+          title: 'Estado actualizado',
+          description: 'La cuenta ya ha sido procesada. Actualizando lista...',
+          type: 'info',
+          duration: 3000,
+        });
+        cargarCuentas();
+        setCuentaSeleccionada(null);
+      } else {
+        alert(err.message || 'Error al procesar cobro');
+      }
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const handleConfirmarPago = async (cuenta: Cuenta) => {
+    if (!confirm(`¿Confirmar pago de la Mesa #${cuenta.mesa_numero} por $${Number(cuenta.total).toFixed(2)}?`)) return;
+
+    setProcesando(true);
+    try {
+      // Confirmar pago de la cuenta completa
+      await api.confirmarPago(cuenta.cuenta_id);
+
+      // Actualizar estado de la mesa
       try {
-        await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, 'disponible');
-      } catch (_) {}
+        await api.updateEstadoMesa(cuenta.mesa_id, 'disponible');
+      } catch (_) { }
 
       addToast({
-        title: `¡Cobro Exitoso! 💳`,
-        description: `Mesa #${cuentaSeleccionada.mesa_numero} liquidada ($${totalCuenta.toFixed(2)}) y libre para nuevos clientes`,
+        title: `¡Pago Confirmado! ✅`,
+        description: `Mesa #${cuenta.mesa_numero} liquidada exitosamente`,
         type: 'success',
-        duration: 5000,
+        duration: 4000,
       });
 
       setTicketFinal({
-        cuenta: {
-          ...cuentaSeleccionada,
-          mesero_nombre: cuentaSeleccionada.mesero_nombre,
-        },
-        pagos: res.pagos,
+        cuenta: cuenta,
+        pagos: [],
         fecha: new Date().toLocaleString(),
       });
-      setCuentaSeleccionada(null);
       cargarCuentas();
     } catch (err: any) {
-      alert(err.message || 'Error al procesar cobro');
+      alert(err.message || 'Error al confirmar pago');
     } finally {
       setProcesando(false);
     }
@@ -287,189 +285,132 @@ export default function CajaPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      {/* Estilo para impresión limpia de tickets */}
-      <style jsx global>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #seccion-ticket-imprimible,
-          #seccion-ticket-imprimible * {
-            visibility: visible;
-          }
-          #seccion-ticket-imprimible {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            background: white !important;
-            color: black !important;
-            padding: 10px;
-          }
-        }
-      `}</style>
-
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Cabecera Principal y Selector de Pestañas */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
-              <Icon icon="solar:cash-out-bold" className="w-7 h-7" />
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6">
+        {/* Cabecera de Caja */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <Icon icon="solar:cash-out-bold" className="w-5 h-5 sm:w-7 sm:h-7" />
             </div>
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-white font-display flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white font-display flex items-center gap-2 flex-wrap">
                 <span>Caja y Liquidación</span>
+                <span className="text-[10px] sm:text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 sm:px-2.5 py-0.5 rounded-full font-extrabold">
+                  Cuentas: {cuentas.length}
+                </span>
               </h1>
-              <p className="text-xs text-slate-400 font-medium">
-                Cobro de cuentas, arqueo, auditoría y aclaraciones de comandas
+              <p className="text-[10px] sm:text-xs text-slate-400 font-medium">
+                Cobro de cuentas, pagos mixtos y tickets
               </p>
             </div>
           </div>
-
-          {/* Selector de Pestañas */}
-          <div className="flex bg-slate-900/90 border border-slate-800 p-1.5 rounded-2xl gap-1 shadow-xl">
-            <button
-              onClick={() => setTabActiva('pendientes')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                tabActiva === 'pendientes'
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30 font-black'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-              }`}
-            >
-              <Icon icon="solar:wallet-money-bold" className="w-4 h-4" />
-              <span>Cuentas por Cobrar</span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${
-                  tabActiva === 'pendientes'
-                    ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/40'
-                    : 'bg-slate-800 text-slate-300'
-                }`}
-              >
-                {cuentasPendientes.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setTabActiva('historial')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                tabActiva === 'historial'
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30 font-black'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-              }`}
-            >
-              <Icon icon="solar:history-bold" className="w-4 h-4" />
-              <span>Historial y Aclaraciones</span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${
-                  tabActiva === 'historial'
-                    ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/40'
-                    : 'bg-slate-800 text-slate-300'
-                }`}
-              >
-                {cuentasPagadas.length}
-              </span>
-            </button>
-          </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* PESTAÑA 1: CUENTAS PENDIENTES */}
-        {/* ========================================================= */}
-        {tabActiva === 'pendientes' && (
-          <div>
-            {loading ? (
-              <div className="text-center py-24">
-                <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
-                <p className="mt-4 text-sm font-semibold text-slate-400">Consultando terminal de cuentas...</p>
-              </div>
-            ) : cuentasPendientes.length === 0 ? (
-              <div className="h-96 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm">
-                <div className="w-16 h-16 rounded-3xl bg-slate-800/60 flex items-center justify-center mb-4 text-slate-500">
-                  <Icon icon="solar:bill-list-bold" className="w-8 h-8 text-emerald-400/60" />
-                </div>
-                <h3 className="text-xl font-bold text-white font-display">No hay cuentas pendientes</h3>
-                <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                  Todas las mesas están al día o no tienen comanda activa generada.
-                </p>
-                <button
-                  onClick={() => setTabActiva('historial')}
-                  className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-bold rounded-xl flex items-center gap-2 border border-slate-700 transition"
-                >
-                  <Icon icon="solar:history-bold" className="w-4 h-4" />
-                  <span>Consultar Historial de Cobros</span>
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {cuentasPendientes.map((c) => (
-                  <div
-                    key={c.id}
-                    className="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl flex flex-col justify-between backdrop-blur-md hover:border-emerald-500/40 transition-all group"
-                  >
-                    <div>
-                      <div className="flex justify-between items-start mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-2xl font-black text-white font-display">
-                            Mesa #{c.mesa_numero}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-mono font-bold bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
-                            Cuenta #{c.id}
-                          </span>
-                        </div>
+        {/* Grid de Cuentas Abiertas */}
+        {loading ? (
+          <div className="text-center py-16 sm:py-24">
+            <div className="inline-block animate-spin rounded-full h-10 w-10 sm:h-12 sm:w-12 border-b-2 border-emerald-500"></div>
+            <p className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-slate-400">Consultando terminal de cuentas...</p>
+          </div>
+        ) : cuentas.length === 0 ? (
+          <div className="h-64 sm:h-96 flex flex-col items-center justify-center text-center p-4 sm:p-8 bg-slate-900/40 border border-slate-800/80 rounded-2xl sm:rounded-3xl backdrop-blur-sm">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl bg-slate-800/60 flex items-center justify-center mb-3 sm:mb-4 text-slate-500">
+              <Icon icon="solar:bill-list-bold" className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-400/60" /> </div>
+            <h3 className="text-base sm:text-xl font-bold text-white font-display">No hay cuentas pendientes</h3>
+            <p className="text-[10px] sm:text-xs text-slate-400 mt-1 max-w-xs sm:max-w-sm">
+              Todas las mesas están al día o no tienen comanda activa generada.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-5">
+            {cuentas.map((c) => {
+              const esPendienteConfirmacion = c.estado === 'pendiente_confirmacion';
+              const mostrarBotonProcesar = user?.rol === 'mesero' && !esPendienteConfirmacion;
+              const mostrarBotonConfirmar = (user?.rol === 'cajero' || user?.rol === 'administrador') && esPendienteConfirmacion;
+              const mostrarBotonCobrarDirecto = (user?.rol === 'cajero' || user?.rol === 'administrador') && !esPendienteConfirmacion;
+              const numeroPedidos = c.pedido_ids ? c.pedido_ids.split(',').length : 1;
 
-                        <span
-                          className={`text-[10px] font-extrabold px-2.5 py-1 rounded-xl border flex items-center gap-1 ${
-                            c.estado === 'pre_cuenta'
-                              ? 'bg-yellow-950/40 text-yellow-300 border-yellow-800/60'
-                              : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
-                          }`}
-                        >
-                          <Icon icon="solar:clock-circle-bold" className="w-3.5 h-3.5" />
-                          {c.estado === 'pre_cuenta' ? 'Pre-Cuenta Solicitada' : 'Abierta'}
+              return (
+                <div
+                  key={c.cuenta_id}
+                  className={`bg-slate-900/90 border rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-xl flex flex-col justify-between backdrop-blur-md transition-all group ${
+                    esPendienteConfirmacion
+                      ? 'border-amber-500/50 hover:border-amber-400/60'
+                      : 'border-slate-800 hover:border-emerald-500/40'
+                  }`}
+                >
+                  <div>
+                    <div className="flex justify-between items-start mb-2 sm:mb-3">
+                      <div className="flex items-center gap-1.5 sm:gap-2">
+                        <span className="text-xl sm:text-2xl font-black text-white font-display">
+                          Mesa #{c.mesa_numero}
+                        </span>
+                        <span className="text-[9px] sm:text-[10px] text-slate-400 font-mono font-bold bg-slate-950 px-1.5 sm:px-2 py-0.5 rounded-lg border border-slate-800">
+                          {numeroPedidos > 1 ? `${numeroPedidos} pedidos` : '1 pedido'}
                         </span>
                       </div>
 
-                      {/* Mesero Asignado y Hora de Comanda */}
-                      <div className="flex items-center justify-between text-xs text-slate-400 mb-3 pb-2 border-b border-slate-800/60">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <Icon icon="solar:user-bold" className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <span className="truncate">
-                            Mesero: <strong className="text-slate-200">{c.mesero_nombre || 'Asignado'}</strong>
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-mono shrink-0">
-                          {formatearHora(c.pedido_fecha || c.fecha_apertura)}
-                        </div>
-                      </div>
+                      <span
+                        className={`text-[9px] sm:text-[10px] font-extrabold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border flex items-center gap-0.5 sm:gap-1 ${
+                          c.estado === 'pre_cuenta'
+                            ? 'bg-yellow-950/40 text-yellow-300 border-yellow-800/60'
+                            : esPendienteConfirmacion
+                            ? 'bg-amber-950/40 text-amber-300 border-amber-800/60'
+                            : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
+                        }`}
+                      >
+                        <Icon icon="solar:clock-circle-bold" className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                        <span className="hidden sm:inline">
+                          {c.estado === 'pre_cuenta' ? 'Pre-Cuenta' : esPendienteConfirmacion ? '⏳ Esperando Caja' : '✅ Listo para Cobrar'}
+                        </span>
+                        <span className="sm:hidden">
+                          {c.estado === 'pre_cuenta' ? 'Pre' : esPendienteConfirmacion ? '⏳' : '✅'}
+                        </span>
+                      </span>
+                    </div>
 
-                      {/* Desglose de platillos */}
-                      {c.items && c.items.length > 0 && (
-                        <div className="my-2 p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-2xl">
-                          <div className="flex justify-between items-center text-[10px] font-black uppercase text-slate-400 pb-1.5 mb-1.5 border-b border-slate-800">
-                            <span className="flex items-center gap-1">
-                              <Icon icon="solar:notes-bold" className="w-3 h-3 text-emerald-400" />
-                              Consumo ({c.items.length} productos)
+                    {/* Información del mesero si está pendiente de confirmación */}
+                    {esPendienteConfirmacion && c.mesero_nombre && (
+                      <div className="mb-1.5 sm:mb-2 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-amber-950/30 border border-amber-800/40 rounded-lg">
+                        <p className="text-[9px] sm:text-[10px] text-amber-300 font-medium">
+                          Mesero: <span className="font-bold">{c.mesero_nombre}</span>
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Desglose de platillos en la tarjeta de Caja */}
+                    {c.items && c.items.length > 0 && (() => {
+                      const entregados = c.items.filter((it: any) => it.estado_item === 'entregado');
+                      if (entregados.length === 0) return null;
+                      
+                      // Agrupar items repetidos
+                      const itemsAgrupados = agruparItemsRepetidos(entregados);
+                      
+                      return (
+                        <div className="my-1.5 sm:my-2 p-2 sm:p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-xl sm:rounded-2xl">
+                          <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-black uppercase text-slate-400 pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800">
+                            <span className="flex items-center gap-0.5 sm:gap-1">
+                              <Icon icon="solar:check-read-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
+                              Entregados: {itemsAgrupados.length}
                             </span>
                             <span className="font-mono text-emerald-400 font-bold">${Number(c.subtotal).toFixed(2)}</span>
                           </div>
-                          <div className="max-h-28 overflow-y-auto space-y-1.5 scrollbar-thin pr-1">
-                            {c.items.map((it: any) => (
-                              <div key={it.id} className="flex justify-between items-center text-xs gap-2">
-                                <span className="text-slate-200 truncate flex items-center gap-1.5">
-                                  <span className="font-black text-white bg-slate-800 px-1.5 py-0.5 rounded text-[10px] font-display">
+                          <div className="max-h-20 sm:max-h-28 overflow-y-auto space-y-1 sm:space-y-1.5 scrollbar-thin pr-0.5 sm:pr-1">
+                            {itemsAgrupados.map((it: any, index: number) => (
+                              <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.75rem_minmax(0,1fr)_6rem] items-center text-[10px] sm:text-xs gap-2 sm:gap-3">
+                                <span className="w-8 sm:w-11 text-center font-black text-white bg-slate-800 px-1 sm:px-1.5 py-0.5 sm:py-1 rounded text-[9px] sm:text-[10px] font-display">
                                     {it.cantidad}x
-                                  </span>
-                                  <span className="truncate">{it.producto_nombre}</span>
                                 </span>
-                                <div className="text-right shrink-0">
+                                <span className="text-slate-200 truncate text-[10px] sm:text-xs">{it.producto_nombre}</span>
+                                <div className="text-right min-w-0">
                                   {it.cantidad > 1 && (
-                                    <span className="text-[9px] text-slate-500 font-mono block">
+                                    <span className="text-[8px] sm:text-[9px] text-slate-500 font-mono block">
                                       ${Number(it.precio_unitario).toFixed(2)} c/u
                                     </span>
                                   )}
-                                  <span className="text-slate-300 font-mono font-bold">
+                                  <span className="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">
                                     ${(it.cantidad * it.precio_unitario).toFixed(2)}
                                   </span>
                                 </div>
@@ -477,373 +418,125 @@ export default function CajaPage() {
                             ))}
                           </div>
                         </div>
-                      )}
+                      );
+                    })()}
 
-                      {/* Desglose Económico */}
-                      <div className="space-y-1 py-2 text-xs border-y border-slate-800/80 my-3">
-                        <div className="flex justify-between text-slate-400 font-medium">
-                          <span>Subtotal Consumo:</span>
-                          <span>${Number(c.subtotal).toFixed(2)}</span>
+                    {/* Desglose Económico */}
+                    <div className="space-y-0.5 sm:space-y-1 py-1.5 sm:py-2 text-[10px] sm:text-xs border-y border-slate-800/80 my-2 sm:my-3">
+                      <div className="flex justify-between text-slate-400 font-medium">
+                        <span>Subtotal:</span>
+                        <span>${Number(c.subtotal).toFixed(2)}</span>
+                      </div>
+                      {Number(c.descuento) > 0 && (
+                        <div className="flex justify-between text-rose-400 font-medium">
+                          <span>Descuento:</span>
+                          <span>-${Number(c.descuento).toFixed(2)}</span>
                         </div>
-                        {Number(c.descuento) > 0 && (
-                          <div className="flex justify-between text-rose-400 font-medium">
-                            <span>Descuento aplicado:</span>
-                            <span>-${Number(c.descuento).toFixed(2)}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex justify-between items-baseline mb-4">
-                        <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">
-                          Total a Pagar
-                        </span>
-                        <span className="text-3xl font-black text-emerald-400 font-display">
-                          ${Number(c.total).toFixed(2)}
-                        </span>
-                      </div>
+                      )}
                     </div>
 
+                    <div className="flex justify-between items-baseline mb-3 sm:mb-4">
+                      <span className="text-[10px] sm:text-xs font-extrabold text-slate-400 uppercase tracking-wider">
+                        Total
+                      </span>
+                      <span className="text-2xl sm:text-3xl font-black text-emerald-400 font-display">
+                        ${Number(c.total).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Botones según rol y estado */}
+                  {mostrarBotonProcesar && (
                     <button
                       onClick={() => abrirModalCobro(c)}
-                      className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                      className="w-full py-2 sm:py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-xl sm:rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm transition-all duration-200 cursor-pointer"
                     >
-                      <Icon icon="solar:card-transfer-bold" className="w-5 h-5" />
-                      <span>Procesar Pago</span>
+                      <Icon icon="solar:card-transfer-bold" className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <span>Procesar Cobro</span>
                     </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                  )}
 
-        {/* ========================================================= */}
-        {/* PESTAÑA 2: HISTORIAL DE COBROS Y ACLARACIONES */}
-        {/* ========================================================= */}
-        {tabActiva === 'historial' && (
-          <div className="space-y-6 animate-fade-in">
-            {/* Tarjetas de Métricas Resumen */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 shadow-lg flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                  <Icon icon="solar:wallet-money-bold" className="w-6 h-6" />
+                  {mostrarBotonConfirmar && (
+                    <button
+                      onClick={() => handleConfirmarPago(c)}
+                      disabled={procesando}
+                      className="w-full py-2 sm:py-3 bg-linear-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-xl sm:rounded-2xl shadow-lg shadow-amber-600/30 flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm transition-all duration-200 cursor-pointer"
+                    >
+                      <Icon icon="solar:check-circle-bold" className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <span>{procesando ? 'Confirmando...' : 'Confirmar Pago'}</span>
+                    </button>
+                  )}
+
+                  {mostrarBotonCobrarDirecto && (
+                    <button
+                      onClick={() => abrirModalCobro(c)}
+                      className="w-full py-2 sm:py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-xl sm:rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm transition-all duration-200 cursor-pointer"
+                    >
+                      <Icon icon="solar:card-transfer-bold" className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <span>Cobrar Directo</span>
+                    </button>
+                  )}
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Cobrado</p>
-                  <p className="text-xl font-black text-white font-display">
-                    ${metricasHistorial.totalRecaudado.toFixed(2)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 shadow-lg flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
-                  <Icon icon="solar:bill-check-bold" className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Mesas Cobradas</p>
-                  <p className="text-xl font-black text-white font-display">
-                    {metricasHistorial.cantidadTickets} {metricasHistorial.cantidadTickets === 1 ? 'cuenta' : 'cuentas'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 shadow-lg flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
-                  <Icon icon="solar:chart-2-bold" className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Ticket Promedio</p>
-                  <p className="text-xl font-black text-white font-display">
-                    ${metricasHistorial.ticketPromedio.toFixed(2)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 shadow-lg flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-                  <Icon icon="solar:card-bold" className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Efectivo / Tarjeta</p>
-                  <p className="text-xs font-mono font-bold text-slate-200">
-                    <span className="text-emerald-400">${metricasHistorial.totalEfectivo.toFixed(0)}</span> /{' '}
-                    <span className="text-blue-400">${metricasHistorial.totalTarjeta.toFixed(0)}</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Barra de Filtros y Búsqueda de Aclaración */}
-            <div className="flex flex-col sm:flex-row gap-3 bg-slate-900/90 border border-slate-800 p-3 rounded-2xl">
-              <div className="relative flex-1">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <Icon icon="solar:magnifer-linear" className="w-4 h-4" />
-                </span>
-                <input
-                  type="text"
-                  placeholder="Buscar por mesa (ej: Mesa 3), mesero (ej: Carlos), cajero o folio..."
-                  value={busquedaHistorial}
-                  onChange={(e) => setBusquedaHistorial(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
-                />
-                {busquedaHistorial && (
-                  <button
-                    onClick={() => setBusquedaHistorial('')}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-white"
-                  >
-                    <Icon icon="solar:close-circle-bold" className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-
-              {/* Selector de Rango de Fecha */}
-              <div className="flex gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 shrink-0">
-                <button
-                  onClick={() => setFiltroFecha('hoy')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                    filtroFecha === 'hoy'
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Cobros de Hoy
-                </button>
-                <button
-                  onClick={() => setFiltroFecha('todas')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                    filtroFecha === 'todas'
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Todo el Historial
-                </button>
-              </div>
-            </div>
-
-            {/* Listado de Cuentas Cobradas */}
-            {cuentasHistorialFiltradas.length === 0 ? (
-              <div className="text-center py-20 bg-slate-900/40 border border-slate-800/80 rounded-3xl">
-                <div className="w-14 h-14 rounded-2xl bg-slate-800 flex items-center justify-center text-slate-500 mx-auto mb-3">
-                  <Icon icon="solar:magnifer-outline" className="w-7 h-7" />
-                </div>
-                <h3 className="text-lg font-bold text-white">No se encontraron cobros registrados</h3>
-                <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                  {busquedaHistorial
-                    ? `No hay registros que coincidan con "${busquedaHistorial}". Prueba con otro término.`
-                    : 'Aún no se han liquidado cuentas en el periodo seleccionado.'}
-                </p>
-              </div>
-            ) : (
-              <div className="bg-slate-900/90 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-                        <th className="py-3.5 px-4">Hora y Fecha</th>
-                        <th className="py-3.5 px-4">Mesa / Folio</th>
-                        <th className="py-3.5 px-4">Mesero que Atendió</th>
-                        <th className="py-3.5 px-4">Cajero Liquidador</th>
-                        <th className="py-3.5 px-4">Método(s) de Pago</th>
-                        <th className="py-3.5 px-4 text-right">Total Cobrado</th>
-                        <th className="py-3.5 px-4 text-center">Acción</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60">
-                      {cuentasHistorialFiltradas.map((c) => {
-                        const primerPago = c.pagos && c.pagos.length > 0 ? c.pagos[0] : null;
-                        const fechaCobroReal = c.fecha_cierre || primerPago?.fecha_pago || c.fecha_apertura;
-                        const tiempoMesa = calcularTiempoPermanencia(
-                          c.pedido_fecha || c.fecha_apertura,
-                          fechaCobroReal
-                        );
-
-                        return (
-                          <tr
-                            key={c.id}
-                            className="hover:bg-slate-800/40 transition-colors group"
-                          >
-                            {/* Hora y Fecha */}
-                            <td className="py-3.5 px-4 font-mono">
-                              <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                                  <Icon icon="solar:clock-circle-bold" className="w-4 h-4" />
-                                </div>
-                                <div>
-                                  <span className="font-extrabold text-sm text-white block font-display">
-                                    {formatearHora(fechaCobroReal)}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400 block">
-                                    {new Date(fechaCobroReal).toLocaleDateString([], {
-                                      day: '2-digit',
-                                      month: 'short',
-                                    })}
-                                    {tiempoMesa && ` • Duración: ${tiempoMesa}`}
-                                  </span>
-                                </div>
-                              </div>
-                            </td>
-
-                            {/* Mesa / Folio */}
-                            <td className="py-3.5 px-4">
-                              <div className="flex items-center gap-2">
-                                <span className="text-base font-black text-white font-display bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-700">
-                                  Mesa #{c.mesa_numero}
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-mono">
-                                  Folio #{c.id}
-                                </span>
-                              </div>
-                            </td>
-
-                            {/* Mesero */}
-                            <td className="py-3.5 px-4">
-                              <div className="flex items-center gap-2">
-                                <div className="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-slate-300 text-[10px] font-black shrink-0">
-                                  <Icon icon="solar:user-bold" className="w-3.5 h-3.5 text-emerald-400" />
-                                </div>
-                                <span className="font-bold text-slate-200">
-                                  {c.mesero_nombre || 'Mesero no asignado'}
-                                </span>
-                              </div>
-                            </td>
-
-                            {/* Cajero */}
-                            <td className="py-3.5 px-4">
-                              <div className="flex items-center gap-1.5 text-slate-300">
-                                <Icon icon="solar:shield-check-bold" className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                                <span>{primerPago?.cajero_nombre || 'Cajero en Turno'}</span>
-                              </div>
-                            </td>
-
-                            {/* Métodos de Pago */}
-                            <td className="py-3.5 px-4">
-                              <div className="flex flex-wrap gap-1.5">
-                                {c.pagos && c.pagos.length > 0 ? (
-                                  c.pagos.map((p, idx) => (
-                                    <span
-                                      key={idx}
-                                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border flex items-center gap-1 ${
-                                        p.metodo_pago === 'efectivo'
-                                          ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
-                                          : p.metodo_pago.includes('tarjeta')
-                                          ? 'bg-blue-950/40 text-blue-300 border-blue-800/60'
-                                          : 'bg-purple-950/40 text-purple-300 border-purple-800/60'
-                                      }`}
-                                    >
-                                      <Icon
-                                        icon={
-                                          p.metodo_pago === 'efectivo'
-                                            ? 'solar:banknote-bold'
-                                            : p.metodo_pago.includes('tarjeta')
-                                            ? 'solar:card-bold'
-                                            : 'solar:qr-code-bold'
-                                        }
-                                        className="w-3 h-3"
-                                      />
-                                      <span>{p.metodo_pago}</span>
-                                      <span className="font-mono">${Number(p.monto).toFixed(2)}</span>
-                                    </span>
-                                  ))
-                                ) : (
-                                  <span className="text-[10px] text-slate-500 font-mono">Liquidada</span>
-                                )}
-                              </div>
-                            </td>
-
-                            {/* Total Cobrado */}
-                            <td className="py-3.5 px-4 text-right">
-                              <span className="text-base font-black text-emerald-400 font-display">
-                                ${Number(c.total).toFixed(2)}
-                              </span>
-                              {Number(c.descuento) > 0 && (
-                                <span className="text-[10px] text-rose-400 block">
-                                  Desc. -${Number(c.descuento).toFixed(2)}
-                                </span>
-                              )}
-                            </td>
-
-                            {/* Botón Aclaración */}
-                            <td className="py-3.5 px-4 text-center">
-                              <button
-                                onClick={() => abrirModalAclaracion(c)}
-                                className="px-3 py-1.5 bg-slate-800 hover:bg-emerald-600 text-slate-200 hover:text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 mx-auto border border-slate-700 hover:border-emerald-500 cursor-pointer shadow-sm"
-                              >
-                                <Icon icon="solar:document-text-bold" className="w-3.5 h-3.5 text-emerald-400 group-hover:text-white" />
-                                <span>Ver Aclaración</span>
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
+              );
+            })}
           </div>
         )}
       </main>
 
-      {/* ========================================================= */}
-      {/* MODAL DE COBRO DE CUENTA ACTIVA */}
-      {/* ========================================================= */}
+      {/* Modal de Cobro y Pagos Divididos con Iconify */}
       {cuentaSeleccionada && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative text-white max-h-[90vh] flex flex-col">
-            <div className="flex justify-between items-start pb-3 border-b border-slate-800 mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 animate-fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-2xl w-full p-3 sm:p-4 shadow-2xl relative text-white flex flex-col max-h-[95vh] overflow-y-auto">
+            <div className="flex justify-between items-start pb-2 border-b border-slate-800 mb-2 sm:mb-3">
               <div>
-                <h3 className="text-xl font-black font-display text-white">
+                <h3 className="text-base sm:text-lg font-black font-display text-white">
                   Cobrar Mesa #{cuentaSeleccionada.mesa_numero}
                 </h3>
-                <p className="text-xs text-slate-400 font-medium">
-                  Mesero a cargo: <strong className="text-emerald-400">{cuentaSeleccionada.mesero_nombre || 'Asignado'}</strong>
+                <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
+                  Total: <strong className="text-emerald-400 font-display text-[10px] sm:text-xs">${totalCuenta.toFixed(2)}</strong>
                 </p>
               </div>
               <button
                 onClick={() => setCuentaSeleccionada(null)}
-                className="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+                className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition"
               >
-                <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
+                <Icon icon="solar:close-circle-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </button>
             </div>
 
             {/* Desglose Detallado de Productos Consumidos */}
             {cuentaSeleccionada.items && cuentaSeleccionada.items.length > 0 && (
-              <div className="mb-3.5 p-3.5 bg-slate-950/80 border border-slate-800 rounded-2xl shadow-inner">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800/80">
-                  <span className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                    <Icon icon="solar:bill-list-bold" className="w-4 h-4 text-emerald-400" />
-                    Detalle del Pedido ({cuentaSeleccionada.items.length} productos)
+              <div className="mb-2 sm:mb-3 p-2 sm:p-2.5 bg-slate-950/80 border border-slate-800 rounded-lg sm:rounded-xl shadow-inner">
+                <div className="flex items-center justify-between pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800/80">
+                  <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-0.5 sm:gap-1">
+                    <Icon icon="solar:bill-list-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
+                    {cuentaSeleccionada.items.length} productos
                   </span>
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    Subtotal: ${Number(cuentaSeleccionada.subtotal).toFixed(2)}
+                  <span className="text-[8px] sm:text-[9px] text-slate-400 font-mono">
+                    ${Number(cuentaSeleccionada.subtotal).toFixed(2)}
                   </span>
                 </div>
 
-                <div className="max-h-36 overflow-y-auto space-y-2 scrollbar-thin pr-1">
-                  {cuentaSeleccionada.items.map((it: any) => (
-                    <div key={it.id} className="flex justify-between items-center text-xs pb-1.5 border-b border-slate-900 last:border-0 last:pb-0">
-                      <div className="min-w-0 pr-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-black text-white bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-display">
+                <div className="space-y-1 sm:space-y-1.5">
+                  {cuentaSeleccionada.items.map((it: any, index: number) => (
+                    <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_5rem] items-center text-[9px] sm:text-[10px] gap-1.5 sm:gap-2 pb-0.5 sm:pb-1 border-b border-slate-900 last:border-0">
+                      <span className="w-8 sm:w-10 text-center font-black text-white bg-slate-800 px-0.5 sm:px-1 py-0.5 rounded text-[8px] sm:text-[9px] font-display">
                             {it.cantidad}x
-                          </span>
-                          <span className="font-bold text-slate-100 truncate">{it.producto_nombre}</span>
-                        </div>
+                      </span>
+                      <div className="min-w-0">
+                        <span className="font-bold text-slate-100 truncate block text-[9px] sm:text-[10px]">{it.producto_nombre}</span>
                         {it.observaciones && (
-                          <div className="pl-6 mt-0.5">
-                            <ObservacionesTags observaciones={it.observaciones} size="xs" />
-                          </div>
+                          <p className="text-[7px] sm:text-[8px] text-amber-300/90 mt-0 truncate italic">
+                            {it.observaciones}
+                          </p>
                         )}
                       </div>
-                      <div className="text-right shrink-0 font-mono">
-                        <div className="font-bold text-emerald-300 text-xs">
+                      <div className="text-right min-w-0 font-mono">
+                        <div className="font-bold text-emerald-300 text-[9px] sm:text-[10px]">
                           ${(it.cantidad * it.precio_unitario).toFixed(2)}
                         </div>
                         {it.cantidad > 1 && (
-                          <div className="text-[10px] text-slate-500">
+                          <div className="text-[7px] sm:text-[8px] text-slate-500">
                             (${Number(it.precio_unitario).toFixed(2)} c/u)
                           </div>
                         )}
@@ -855,32 +548,32 @@ export default function CajaPage() {
             )}
 
             {/* Formulario de Pagos Divididos */}
-            <div className="flex-1 overflow-y-auto space-y-3 pr-1 scrollbar-thin mb-4">
+            <div className="space-y-1.5 sm:space-y-2 mb-2 sm:mb-3">
               <div className="flex justify-between items-center">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Icon icon="solar:wallet-money-bold" className="w-4 h-4 text-emerald-400" />
+                <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-0.5 sm:gap-1">
+                  <Icon icon="solar:wallet-money-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
                   Métodos de Pago
                 </span>
                 <button
                   type="button"
                   onClick={agregarMetodoPago}
-                  className="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 bg-emerald-950/40 border border-emerald-800/60 px-2.5 py-1 rounded-xl transition cursor-pointer"
+                  className="text-[9px] sm:text-[10px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-0.5 bg-emerald-950/40 border border-emerald-800/60 px-1.5 sm:px-2 py-0.5 rounded-lg transition"
                 >
-                  <Icon icon="solar:add-circle-bold" className="w-3.5 h-3.5" />
-                  <span>Dividir Pago</span>
+                  <Icon icon="solar:add-circle-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                  <span>Dividir</span>
                 </button>
               </div>
 
               {pagos.map((p, idx) => (
                 <div
                   key={idx}
-                  className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3 space-y-2.5"
+                  className="bg-slate-950/70 border border-slate-800 rounded-lg sm:rounded-xl p-1.5 sm:p-2 space-y-1.5 sm:space-y-2"
                 >
-                  <div className="flex gap-2">
+                  <div className="flex gap-1 sm:gap-1.5">
                     <select
                       value={p.metodo_pago}
                       onChange={(e) => actualizarPago(idx, 'metodo_pago', e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-800 text-white rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="flex-1 bg-slate-900 border border-slate-800 text-white rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     >
                       {METODOS_PAGO_CONFIG.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -890,7 +583,7 @@ export default function CajaPage() {
                     </select>
 
                     <div className="relative flex-1">
-                      <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500 text-xs font-bold">
+                      <span className="absolute inset-y-0 left-0 pl-1.5 sm:pl-2 flex items-center text-slate-500 text-[9px] sm:text-[10px] font-bold">
                         $
                       </span>
                       <input
@@ -899,7 +592,7 @@ export default function CajaPage() {
                         value={p.monto}
                         onChange={(e) => actualizarPago(idx, 'monto', parseFloat(e.target.value) || 0)}
                         placeholder="Monto"
-                        className="w-full pl-6 pr-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-0.5 sm:py-1 bg-slate-900 border border-slate-800 rounded-lg text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                       />
                     </div>
 
@@ -907,19 +600,19 @@ export default function CajaPage() {
                       <button
                         type="button"
                         onClick={() => eliminarMetodoPago(idx)}
-                        className="p-2 text-slate-500 hover:text-rose-400 rounded-xl transition cursor-pointer"
+                        className="p-0.5 sm:p-1 text-slate-500 hover:text-rose-400 rounded-lg transition"
                       >
-                        <Icon icon="solar:trash-bin-trash-bold" className="w-4 h-4" />
+                        <Icon icon="solar:trash-bin-trash-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                       </button>
                     )}
                   </div>
 
                   {/* Campo extra para efectivo: cálculo de cambio */}
                   {p.metodo_pago === 'efectivo' && (
-                    <div className="flex items-center gap-2 pt-1 border-t border-slate-900 text-xs">
-                      <span className="text-slate-400 font-medium">Efectivo Recibido:</span>
+                    <div className="flex items-center gap-1 sm:gap-1.5 pt-0.5 sm:pt-1 border-t border-slate-900 text-[9px] sm:text-[10px]">
+                      <span className="text-slate-400 font-medium">Efectivo:</span>
                       <div className="relative flex-1">
-                        <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-500 font-bold">
+                        <span className="absolute inset-y-0 left-0 pl-1.5 sm:pl-2 flex items-center text-slate-500 font-bold text-[9px] sm:text-[10px]">
                           $
                         </span>
                         <input
@@ -929,9 +622,12 @@ export default function CajaPage() {
                           onChange={(e) =>
                             actualizarPago(idx, 'efectivo_recibido', parseFloat(e.target.value) || 0)
                           }
-                          className="w-full pl-5 pr-2.5 py-1 bg-slate-900 border border-slate-800 rounded-lg text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          className="w-full pl-3.5 sm:pl-4 pr-1.5 sm:pr-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
                       </div>
+                      <span className="text-emerald-400 font-bold text-[9px] sm:text-[10px]">
+                        Cambio: ${cambio.toFixed(2)}
+                      </span>
                     </div>
                   )}
 
@@ -939,10 +635,10 @@ export default function CajaPage() {
                   {p.metodo_pago !== 'efectivo' && (
                     <input
                       type="text"
-                      placeholder="Referencia de autorización o voucher (opcional)"
+                      placeholder="Referencia (opcional)"
                       value={p.referencia || ''}
                       onChange={(e) => actualizarPago(idx, 'referencia', e.target.value)}
-                      className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-1.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[8px] sm:text-[9px] placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   )}
                 </div>
@@ -950,7 +646,7 @@ export default function CajaPage() {
             </div>
 
             {/* Resumen de Liquidación */}
-            <div className="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-3.5 space-y-1.5 mb-4 text-xs font-semibold">
+            <div className="bg-slate-950/80 border border-slate-800/90 rounded-lg sm:rounded-xl p-1.5 sm:p-2 space-y-0.5 sm:space-y-1 mb-2 sm:mb-3 text-[9px] sm:text-[10px] font-semibold">
               <div className="flex justify-between text-slate-400">
                 <span>Total a Cobrar:</span>
                 <span className="text-white font-bold">${totalCuenta.toFixed(2)}</span>
@@ -960,15 +656,15 @@ export default function CajaPage() {
                 <span className="text-emerald-400 font-bold">${totalAbonado.toFixed(2)}</span>
               </div>
               {saldoRestante > 0 && (
-                <div className="flex justify-between text-rose-400 font-bold pt-1 border-t border-slate-900">
-                  <span>Falta por Cubrir:</span>
+                <div className="flex justify-between text-rose-400 font-bold pt-0.5 border-t border-slate-900">
+                  <span>Falta:</span>
                   <span>${saldoRestante.toFixed(2)}</span>
                 </div>
               )}
               {cambio > 0 && (
-                <div className="flex justify-between text-amber-300 font-bold pt-1 border-t border-slate-900 text-sm">
-                  <span>Cambio al Cliente:</span>
-                  <span className="text-base font-black font-display">${cambio.toFixed(2)}</span>
+                <div className="flex justify-between text-amber-300 font-bold pt-0.5 border-t border-slate-900 text-[9px] sm:text-[10px]">
+                  <span>Cambio:</span>
+                  <span className="text-[10px] sm:text-[11px] font-black font-display">${cambio.toFixed(2)}</span>
                 </div>
               )}
             </div>
@@ -977,370 +673,58 @@ export default function CajaPage() {
             <button
               onClick={handleCobrar}
               disabled={procesando || saldoRestante > 0}
-              className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+              className="w-full py-1.5 sm:py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-lg sm:rounded-xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] transition-all duration-200 cursor-pointer"
             >
-              <Icon icon="solar:check-circle-bold" className="w-5 h-5" />
-              <span>{procesando ? 'Liquidando Cuenta...' : 'Confirmar y Cobrar'}</span>
+              <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>{procesando ? 'Procesando...' : (user?.rol === 'mesero' ? 'Procesar Cobro' : 'Confirmar Pago')}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* MODAL DE ACLARACIÓN DETALLADA (AUDITORÍA DE HISTORIAL) */}
-      {/* ========================================================= */}
-      {cuentaAclaracion && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl relative text-white max-h-[90vh] flex flex-col">
-            {/* Cabecera del Modal de Aclaración */}
-            <div className="flex justify-between items-start pb-4 border-b border-slate-800 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                  <Icon icon="solar:document-text-bold" className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xl font-black font-display text-white">
-                      Aclaración Mesa #{cuentaAclaracion.mesa_numero}
-                    </h3>
-                    <span className="text-[10px] font-mono font-bold bg-emerald-950/60 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded-md">
-                      Cuenta #{cuentaAclaracion.id}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    Comprobante de consumo liquidado y auditoría de servicio
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setCuentaAclaracion(null)}
-                className="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer"
-              >
-                <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Contenido con Scroll */}
-            <div className="flex-1 overflow-y-auto space-y-4 pr-1 scrollbar-thin">
-              {/* Tarjetas de Información Clave: Personal y Horarios */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Personal Responsable */}
-                <div className="bg-slate-950/80 border border-slate-800 p-3.5 rounded-2xl space-y-2 text-xs">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1.5">
-                    <Icon icon="solar:users-group-two-rounded-bold" className="w-3.5 h-3.5 text-emerald-400" />
-                    Personal Responsable
-                  </span>
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Mesero que atendió:</span>
-                      <span className="font-bold text-slate-100 flex items-center gap-1">
-                        <Icon icon="solar:user-bold" className="w-3 h-3 text-emerald-400" />
-                        {cuentaAclaracion.mesero_nombre || 'No registrado'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Cajero que cobró:</span>
-                      <span className="font-bold text-slate-100 flex items-center gap-1">
-                        <Icon icon="solar:shield-check-bold" className="w-3 h-3 text-blue-400" />
-                        {cuentaAclaracion.pagos?.[0]?.cajero_nombre || 'Cajero en turno'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Línea de Tiempo / Horarios */}
-                <div className="bg-slate-950/80 border border-slate-800 p-3.5 rounded-2xl space-y-2 text-xs">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1.5">
-                    <Icon icon="solar:clock-circle-bold" className="w-3.5 h-3.5 text-blue-400" />
-                    Horarios y Permanencia
-                  </span>
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Toma de pedido:</span>
-                      <span className="font-mono text-slate-200">
-                        {formatearFechaHora(cuentaAclaracion.pedido_fecha || cuentaAclaracion.fecha_apertura)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Hora de cobro:</span>
-                      <span className="font-mono text-emerald-400 font-bold">
-                        {formatearFechaHora(cuentaAclaracion.fecha_cierre || cuentaAclaracion.pagos?.[0]?.fecha_pago)}
-                      </span>
-                    </div>
-                    {calcularTiempoPermanencia(
-                      cuentaAclaracion.pedido_fecha || cuentaAclaracion.fecha_apertura,
-                      cuentaAclaracion.fecha_cierre || cuentaAclaracion.pagos?.[0]?.fecha_pago
-                    ) && (
-                      <div className="flex justify-between items-center pt-1 border-t border-slate-900 text-[11px]">
-                        <span className="text-slate-500">Tiempo de servicio:</span>
-                        <span className="font-bold text-amber-300 font-mono">
-                          {calcularTiempoPermanencia(
-                            cuentaAclaracion.pedido_fecha || cuentaAclaracion.fecha_apertura,
-                            cuentaAclaracion.fecha_cierre || cuentaAclaracion.pagos?.[0]?.fecha_pago
-                          )}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Desglose Completo de Platillos y Bebidas */}
-              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
-                <div className="flex justify-between items-center pb-2 mb-3 border-b border-slate-800 text-xs">
-                  <span className="font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                    <Icon icon="solar:notes-bold" className="w-4 h-4 text-emerald-400" />
-                    Detalle de Comanda ({cuentaAclaracion.items?.length || 0} ítems)
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-400">
-                    Subtotal: ${Number(cuentaAclaracion.subtotal).toFixed(2)}
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {(cuentaAclaracion.items || []).map((it) => (
-                    <div
-                      key={it.id}
-                      className="flex justify-between items-start text-xs pb-2 border-b border-slate-900 last:border-0 last:pb-0"
-                    >
-                      <div className="pr-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-black text-white bg-slate-800 px-2 py-0.5 rounded-lg text-xs font-display">
-                            {it.cantidad}x
-                          </span>
-                          <span className="font-bold text-slate-100">{it.producto_nombre}</span>
-                        </div>
-                        {it.observaciones && (
-                          <div className="mt-1">
-                            <ObservacionesTags observaciones={it.observaciones} size="xs" />
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="text-right shrink-0 font-mono">
-                        <span className="font-bold text-emerald-300 text-sm">
-                          ${(it.cantidad * it.precio_unitario).toFixed(2)}
-                        </span>
-                        {it.cantidad > 1 && (
-                          <span className="text-[10px] text-slate-500 block">
-                            (${Number(it.precio_unitario).toFixed(2)} c/u)
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Resumen Económico */}
-                <div className="mt-4 pt-3 border-t border-slate-800/90 space-y-1.5 text-xs font-semibold">
-                  <div className="flex justify-between text-slate-400">
-                    <span>Subtotal:</span>
-                    <span>${Number(cuentaAclaracion.subtotal).toFixed(2)}</span>
-                  </div>
-                  {Number(cuentaAclaracion.descuento) > 0 && (
-                    <div className="flex justify-between text-rose-400">
-                      <span>Descuento aplicado:</span>
-                      <span>-${Number(cuentaAclaracion.descuento).toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-base font-black text-white pt-2 border-t border-slate-900">
-                    <span>Total Pagado:</span>
-                    <span className="text-emerald-400 font-display">${Number(cuentaAclaracion.total).toFixed(2)}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Detalle de Pagos Aplicados */}
-              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
-                <span className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-3">
-                  <Icon icon="solar:wallet-money-bold" className="w-4 h-4 text-emerald-400" />
-                  Métodos de Pago Utilizados
-                </span>
-
-                <div className="space-y-2">
-                  {(cuentaAclaracion.pagos || []).map((p, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 bg-slate-900 border border-slate-800/80 rounded-xl flex justify-between items-center text-xs"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
-                          <Icon
-                            icon={
-                              p.metodo_pago === 'efectivo'
-                                ? 'solar:banknote-bold'
-                                : p.metodo_pago.includes('tarjeta')
-                                ? 'solar:card-bold'
-                                : 'solar:qr-code-bold'
-                            }
-                            className="w-4 h-4"
-                          />
-                        </div>
-                        <div>
-                          <span className="font-extrabold text-white capitalize block">
-                            {p.metodo_pago}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            Cajero: {p.cajero_nombre || 'General'}
-                            {p.referencia && ` • Ref: ${p.referencia}`}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="text-right font-mono">
-                        <span className="font-extrabold text-emerald-400 text-sm block">
-                          ${Number(p.monto).toFixed(2)}
-                        </span>
-                        {p.metodo_pago === 'efectivo' && Number(p.cambio) > 0 && (
-                          <span className="text-[10px] text-slate-400 block">
-                            Recibido: ${Number(p.efectivo_recibido).toFixed(2)} (Cambio: ${Number(p.cambio).toFixed(2)})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Pie de Acciones del Modal */}
-            <div className="flex gap-3 pt-4 border-t border-slate-800 mt-4">
-              <button
-                onClick={() => {
-                  setTicketFinal({
-                    cuenta: cuentaAclaracion,
-                    pagos: cuentaAclaracion.pagos,
-                    fecha: formatearFechaHora(cuentaAclaracion.fecha_cierre || cuentaAclaracion.pagos?.[0]?.fecha_pago),
-                  });
-                }}
-                className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-extrabold rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer border border-slate-700"
-              >
-                <Icon icon="solar:printer-bold" className="w-4 h-4 text-emerald-400" />
-                <span>Reimprimir Comprobante / Ticket</span>
-              </button>
-
-              <button
-                onClick={() => setCuentaAclaracion(null)}
-                className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-xl text-xs transition cursor-pointer shadow-lg shadow-emerald-600/20"
-              >
-                Cerrar Aclaración
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODAL DE TICKET / IMPRESIÓN FORMAL */}
-      {/* ========================================================= */}
+      {/* Modal de Ticket Final Impreso con Iconify */}
       {ticketFinal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-white">
-            <div className="text-center pb-4 border-b border-slate-800 mb-4">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 mx-auto flex items-center justify-center mb-2">
-                <Icon icon="solar:check-read-bold" className="w-8 h-8" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 animate-fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-sm w-full p-4 sm:p-6 shadow-2xl text-white">
+            <div className="text-center pb-3 sm:pb-4 border-b border-slate-800 mb-3 sm:mb-4">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 mx-auto flex items-center justify-center mb-1.5 sm:mb-2">
+                <Icon icon="solar:check-read-bold" className="w-6 h-6 sm:w-8 sm:h-8" />
               </div>
-              <h3 className="text-xl font-black font-display text-white">Ticket de Venta</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Folio # {ticketFinal.cuenta.id}</p>
+              <h3 className="text-lg sm:text-xl font-black font-display text-white">¡Pago Exitoso!</h3>
+              <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5">Ticket # {ticketFinal.cuenta.id} generado</p>
             </div>
 
-            {/* Ticket Imprimible con Formato Térmico */}
-            <div
-              id="seccion-ticket-imprimible"
-              className="bg-slate-950 border border-slate-800 rounded-2xl p-4 font-mono text-xs space-y-2 mb-4 text-slate-200"
-            >
-              <div className="text-center pb-2 border-b border-dashed border-slate-700">
-                <p className="font-black text-sm text-emerald-400">RESTAURANTE LA PALMA SOLA</p>
-                <p className="text-[10px] text-slate-400">Comprobante de Pago y Consumo</p>
-                <p className="text-[10px] text-slate-400">{ticketFinal.fecha}</p>
+            <div className="bg-slate-950/80 border border-slate-800 rounded-xl sm:rounded-2xl p-3 sm:p-4 font-mono text-[10px] sm:text-xs space-y-1.5 sm:space-y-2 mb-3 sm:mb-4">
+              <div className="text-center font-bold pb-1.5 sm:pb-2 border-b border-slate-800">
+                <p className="text-emerald-400 font-extrabold text-[10px] sm:text-xs">RESTAURANTE LA PALMA SOLA</p>
+                <p className="text-[9px] sm:text-[10px] text-slate-500">{ticketFinal.fecha}</p>
               </div>
 
-              <div className="space-y-1 py-1.5 border-b border-dashed border-slate-700 text-[11px]">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Mesa:</span>
-                  <span className="font-black">#{ticketFinal.cuenta.mesa_numero}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Mesero:</span>
-                  <span className="font-bold">{ticketFinal.cuenta.mesero_nombre || 'General'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Cajero:</span>
-                  <span className="font-bold">{ticketFinal.pagos?.[0]?.cajero_nombre || 'Cajero 1'}</span>
-                </div>
+              <div className="flex justify-between text-slate-300 text-[10px] sm:text-xs">
+                <span>Mesa:</span>
+                <span className="font-bold">#{ticketFinal.cuenta.mesa_numero}</span>
               </div>
 
-              {/* Lista de productos en ticket si existen */}
-              {ticketFinal.cuenta.items && ticketFinal.cuenta.items.length > 0 && (
-                <div className="py-2 border-b border-dashed border-slate-700 space-y-1 text-[11px]">
-                  {ticketFinal.cuenta.items.map((it: any) => (
-                    <div key={it.id}>
-                      <div className="flex justify-between">
-                        <span className="truncate pr-2">
-                          {it.cantidad}x {it.producto_nombre}
-                        </span>
-                        <span className="font-bold shrink-0">
-                          ${(it.cantidad * it.precio_unitario).toFixed(2)}
-                        </span>
-                      </div>
-                      {it.observaciones && (
-                        <div className="mt-0.5">
-                          <ObservacionesTags observaciones={it.observaciones} size="xs" />
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="pt-1.5 space-y-1 text-[11px]">
-                <div className="flex justify-between text-slate-400">
-                  <span>Subtotal:</span>
-                  <span>${Number(ticketFinal.cuenta.subtotal).toFixed(2)}</span>
-                </div>
-                {Number(ticketFinal.cuenta.descuento) > 0 && (
-                  <div className="flex justify-between text-rose-400">
-                    <span>Descuento:</span>
-                    <span>-${Number(ticketFinal.cuenta.descuento).toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-base font-black text-white pt-1 border-t border-slate-800">
-                  <span>TOTAL:</span>
-                  <span className="text-emerald-400">${Number(ticketFinal.cuenta.total).toFixed(2)}</span>
-                </div>
-              </div>
-
-              {ticketFinal.pagos && ticketFinal.pagos.length > 0 && (
-                <div className="pt-2 border-t border-dashed border-slate-700 text-[10px] space-y-0.5">
-                  <p className="text-slate-400 font-bold uppercase">Formas de Pago:</p>
-                  {ticketFinal.pagos.map((p: any, idx: number) => (
-                    <div key={idx} className="flex justify-between text-slate-300">
-                      <span className="capitalize">{p.metodo_pago}:</span>
-                      <span className="font-bold">${Number(p.monto).toFixed(2)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="text-center pt-2 text-[10px] text-slate-400 border-t border-dashed border-slate-700">
-                <p>¡Gracias por su preferencia!</p>
-                <p className="text-[9px]">Para cualquier aclaración conserve este ticket</p>
+              <div className="flex justify-between text-slate-300 text-[10px] sm:text-xs">
+                <span>Total Liquidado:</span>
+                <span className="font-bold text-emerald-400">
+                  ${Number(ticketFinal.cuenta.total).toFixed(2)}
+                </span>
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex gap-1.5 sm:gap-2">
               <button
                 onClick={() => window.print()}
-                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer border border-slate-700"
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 transition"
               >
-                <Icon icon="solar:printer-bold" className="w-4 h-4 text-emerald-400" />
-                <span>Imprimir Ticket</span>
+                <Icon icon="solar:printer-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Imprimir</span>
               </button>
 
               <button
                 onClick={() => setTicketFinal(null)}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shadow-lg shadow-emerald-600/20 cursor-pointer"
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[10px] sm:text-xs transition shadow-lg shadow-emerald-600/20"
               >
                 Listo
               </button>

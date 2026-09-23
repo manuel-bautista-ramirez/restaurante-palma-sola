@@ -3,7 +3,7 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
 export const authModel = {
     async findUserByUsername(usuario: string) {
-        const [rows] = await db.query<RowDataPacket[]>(
+        const rows = await db.query<RowDataPacket[]>(
             'SELECT id, nombre, usuario, password_hash, rol, activo FROM usuarios WHERE usuario = ?',
             [usuario]
         );
@@ -11,7 +11,7 @@ export const authModel = {
     },
 
     async checkUserExists(usuario: string) {
-        const [rows] = await db.query<RowDataPacket[]>(
+        const rows = await db.query<RowDataPacket[]>(
             'SELECT id FROM usuarios WHERE usuario = ?',
             [usuario]
         );
@@ -19,7 +19,7 @@ export const authModel = {
     },
 
     async createUser(nombre: string, usuario: string, passwordHash: string, rol: string) {
-        const [result] = await db.query<ResultSetHeader>(
+        const result = await db.query<ResultSetHeader>(
             'INSERT INTO usuarios (nombre, usuario, password_hash, rol) VALUES (?, ?, ?, ?)',
             [nombre, usuario, passwordHash, rol]
         );
@@ -27,7 +27,7 @@ export const authModel = {
     },
 
     async getUserById(id: number) {
-        const [rows] = await db.query<RowDataPacket[]>(
+        const rows = await db.query<RowDataPacket[]>(
             'SELECT id, nombre, usuario, rol, activo, fecha_creacion FROM usuarios WHERE id = ?',
             [id]
         );

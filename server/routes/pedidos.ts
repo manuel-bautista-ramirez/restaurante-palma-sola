@@ -19,6 +19,7 @@ router.post(
     controller.create
 );
 router.patch('/:pedidoId/items/:itemId/estado', verificarToken, validate(cambiarEstadoItemSchema), controller.updateItemEstado);
+router.patch('/:pedidoId/items/:itemId/entregar', verificarToken, autorizarRol('mesero', 'administrador'), controller.marcarEntregado);
 router.patch('/:id/cancelar', verificarToken, autorizarRol('administrador'), controller.cancelar);
 
 export default router;

@@ -20,13 +20,13 @@ export class SqliteAdapter {
         const formatNow = () => {
             const d = new Date();
             const pad = (n: number) => n.toString().padStart(2, '0');
-            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+            return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
         };
 
         const formatCurdate = () => {
             const d = new Date();
             const pad = (n: number) => n.toString().padStart(2, '0');
-            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
         };
 
         // Funciones de fecha MySQL
@@ -87,7 +87,7 @@ export class SqliteAdapter {
         return err;
     }
 
-    async query<T = any>(sql: string, params: any[] = []): Promise<[T, any]> {
+    async query<T = any>(sql: string, params: any[] = []): Promise<T> {
         try {
             const { preparedSql, flatParams } = this.formatQueryAndParams(sql, params);
             const trimmed = preparedSql.trim().toUpperCase();
@@ -100,7 +100,7 @@ export class SqliteAdapter {
             ) {
                 const stmt = this.db.prepare(preparedSql);
                 const rows = stmt.all(...flatParams);
-                return [rows as unknown as T, null];
+                return rows as unknown as T;
             } else {
                 const stmt = this.db.prepare(preparedSql);
                 const info = stmt.run(...flatParams);
@@ -108,7 +108,7 @@ export class SqliteAdapter {
                     insertId: Number(info.lastInsertRowid),
                     affectedRows: info.changes
                 };
-                return [result as unknown as T, null];
+                return result as unknown as T;
             }
         } catch (err: any) {
             throw this.mapSqliteError(err);

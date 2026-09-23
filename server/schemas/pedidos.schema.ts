@@ -12,7 +12,7 @@ export const crearPedidoSchema = z.object({
 });
 
 export const cambiarEstadoItemSchema = z.object({
-    estado: z.enum(['pendiente', 'en_preparacion', 'listo', 'servido'])
+    estado: z.enum(['pendiente', 'en_preparacion', 'listo', 'en_entrega', 'servido'])
 });
 
 export type CrearPedidoDTO = z.infer<typeof crearPedidoSchema>;

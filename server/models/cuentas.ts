@@ -1,11 +1,14 @@
 import db from '../config/db.js';
 import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
+// Función auxiliar para detectar si estamos usando SQLite
+const isSqlite = (db as any).db !== undefined;
+
 export const cuentasModel = {
     async getAll() {
         try {
             // Sincronizar automáticamente cualquier pedido activo para que siempre tenga cuenta disponible
-            const [pedidosActivos] = await db.query<RowDataPacket[]>(`
+            const pedidosActivos = await db.query<RowDataPacket[]>(`
                 SELECT p.id AS pedido_id, p.mesa_id
                 FROM pedidos p
                 JOIN mesas m ON p.mesa_id = m.id
@@ -13,28 +16,55 @@ export const cuentasModel = {
             `);
 
             for (const ped of (pedidosActivos || [])) {
-                const [itemSumRows] = await db.query<RowDataPacket[]>(
+                const itemSumRows = await db.query<RowDataPacket[]>(
                     'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
                     [ped.pedido_id]
                 );
                 const subtotal = Number(itemSumRows[0]?.subtotal || 0);
 
-                const [existente] = await db.query<RowDataPacket[]>(
-                    'SELECT id, estado, descuento FROM cuentas WHERE pedido_id = ?',
-                    [ped.pedido_id]
+                // Primero verificar si el pedido ya está en alguna cuenta
+                const pedidoEnCuenta = await db.query<RowDataPacket[]>(
+                    "SELECT id, estado, pedido_ids FROM cuentas WHERE pedido_ids LIKE ?",
+                    [`%${ped.pedido_id}%`]
+                );
+
+                // Si el pedido ya está en una cuenta pagada, no hacer nada
+                if (pedidoEnCuenta.length > 0 && pedidoEnCuenta[0].estado === 'pagada') {
+                    continue;
+                }
+
+                // Buscar si ya existe una cuenta abierta para la mesa
+                const existente = await db.query<RowDataPacket[]>(
+                    "SELECT id, estado, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+                    [ped.mesa_id]
                 );
 
                 if (existente.length === 0) {
+                    // Crear nueva cuenta para la mesa con el pedido_id en el campo pedido_ids
                     await db.query(
-                        "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, 0, ?, 'abierta')",
-                        [ped.mesa_id, ped.pedido_id, subtotal, subtotal]
+                        "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids) VALUES (?, ?, ?, 0, ?, 'abierta', ?)",
+                        [ped.mesa_id, ped.pedido_id, subtotal, subtotal, ped.pedido_id.toString()]
                     );
-                } else if (existente[0].estado !== 'pagada') {
-                    const desc = Number(existente[0].descuento || 0);
-                    const total = Math.max(0, subtotal - desc);
+                } else {
+                    // Actualizar cuenta existente agregando el nuevo pedido_id
+                    const cuenta = existente[0];
+                    const pedidoIds = cuenta.pedido_ids ? cuenta.pedido_ids.split(',').map(Number) : [];
+                    if (!pedidoIds.includes(ped.pedido_id)) {
+                        pedidoIds.push(ped.pedido_id);
+                    }
+
+                    // Recalcular total sumando todos los pedidos de la mesa
+                    const allPedidos = await db.query<RowDataPacket[]>(
+                        'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
+                        [pedidoIds]
+                    );
+                    const newSubtotal = Number(allPedidos[0]?.subtotal || 0);
+                    const desc = Number(cuenta.descuento || 0);
+                    const total = Math.max(0, newSubtotal - desc);
+
                     await db.query(
-                        'UPDATE cuentas SET subtotal = ?, total = ? WHERE id = ?',
-                        [subtotal, total, existente[0].id]
+                        'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ? WHERE id = ?',
+                        [newSubtotal, total, pedidoIds.join(','), cuenta.id]
                     );
                 }
             }
@@ -42,32 +72,52 @@ export const cuentasModel = {
             console.error('Error sincronizando cuentas activas:', syncErr.message);
         }
 
-        const [rows] = await db.query<RowDataPacket[]>(`
-            SELECT 
-                c.*, 
+        // Consolidar cuentas por mesa_id - una sola cuenta por mesa con todos los pedidos
+        const rows = await db.query<RowDataPacket[]>(`
+            SELECT
+                c.mesa_id,
                 m.numero AS mesa_numero,
-                p.mesero_id,
-                p.fecha_creacion AS pedido_fecha,
-                u.nombre AS mesero_nombre,
-                u.usuario AS mesero_usuario
+                MIN(c.id) AS cuenta_id,
+                SUM(c.subtotal) AS subtotal,
+                SUM(c.descuento) AS descuento,
+                SUM(c.total) AS total,
+                MIN(c.estado) AS estado,
+                ${isSqlite ? "group_concat(DISTINCT c.pedido_ids)" : "GROUP_CONCAT(DISTINCT c.pedido_ids)"} AS pedido_ids,
+                MAX(u.nombre) AS mesero_nombre,
+                MAX(u2.nombre) AS cajero_nombre
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
-            LEFT JOIN pedidos p ON c.pedido_id = p.id
-            LEFT JOIN usuarios u ON p.mesero_id = u.id
-            ORDER BY c.id DESC
+            LEFT JOIN usuarios u ON c.mesero_id = u.id
+            LEFT JOIN usuarios u2 ON c.cajero_id = u2.id
+            WHERE c.estado != 'pagada'
+              AND (
+                  c.estado = 'pendiente_confirmacion'
+                  OR EXISTS (
+                      SELECT 1
+                      FROM detalle_pedido dp
+                      WHERE ',' || c.pedido_ids || ',' LIKE '%,' || dp.pedido_id || ',%'
+                        AND dp.estado_item = 'entregado'
+                  )
+              )
+            GROUP BY c.mesa_id, m.numero
+            ORDER BY c.mesa_id ASC
         `);
 
         if (rows.length === 0) return [];
 
         try {
-            const pedidoIds = rows.map((r: any) => r.pedido_id);
-            const [allItems] = await db.query<RowDataPacket[]>(`
+            // Obtener todos los IDs de pedidos de las cuentas consolidadas
+            const pedidoIdsArray = rows.flatMap((r: any) => r.pedido_ids.split(',').map(Number));
+            
+            if (pedidoIdsArray.length === 0) return [];
+
+            const allItems = await db.query<RowDataPacket[]>(`
                 SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
                 FROM detalle_pedido dp
                 JOIN productos pr ON dp.producto_id = pr.id
                 WHERE dp.pedido_id IN (?)
                 ORDER BY dp.id ASC
-            `, [pedidoIds]);
+            `, [pedidoIdsArray]);
 
             const itemsByPedido = new Map<number, any[]>();
             for (const item of (allItems || [])) {
@@ -77,95 +127,49 @@ export const cuentasModel = {
                 itemsByPedido.get(item.pedido_id)!.push(item);
             }
 
+            // Agregar todos los items a cada cuenta consolidada
             for (const cuenta of rows) {
-                cuenta.items = itemsByPedido.get(cuenta.pedido_id) || [];
+                const pedidosIds = cuenta.pedido_ids.split(',').map(Number);
+                cuenta.items = [];
+                for (const pedidoId of pedidosIds) {
+                    const items = itemsByPedido.get(pedidoId) || [];
+                    cuenta.items.push(...items);
+                }
             }
         } catch (itemErr: any) {
             console.error('Error cargando items de cuentas:', itemErr.message);
-        }
-
-        try {
-            const cuentaIds = rows.map((r: any) => r.id);
-            const [pagosRows] = await db.query<RowDataPacket[]>(`
-                SELECT pg.*, uc.nombre AS cajero_nombre, uc.usuario AS cajero_usuario
-                FROM pagos pg
-                LEFT JOIN usuarios uc ON pg.cajero_id = uc.id
-                WHERE pg.cuenta_id IN (?)
-                ORDER BY pg.fecha_pago ASC
-            `, [cuentaIds]);
-
-            const pagosByCuenta = new Map<number, any[]>();
-            for (const pago of (pagosRows || [])) {
-                if (!pagosByCuenta.has(pago.cuenta_id)) {
-                    pagosByCuenta.set(pago.cuenta_id, []);
-                }
-                pagosByCuenta.get(pago.cuenta_id)!.push(pago);
-            }
-
-            for (const cuenta of rows) {
-                cuenta.pagos = pagosByCuenta.get(cuenta.id) || [];
-            }
-        } catch (pagosErr: any) {
-            console.error('Error cargando pagos de cuentas:', pagosErr.message);
         }
 
         return rows;
     },
 
     async getById(id: number) {
-        const [rows] = await db.query<RowDataPacket[]>(`
-            SELECT 
-                c.*, 
-                m.numero AS mesa_numero,
-                p.mesero_id,
-                p.fecha_creacion AS pedido_fecha,
-                u.nombre AS mesero_nombre,
-                u.usuario AS mesero_usuario
+        const rows = await db.query<RowDataPacket[]>(`
+            SELECT c.*, m.numero AS mesa_numero
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
-            LEFT JOIN pedidos p ON c.pedido_id = p.id
-            LEFT JOIN usuarios u ON p.mesero_id = u.id
             WHERE c.id = ?
         `, [id]);
 
         if (rows.length === 0) return null;
         const cuenta = rows[0];
 
-        const [items] = await db.query<RowDataPacket[]>(`
+        const items = await db.query<RowDataPacket[]>(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
             WHERE dp.pedido_id = ?
         `, [cuenta.pedido_id]);
 
-        cuenta.items = items || [];
-
-        const [pagos] = await db.query<RowDataPacket[]>(`
-            SELECT pg.*, uc.nombre AS cajero_nombre, uc.usuario AS cajero_usuario
-            FROM pagos pg
-            LEFT JOIN usuarios uc ON pg.cajero_id = uc.id
-            WHERE pg.cuenta_id = ?
-            ORDER BY pg.fecha_pago ASC
-        `, [cuenta.id]);
-
-        cuenta.pagos = pagos || [];
-
+        cuenta.items = items;
         return cuenta;
     },
 
     async getByMesaId(mesaId: number) {
-        const [rows] = await db.query<RowDataPacket[]>(`
-            SELECT 
-                c.*, 
-                m.numero AS mesa_numero,
-                p.mesero_id,
-                p.fecha_creacion AS pedido_fecha,
-                u.nombre AS mesero_nombre,
-                u.usuario AS mesero_usuario
+        const rows = await db.query<RowDataPacket[]>(`
+            SELECT c.*, m.numero AS mesa_numero
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
-            LEFT JOIN pedidos p ON c.pedido_id = p.id
-            LEFT JOIN usuarios u ON p.mesero_id = u.id
             WHERE c.mesa_id = ? AND c.estado != 'pagada'
             ORDER BY c.id DESC
             LIMIT 1
@@ -174,25 +178,14 @@ export const cuentasModel = {
         if (rows.length === 0) return null;
         const cuenta = rows[0];
 
-        const [items] = await db.query<RowDataPacket[]>(`
+        const items = await db.query<RowDataPacket[]>(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
             WHERE dp.pedido_id = ?
         `, [cuenta.pedido_id]);
 
-        cuenta.items = items || [];
-
-        const [pagos] = await db.query<RowDataPacket[]>(`
-            SELECT pg.*, uc.nombre AS cajero_nombre, uc.usuario AS cajero_usuario
-            FROM pagos pg
-            LEFT JOIN usuarios uc ON pg.cajero_id = uc.id
-            WHERE pg.cuenta_id = ?
-            ORDER BY pg.fecha_pago ASC
-        `, [cuenta.id]);
-
-        cuenta.pagos = pagos || [];
-
+        cuenta.items = items;
         return cuenta;
     },
 
@@ -201,7 +194,7 @@ export const cuentasModel = {
         try {
             await conn.beginTransaction();
 
-            const [items] = await conn.query<RowDataPacket[]>(
+            const items = await conn.query<RowDataPacket[]>(
                 'SELECT cantidad, precio_unitario FROM detalle_pedido WHERE pedido_id = ?',
                 [pedido_id]
             );
@@ -209,7 +202,7 @@ export const cuentasModel = {
             const subtotal = items.reduce((sum, i) => sum + (i.cantidad * i.precio_unitario), 0);
             const total = Math.max(0, subtotal - descuento);
 
-            const [existing] = await conn.query<RowDataPacket[]>(
+            const existing = await conn.query<RowDataPacket[]>(
                 'SELECT id FROM cuentas WHERE pedido_id = ?',
                 [pedido_id]
             );
@@ -222,7 +215,7 @@ export const cuentasModel = {
                     [subtotal, descuento, total, cuentaId]
                 );
             } else {
-                const [result] = await conn.query<ResultSetHeader>(
+                const result = await conn.query<ResultSetHeader>(
                     "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, ?, ?, 'pre_cuenta')",
                     [mesa_id, pedido_id, subtotal, descuento, total]
                 );

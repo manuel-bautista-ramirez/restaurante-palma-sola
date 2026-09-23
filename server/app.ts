@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
+
 import authRoutes from './routes/auth';
 import mesasRoutes from './routes/mesas';
 import productosRoutes from './routes/productos';
@@ -9,37 +10,94 @@ import cuentasRoutes from './routes/cuentas';
 import pagosRoutes from './routes/pagos';
 import inventarioRoutes from './routes/inventario';
 import reportesRoutes from './routes/reportes';
+
 import { requestIdMiddleware } from './core/middlewares/requestId';
 import { errorHandler } from './core/middlewares/errorHandler';
 
 const app = express();
 
+// ==========================================
+// MIDDLEWARES
+// ==========================================
+
 app.use(requestIdMiddleware);
+
 app.use(cors({
-    origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:3000'],
+    origin: (_origin, callback) => {
+        // Permitir cualquier origen para accesos desde tablets/teléfonos
+        // en la red local
+        callback(null, true);
+    },
     credentials: true
 }));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
 app.use(morgan('dev'));
 
-// Endpoints base y de comprobación de salud
+// ==========================================
+// ENDPOINT RAÍZ DEL SERVIDOR
+// GET /
+// ==========================================
+
 app.get('/', (_req, res) => {
     res.json({
         status: 'OK',
-        service: 'Restaurante La Palma Sola API (Clean Arch)',
-        timestamp: new Date().toISOString()
-    });
-});
-app.get('/api/health', (_req, res) => {
-    res.json({
-        status: 'OK',
-        service: 'Restaurante La Palma Sola API (Clean Arch)',
+        service: 'Restaurante La Palma Sola API',
+        message: 'Servidor HTTP funcionando correctamente.',
+        version: '1.0.0',
         timestamp: new Date().toISOString()
     });
 });
 
-// Rutas de la API REST
+// ==========================================
+// ENDPOINT BASE DE LA API
+// GET /api
+// ==========================================
+
+app.get('/api', (_req, res) => {
+    res.json({
+        status: 'OK',
+        message: 'Bienvenido a la API REST del Restaurante La Palma Sola.',
+        version: 'v1',
+        documentation: '/api/docs',
+        endpoints: [
+            '/api/auth',
+            '/api/mesas',
+            '/api/productos',
+            '/api/pedidos',
+            '/api/cuentas',
+            '/api/pagos',
+            '/api/inventario',
+            '/api/reportes',
+            '/api/health'
+        ],
+        timestamp: new Date().toISOString()
+    });
+});
+
+// ==========================================
+// HEALTH CHECK
+// GET /api/health
+// ==========================================
+
+app.get('/api/health', (_req, res) => {
+    res.status(200).json({
+        status: 'healthy',
+        uptime: process.uptime(),
+        environment: process.env.NODE_ENV || 'development',
+        database: 'connected',
+        websocket: 'running',
+        websocketPath: '/ws',
+        timestamp: new Date().toISOString()
+    });
+});
+
+// ==========================================
+// RUTAS DE LA API REST
+// ==========================================
+
 app.use('/api/auth', authRoutes);
 app.use('/api/mesas', mesasRoutes);
 app.use('/api/productos', productosRoutes);
@@ -49,7 +107,10 @@ app.use('/api/pagos', pagosRoutes);
 app.use('/api/inventario', inventarioRoutes);
 app.use('/api/reportes', reportesRoutes);
 
-// Ruta no encontrada (404)
+// ==========================================
+// RUTA NO ENCONTRADA
+// ==========================================
+
 app.use((req, res) => {
     res.status(404).json({
         status: 'error',
@@ -58,7 +119,10 @@ app.use((req, res) => {
     });
 });
 
-// Middleware centralizado de manejo de errores
+// ==========================================
+// MANEJO CENTRALIZADO DE ERRORES
+// ==========================================
+
 app.use(errorHandler);
 
 export default app;

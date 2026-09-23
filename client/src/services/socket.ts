@@ -1,6 +1,16 @@
 import { io, Socket } from 'socket.io-client';
 
-const SOCKET_URL = (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_WS_URL) || 'http://localhost:3001';
+// Detectar la IP actual de forma dinámica
+const getSocketUrl = () => {
+  if (typeof window !== 'undefined') {
+    // Use the current hostname to support both localhost and network access
+    const hostname = window.location.hostname;
+    return `http://${hostname}:3001`;
+  }
+  return (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_WS_URL) || 'http://localhost:3001';
+};
+
+const SOCKET_URL = getSocketUrl();
 
 class SocketService {
   private socket: Socket | null = null;
@@ -9,6 +19,7 @@ class SocketService {
   connect(rol?: string): Socket {
     if (!this.socket) {
       this.socket = io(SOCKET_URL, {
+        path: '/ws',
         transports: ['websocket', 'polling'],
         withCredentials: true,
         autoConnect: true,

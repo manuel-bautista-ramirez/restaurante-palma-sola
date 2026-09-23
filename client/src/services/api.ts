@@ -1,4 +1,12 @@
-const API_URL = (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || 'http://localhost:3001/api';
+const getApiUrl = () => {
+  if (typeof window !== 'undefined') {
+    // Use relative path to leverage Next.js rewrites proxy
+    // This works for both localhost and network access
+    return '/api';
+  }
+  return (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || '/api';
+};
+const API_URL = getApiUrl();
 
 export interface LoginRequest {
   usuario: string;
@@ -53,7 +61,10 @@ export interface DetallePedido {
   cantidad: number;
   precio_unitario: number;
   observaciones?: string | null;
-  estado_item: 'pendiente' | 'en_preparacion' | 'listo' | 'servido';
+  estado_item: 'pendiente' | 'en_preparacion' | 'listo' | 'en_entrega' | 'servido' | 'entregado';
+  fecha_inicio_preparacion?: string | null;
+  fecha_servido?: string | null;
+  fecha_listo?: string | null;
 }
 
 export interface Pedido {
@@ -74,75 +85,46 @@ export interface ItemPagoInput {
   referencia?: string;
 }
 
-export interface PagoRegistrado {
+export interface InventarioItem {
   id: number;
-  cuenta_id: number;
-  cajero_id: number;
-  cajero_nombre?: string;
-  cajero_usuario?: string;
-  metodo_pago: 'efectivo' | 'tarjeta' | 'transferencia' | string;
-  monto: number;
-  efectivo_recibido?: number;
-  cambio?: number;
-  referencia?: string | null;
-  fecha_pago: string;
+  producto_id: number;
+  existencia_actual: number;
+  existencia_minima: number;
+  ultima_actualizacion: string;
+  producto_nombre: string;
+  codigo: string;
+  precio: number;
+  area: 'cocina' | 'bar';
+  categoria_nombre: string;
+  estado_stock: 'agotado' | 'bajo' | 'disponible';
 }
 
-export interface ItemCuenta {
+export interface MovimientoInventario {
   id: number;
-  pedido_id: number;
+  inventario_id: number;
+  tipo_movimiento: 'entrada' | 'salida_venta' | 'salida_merma' | 'ajuste';
+  cantidad: number;
+  motivo?: string;
+  fecha: string;
   producto_id: number;
   producto_nombre: string;
-  codigo?: string;
-  cantidad: number;
-  precio_unitario: number;
-  observaciones?: string | null;
-  estado_item?: string;
+  codigo: string;
 }
 
-export interface Cuenta {
-  id: number;
-  mesa_id: number;
-  mesa_numero: number;
-  pedido_id: number;
-  subtotal: number;
-  descuento: number;
-  total: number;
-  estado: 'abierta' | 'pre_cuenta' | 'pagada' | string;
-  fecha_apertura: string;
-  fecha_cierre?: string | null;
-  mesero_id?: number;
-  mesero_nombre?: string;
-  mesero_usuario?: string;
-  pedido_fecha?: string;
-  items?: ItemCuenta[];
-  pagos?: PagoRegistrado[];
-}
+function handleApiError(response: Response, data: any, fallback: string): never {
+  // El servidor usa { error: '...' } en 401/403 y { message: '...' } en otros errores
+  const message = data?.message || data?.error || fallback;
 
-async function handleResponse<T>(response: Response, defaultError: string): Promise<T> {
-  let data: any = null;
-  try {
-    data = await response.json();
-  } catch {
-    data = {};
-  }
-
-  if (!response.ok) {
-    if (response.status === 401 || (response.status === 403 && data?.error?.toLowerCase().includes('token'))) {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        if (window.location.pathname !== '/login') {
-          window.location.href = '/login';
-        }
-      }
+  // Sesión expirada o token inválido → limpiar y redirigir al login
+  if (response.status === 401 || response.status === 403) {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
     }
-
-    const message = data?.message || data?.error || defaultError;
-    throw new Error(message);
   }
 
-  return data as T;
+  throw new Error(message);
 }
 
 export const api = {
@@ -170,6 +152,7 @@ export const api = {
       'Content-Type': 'application/json',
     };
     if (token) {
+
       headers['Authorization'] = `Bearer ${token}`;
     }
     if (idempotencyKey) {
@@ -197,7 +180,9 @@ export const api = {
     const response = await fetch(`${API_URL}/mesas`, {
       headers: this.getAuthHeaders(),
     });
-    return handleResponse<Mesa[]>(response, 'Error al cargar mesas');
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar mesas');
+    return data;
   },
 
   async updateEstadoMesa(id: number, estado: Mesa['estado']): Promise<void> {
@@ -206,7 +191,10 @@ export const api = {
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ estado }),
     });
-    await handleResponse<void>(response, 'Error al actualizar estado de la mesa');
+    if (!response.ok) {
+      const data = await response.json();
+      handleApiError(response, data, 'Error al actualizar estado de la mesa');
+    }
   },
 
   // Productos
@@ -214,7 +202,9 @@ export const api = {
     const response = await fetch(`${API_URL}/productos`, {
       headers: this.getAuthHeaders(),
     });
-    return handleResponse<Producto[]>(response, 'Error al cargar productos');
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar productos');
+    return data;
   },
 
   // Pedidos
@@ -227,7 +217,9 @@ export const api = {
     const response = await fetch(`${API_URL}/pedidos?${params.toString()}`, {
       headers: this.getAuthHeaders(),
     });
-    return handleResponse<Pedido[]>(response, 'Error al cargar comandas');
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar comandas');
+    return data;
   },
 
   async crearPedido(mesa_id: number, items: ItemComandaInput[], idempotencyKey?: string): Promise<Pedido> {
@@ -236,7 +228,8 @@ export const api = {
       headers: this.getAuthHeaders(idempotencyKey),
       body: JSON.stringify({ mesa_id, items }),
     });
-    const data = await handleResponse<{ pedido: Pedido }>(response, 'Error al registrar comanda');
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al registrar comanda');
     return data.pedido;
   },
 
@@ -246,29 +239,38 @@ export const api = {
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ estado }),
     });
-    await handleResponse<void>(response, 'Error al actualizar ítem');
+    if (!response.ok) {
+      const data = await response.json();
+      handleApiError(response, data, 'Error al actualizar ítem');
+    }
   },
 
   // Cuentas y Pagos
-  async getCuentas(): Promise<Cuenta[]> {
+  async getCuentas(): Promise<any[]> {
     const response = await fetch(`${API_URL}/cuentas`, {
       headers: this.getAuthHeaders(),
     });
-    return handleResponse<Cuenta[]>(response, 'Error al cargar cuentas');
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar cuentas');
+    return data;
   },
 
-  async getCuentaById(id: number): Promise<Cuenta> {
+  async getCuentaById(id: number): Promise<any> {
     const response = await fetch(`${API_URL}/cuentas/${id}`, {
       headers: this.getAuthHeaders(),
     });
-    return handleResponse<Cuenta>(response, 'Error al cargar cuenta');
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar cuenta');
+    return data;
   },
 
-  async getCuentaByMesaId(mesaId: number): Promise<Cuenta> {
+  async getCuentaByMesaId(mesaId: number): Promise<any> {
     const response = await fetch(`${API_URL}/cuentas/mesa/${mesaId}`, {
       headers: this.getAuthHeaders(),
     });
-    return handleResponse<Cuenta>(response, 'Error al cargar cuenta de la mesa');
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar cuenta de la mesa');
+    return data;
   },
 
   async procesarPago(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
@@ -277,6 +279,139 @@ export const api = {
       headers: this.getAuthHeaders(idempotencyKey),
       body: JSON.stringify({ cuenta_id, pagos }),
     });
-    return handleResponse<any>(response, 'Error al procesar el pago');
-  }
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al procesar el pago');
+    return data;
+  },
+
+  async procesarPagoPendiente(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
+    const response = await fetch(`${API_URL}/pagos/procesar-pendiente`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(idempotencyKey),
+      body: JSON.stringify({ cuenta_id, pagos }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al procesar el pago pendiente');
+    return data;
+  },
+
+  async confirmarPago(cuenta_id: number): Promise<any> {
+    const response = await fetch(`${API_URL}/pagos/confirmar`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ cuenta_id }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al confirmar el pago');
+    return data;
+  },
+
+  async marcarEntregado(pedidoId: number, itemId: number): Promise<void> {
+    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/entregar`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      handleApiError(response, data, 'Error al marcar el ítem como entregado');
+    }
+  },
+
+  async cancelarPedido(pedidoId: number): Promise<any> {
+    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/cancelar`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cancelar el pedido');
+    return data;
+  },
+
+  // Inventario
+  async getInventario(): Promise<InventarioItem[]> {
+    const response = await fetch(`${API_URL}/inventario`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar inventario');
+    return data;
+  },
+
+  async restockInventario(productoId: number, cantidad: number, motivo?: string): Promise<any> {
+    const response = await fetch(`${API_URL}/inventario/${productoId}/restock`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ cantidad, motivo }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al actualizar stock');
+    return data;
+  },
+
+  async ajusteInventario(productoId: number, tipo: 'salida_merma' | 'ajuste', cantidad: number, motivo: string): Promise<any> {
+    const response = await fetch(`${API_URL}/inventario/${productoId}/ajuste`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ tipo, cantidad, motivo }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al registrar ajuste');
+    return data;
+  },
+
+  async getMovimientosInventario(): Promise<MovimientoInventario[]> {
+    const response = await fetch(`${API_URL}/inventario/movimientos`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar movimientos');
+    return data;
+  },
+
+  // Reportes
+  async getVentasDelDia(): Promise<any> {
+    const response = await fetch(`${API_URL}/reportes/ventas-dia`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar ventas del día');
+    return data;
+  },
+
+  async getVentasPorPeriodo(periodo: 'dia' | 'semana' | 'quincena' | 'mes'): Promise<any> {
+    const response = await fetch(`${API_URL}/reportes/ventas-por-periodo?periodo=${periodo}`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar ventas por período');
+    return data;
+  },
+
+  async getVentasPorMetodo(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/reportes/ventas-por-metodo`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar ventas por método');
+    return data;
+  },
+
+  async getTopProductos(limit?: number): Promise<any[]> {
+    const url = limit ? `${API_URL}/reportes/top-productos?limit=${limit}` : `${API_URL}/reportes/top-productos`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar top productos');
+    return data;
+  },
+
+  async getCancelaciones(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/reportes/cancelaciones`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar cancelaciones');
+    return data;
+  },
 };
