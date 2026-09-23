@@ -130,7 +130,52 @@ export async function runSeeder(dbClient: any) {
         }
     }
     console.log('  ✅ 18 Productos configurados (solo productos embotellados controlan inventario)');
-    console.log('  ✨ Base de datos limpia sin pedidos ni cuentas pendientes');
+
+    // 6. Crear datos de prueba de ventas para reportes
+    const now = new Date().toISOString();
+    
+    // Crear un pedido de prueba
+    await dbClient.query(
+        `INSERT INTO pedidos (id, mesa_id, mesero_id, estado, fecha_creacion) 
+         VALUES (?, ?, ?, ?, ?)`,
+        [1, 1, 2, 'servido', now]
+    );
+
+    // Crear detalle del pedido
+    await dbClient.query(
+        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, estado_item) 
+         VALUES (?, ?, ?, ?, ?)`,
+        [1, 3, 2, 210.0, 'entregado']
+    );
+
+    await dbClient.query(
+        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, estado_item) 
+         VALUES (?, ?, ?, ?, ?)`,
+        [1, 1, 1, 95.0, 'entregado']
+    );
+
+    await dbClient.query(
+        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, estado_item) 
+         VALUES (?, ?, ?, ?, ?)`,
+        [1, 15, 1, 115.0, 'entregado']
+    );
+
+    // Crear cuenta
+    await dbClient.query(
+        `INSERT INTO cuentas (id, mesa_id, pedido_ids, subtotal, descuento, total, estado, mesero_id) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [1, 1, '1', 630.0, 0, 630.0, 'pagada', 2]
+    );
+
+    // Crear pago
+    await dbClient.query(
+        `INSERT INTO pagos (cuenta_id, metodo_pago, monto, efectivo_recibido, fecha_pago) 
+         VALUES (?, ?, ?, ?, ?)`,
+        [1, 'efectivo', 630.0, 700.0, now]
+    );
+
+    console.log('  ✅ Datos de prueba de ventas creados (Pedido, Cuenta y Pago)');
+    console.log('  ✨ Base de datos limpia con datos de prueba para reportes');
     console.log('🎉 Seeding completado exitosamente!');
 }
 

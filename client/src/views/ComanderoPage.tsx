@@ -389,7 +389,7 @@ export default function ComanderoPage() {
                   onClick={() => setCategoriaActiva(catId)}
                   className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-extrabold whitespace-nowrap transition-all duration-150 cursor-pointer ${
                     isSelected
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30'
+                      ? 'bg-linear-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30'
                       : 'bg-slate-900/80 text-slate-400 hover:text-white hover:bg-slate-800/80 border border-slate-800/80'
                   }`}
                 >
@@ -725,7 +725,7 @@ export default function ComanderoPage() {
                 <button
                   onClick={handleEnviarComanda}
                   disabled={items.length === 0 || enviando}
-                  className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                  className="w-full py-3.5 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
                 >
                   <Icon icon="solar:plain-bold" className="w-4 h-4" />
                   <span>{enviando ? 'Enviando a Cocina/Bar...' : 'Marchar Comanda'}</span>
@@ -838,7 +838,7 @@ export default function ComanderoPage() {
                               </span>
                               <button
                                 onClick={() => pedidoActivo && handleLlevarItem(pedidoActivo.id, item.id, item.producto_nombre)}
-                                className="py-1 px-3 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-xs rounded-xl shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                                className="py-1 px-3 bg-linear-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-xs rounded-xl shadow-lg shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
                               >
                                 <Icon icon="solar:walking-round-bold" className="w-4 h-4" />
                                 <span>Llevar a Mesa</span>
@@ -852,7 +852,7 @@ export default function ComanderoPage() {
                               </span>
                               <button
                                 onClick={() => pedidoActivo && handleEntregarItem(pedidoActivo.id, item.id, item.producto_nombre)}
-                                className="py-1 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
+                                className="py-1 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer animate-pulse"
                               >
                                 <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
                                 <span>Marcar Entregado</span>

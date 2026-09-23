@@ -287,22 +287,22 @@ export default function CajaPage() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6">
         {/* Cabecera de Caja */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-              <Icon icon="solar:cash-out-bold" className="w-7 h-7" />
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <Icon icon="solar:cash-out-bold" className="w-5 h-5 sm:w-7 sm:h-7" />
             </div>
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-white font-display flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white font-display flex items-center gap-2 flex-wrap">
                 <span>Caja y Liquidación</span>
-                <span className="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-extrabold">
-                  Cuentas pendientes: {cuentas.length}
+                <span className="text-[10px] sm:text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 sm:px-2.5 py-0.5 rounded-full font-extrabold">
+                  Cuentas: {cuentas.length}
                 </span>
               </h1>
-              <p className="text-xs text-slate-400 font-medium">
-                Cobro de cuentas, pagos mixtos y emisión de tickets de venta
+              <p className="text-[10px] sm:text-xs text-slate-400 font-medium">
+                Cobro de cuentas, pagos mixtos y tickets
               </p>
             </div>
           </div>
@@ -310,50 +310,50 @@ export default function CajaPage() {
 
         {/* Grid de Cuentas Abiertas */}
         {loading ? (
-          <div className="text-center py-24">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
-            <p className="mt-4 text-sm font-semibold text-slate-400">Consultando terminal de cuentas...</p>
+          <div className="text-center py-16 sm:py-24">
+            <div className="inline-block animate-spin rounded-full h-10 w-10 sm:h-12 sm:w-12 border-b-2 border-emerald-500"></div>
+            <p className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-slate-400">Consultando terminal de cuentas...</p>
           </div>
         ) : cuentas.length === 0 ? (
-          <div className="h-96 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm">
-            <div className="w-16 h-16 rounded-3xl bg-slate-800/60 flex items-center justify-center mb-4 text-slate-500">
-              <Icon icon="solar:bill-list-bold" className="w-8 h-8 text-emerald-400/60" /> </div>
-            <h3 className="text-xl font-bold text-white font-display">No hay cuentas pendientes</h3>
-            <p className="text-xs text-slate-400 mt-1 max-w-sm">
+          <div className="h-64 sm:h-96 flex flex-col items-center justify-center text-center p-4 sm:p-8 bg-slate-900/40 border border-slate-800/80 rounded-2xl sm:rounded-3xl backdrop-blur-sm">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl bg-slate-800/60 flex items-center justify-center mb-3 sm:mb-4 text-slate-500">
+              <Icon icon="solar:bill-list-bold" className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-400/60" /> </div>
+            <h3 className="text-base sm:text-xl font-bold text-white font-display">No hay cuentas pendientes</h3>
+            <p className="text-[10px] sm:text-xs text-slate-400 mt-1 max-w-xs sm:max-w-sm">
               Todas las mesas están al día o no tienen comanda activa generada.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-5">
             {cuentas.map((c) => {
               const esPendienteConfirmacion = c.estado === 'pendiente_confirmacion';
               const mostrarBotonProcesar = user?.rol === 'mesero' && !esPendienteConfirmacion;
-              const mostrarBotonConfirmar = user?.rol === 'cajero' && esPendienteConfirmacion;
-              const mostrarBotonCobrarDirecto = user?.rol === 'cajero' && !esPendienteConfirmacion;
+              const mostrarBotonConfirmar = (user?.rol === 'cajero' || user?.rol === 'administrador') && esPendienteConfirmacion;
+              const mostrarBotonCobrarDirecto = (user?.rol === 'cajero' || user?.rol === 'administrador') && !esPendienteConfirmacion;
               const numeroPedidos = c.pedido_ids ? c.pedido_ids.split(',').length : 1;
 
               return (
                 <div
                   key={c.cuenta_id}
-                  className={`bg-slate-900/90 border rounded-3xl p-5 shadow-xl flex flex-col justify-between backdrop-blur-md transition-all group ${
+                  className={`bg-slate-900/90 border rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-xl flex flex-col justify-between backdrop-blur-md transition-all group ${
                     esPendienteConfirmacion
                       ? 'border-amber-500/50 hover:border-amber-400/60'
                       : 'border-slate-800 hover:border-emerald-500/40'
                   }`}
                 >
                   <div>
-                    <div className="flex justify-between items-start mb-3">
-                      <div className="flex items-center gap-2">
-                        <span className="text-2xl font-black text-white font-display">
+                    <div className="flex justify-between items-start mb-2 sm:mb-3">
+                      <div className="flex items-center gap-1.5 sm:gap-2">
+                        <span className="text-xl sm:text-2xl font-black text-white font-display">
                           Mesa #{c.mesa_numero}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-mono font-bold bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                        <span className="text-[9px] sm:text-[10px] text-slate-400 font-mono font-bold bg-slate-950 px-1.5 sm:px-2 py-0.5 rounded-lg border border-slate-800">
                           {numeroPedidos > 1 ? `${numeroPedidos} pedidos` : '1 pedido'}
                         </span>
                       </div>
 
                       <span
-                        className={`text-[10px] font-extrabold px-2.5 py-1 rounded-xl border flex items-center gap-1 ${
+                        className={`text-[9px] sm:text-[10px] font-extrabold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border flex items-center gap-0.5 sm:gap-1 ${
                           c.estado === 'pre_cuenta'
                             ? 'bg-yellow-950/40 text-yellow-300 border-yellow-800/60'
                             : esPendienteConfirmacion
@@ -361,15 +361,20 @@ export default function CajaPage() {
                             : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
                         }`}
                       >
-                        <Icon icon="solar:clock-circle-bold" className="w-3.5 h-3.5" />
-                        {c.estado === 'pre_cuenta' ? 'Pre-Cuenta' : esPendienteConfirmacion ? '⏳ Esperando Caja' : '✅ Listo para Cobrar'}
+                        <Icon icon="solar:clock-circle-bold" className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                        <span className="hidden sm:inline">
+                          {c.estado === 'pre_cuenta' ? 'Pre-Cuenta' : esPendienteConfirmacion ? '⏳ Esperando Caja' : '✅ Listo para Cobrar'}
+                        </span>
+                        <span className="sm:hidden">
+                          {c.estado === 'pre_cuenta' ? 'Pre' : esPendienteConfirmacion ? '⏳' : '✅'}
+                        </span>
                       </span>
                     </div>
 
                     {/* Información del mesero si está pendiente de confirmación */}
                     {esPendienteConfirmacion && c.mesero_nombre && (
-                      <div className="mb-2 px-2 py-1 bg-amber-950/30 border border-amber-800/40 rounded-lg">
-                        <p className="text-[10px] text-amber-300 font-medium">
+                      <div className="mb-1.5 sm:mb-2 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-amber-950/30 border border-amber-800/40 rounded-lg">
+                        <p className="text-[9px] sm:text-[10px] text-amber-300 font-medium">
                           Mesero: <span className="font-bold">{c.mesero_nombre}</span>
                         </p>
                       </div>
@@ -384,28 +389,28 @@ export default function CajaPage() {
                       const itemsAgrupados = agruparItemsRepetidos(entregados);
                       
                       return (
-                        <div className="my-2 p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-2xl">
-                          <div className="flex justify-between items-center text-[10px] font-black uppercase text-slate-400 pb-1.5 mb-1.5 border-b border-slate-800">
-                            <span className="flex items-center gap-1">
-                              <Icon icon="solar:check-read-bold" className="w-3 h-3 text-emerald-400" />
-                              Entregados: {itemsAgrupados.length} producto(s)
+                        <div className="my-1.5 sm:my-2 p-2 sm:p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-xl sm:rounded-2xl">
+                          <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-black uppercase text-slate-400 pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800">
+                            <span className="flex items-center gap-0.5 sm:gap-1">
+                              <Icon icon="solar:check-read-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
+                              Entregados: {itemsAgrupados.length}
                             </span>
                             <span className="font-mono text-emerald-400 font-bold">${Number(c.subtotal).toFixed(2)}</span>
                           </div>
-                          <div className="max-h-28 overflow-y-auto space-y-1.5 scrollbar-thin pr-1">
+                          <div className="max-h-20 sm:max-h-28 overflow-y-auto space-y-1 sm:space-y-1.5 scrollbar-thin pr-0.5 sm:pr-1">
                             {itemsAgrupados.map((it: any, index: number) => (
-                              <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2.75rem_minmax(0,1fr)_6rem] items-center text-xs gap-3">
-                                <span className="w-11 text-center font-black text-white bg-slate-800 px-1.5 py-1 rounded text-[10px] font-display">
+                              <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.75rem_minmax(0,1fr)_6rem] items-center text-[10px] sm:text-xs gap-2 sm:gap-3">
+                                <span className="w-8 sm:w-11 text-center font-black text-white bg-slate-800 px-1 sm:px-1.5 py-0.5 sm:py-1 rounded text-[9px] sm:text-[10px] font-display">
                                     {it.cantidad}x
                                 </span>
-                                <span className="text-slate-200 truncate">{it.producto_nombre}</span>
+                                <span className="text-slate-200 truncate text-[10px] sm:text-xs">{it.producto_nombre}</span>
                                 <div className="text-right min-w-0">
                                   {it.cantidad > 1 && (
-                                    <span className="text-[9px] text-slate-500 font-mono block">
+                                    <span className="text-[8px] sm:text-[9px] text-slate-500 font-mono block">
                                       ${Number(it.precio_unitario).toFixed(2)} c/u
                                     </span>
                                   )}
-                                  <span className="text-slate-300 font-mono font-bold">
+                                  <span className="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">
                                     ${(it.cantidad * it.precio_unitario).toFixed(2)}
                                   </span>
                                 </div>
@@ -417,24 +422,24 @@ export default function CajaPage() {
                     })()}
 
                     {/* Desglose Económico */}
-                    <div className="space-y-1 py-2 text-xs border-y border-slate-800/80 my-3">
+                    <div className="space-y-0.5 sm:space-y-1 py-1.5 sm:py-2 text-[10px] sm:text-xs border-y border-slate-800/80 my-2 sm:my-3">
                       <div className="flex justify-between text-slate-400 font-medium">
-                        <span>Subtotal Consumo:</span>
+                        <span>Subtotal:</span>
                         <span>${Number(c.subtotal).toFixed(2)}</span>
                       </div>
                       {Number(c.descuento) > 0 && (
                         <div className="flex justify-between text-rose-400 font-medium">
-                          <span>Descuento aplicado:</span>
+                          <span>Descuento:</span>
                           <span>-${Number(c.descuento).toFixed(2)}</span>
                         </div>
                       )}
                     </div>
 
-                    <div className="flex justify-between items-baseline mb-4">
-                      <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">
-                        Total a Pagar
+                    <div className="flex justify-between items-baseline mb-3 sm:mb-4">
+                      <span className="text-[10px] sm:text-xs font-extrabold text-slate-400 uppercase tracking-wider">
+                        Total
                       </span>
-                      <span className="text-3xl font-black text-emerald-400 font-display">
+                      <span className="text-2xl sm:text-3xl font-black text-emerald-400 font-display">
                         ${Number(c.total).toFixed(2)}
                       </span>
                     </div>
@@ -444,9 +449,9 @@ export default function CajaPage() {
                   {mostrarBotonProcesar && (
                     <button
                       onClick={() => abrirModalCobro(c)}
-                      className="w-full py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                      className="w-full py-2 sm:py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-xl sm:rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm transition-all duration-200 cursor-pointer"
                     >
-                      <Icon icon="solar:card-transfer-bold" className="w-5 h-5" />
+                      <Icon icon="solar:card-transfer-bold" className="w-4 h-4 sm:w-5 sm:h-5" />
                       <span>Procesar Cobro</span>
                     </button>
                   )}
@@ -455,9 +460,9 @@ export default function CajaPage() {
                     <button
                       onClick={() => handleConfirmarPago(c)}
                       disabled={procesando}
-                      className="w-full py-3 bg-linear-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-amber-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                      className="w-full py-2 sm:py-3 bg-linear-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-xl sm:rounded-2xl shadow-lg shadow-amber-600/30 flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm transition-all duration-200 cursor-pointer"
                     >
-                      <Icon icon="solar:check-circle-bold" className="w-5 h-5" />
+                      <Icon icon="solar:check-circle-bold" className="w-4 h-4 sm:w-5 sm:h-5" />
                       <span>{procesando ? 'Confirmando...' : 'Confirmar Pago'}</span>
                     </button>
                   )}
@@ -465,9 +470,9 @@ export default function CajaPage() {
                   {mostrarBotonCobrarDirecto && (
                     <button
                       onClick={() => abrirModalCobro(c)}
-                      className="w-full py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                      className="w-full py-2 sm:py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-xl sm:rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm transition-all duration-200 cursor-pointer"
                     >
-                      <Icon icon="solar:card-transfer-bold" className="w-5 h-5" />
+                      <Icon icon="solar:card-transfer-bold" className="w-4 h-4 sm:w-5 sm:h-5" />
                       <span>Cobrar Directo</span>
                     </button>
                   )}
@@ -480,58 +485,58 @@ export default function CajaPage() {
 
       {/* Modal de Cobro y Pagos Divididos con Iconify */}
       {cuentaSeleccionada && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-4 shadow-2xl relative text-white flex flex-col">
-            <div className="flex justify-between items-start pb-2 border-b border-slate-800 mb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 animate-fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-2xl w-full p-3 sm:p-4 shadow-2xl relative text-white flex flex-col max-h-[95vh] overflow-y-auto">
+            <div className="flex justify-between items-start pb-2 border-b border-slate-800 mb-2 sm:mb-3">
               <div>
-                <h3 className="text-lg font-black font-display text-white">
+                <h3 className="text-base sm:text-lg font-black font-display text-white">
                   Cobrar Mesa #{cuentaSeleccionada.mesa_numero}
                 </h3>
-                <p className="text-[11px] text-slate-400 font-medium">
-                  Total: <strong className="text-emerald-400 font-display text-xs">${totalCuenta.toFixed(2)}</strong>
+                <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
+                  Total: <strong className="text-emerald-400 font-display text-[10px] sm:text-xs">${totalCuenta.toFixed(2)}</strong>
                 </p>
               </div>
               <button
                 onClick={() => setCuentaSeleccionada(null)}
-                className="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition"
+                className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition"
               >
-                <Icon icon="solar:close-circle-bold" className="w-4 h-4" />
+                <Icon icon="solar:close-circle-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </button>
             </div>
 
             {/* Desglose Detallado de Productos Consumidos */}
             {cuentaSeleccionada.items && cuentaSeleccionada.items.length > 0 && (
-              <div className="mb-3 p-2.5 bg-slate-950/80 border border-slate-800 rounded-xl shadow-inner">
-                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800/80">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1">
-                    <Icon icon="solar:bill-list-bold" className="w-3 h-3 text-emerald-400" />
+              <div className="mb-2 sm:mb-3 p-2 sm:p-2.5 bg-slate-950/80 border border-slate-800 rounded-lg sm:rounded-xl shadow-inner">
+                <div className="flex items-center justify-between pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800/80">
+                  <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-0.5 sm:gap-1">
+                    <Icon icon="solar:bill-list-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
                     {cuentaSeleccionada.items.length} productos
                   </span>
-                  <span className="text-[9px] text-slate-400 font-mono">
+                  <span className="text-[8px] sm:text-[9px] text-slate-400 font-mono">
                     ${Number(cuentaSeleccionada.subtotal).toFixed(2)}
                   </span>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1 sm:space-y-1.5">
                   {cuentaSeleccionada.items.map((it: any, index: number) => (
-                    <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2.5rem_minmax(0,1fr)_5rem] items-center text-[10px] gap-2 pb-1 border-b border-slate-900 last:border-0">
-                      <span className="w-10 text-center font-black text-white bg-slate-800 px-1 py-0.5 rounded text-[9px] font-display">
+                    <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_5rem] items-center text-[9px] sm:text-[10px] gap-1.5 sm:gap-2 pb-0.5 sm:pb-1 border-b border-slate-900 last:border-0">
+                      <span className="w-8 sm:w-10 text-center font-black text-white bg-slate-800 px-0.5 sm:px-1 py-0.5 rounded text-[8px] sm:text-[9px] font-display">
                             {it.cantidad}x
                       </span>
                       <div className="min-w-0">
-                        <span className="font-bold text-slate-100 truncate block text-[10px]">{it.producto_nombre}</span>
+                        <span className="font-bold text-slate-100 truncate block text-[9px] sm:text-[10px]">{it.producto_nombre}</span>
                         {it.observaciones && (
-                          <p className="text-[8px] text-amber-300/90 mt-0 truncate italic">
+                          <p className="text-[7px] sm:text-[8px] text-amber-300/90 mt-0 truncate italic">
                             {it.observaciones}
                           </p>
                         )}
                       </div>
                       <div className="text-right min-w-0 font-mono">
-                        <div className="font-bold text-emerald-300 text-[10px]">
+                        <div className="font-bold text-emerald-300 text-[9px] sm:text-[10px]">
                           ${(it.cantidad * it.precio_unitario).toFixed(2)}
                         </div>
                         {it.cantidad > 1 && (
-                          <div className="text-[8px] text-slate-500">
+                          <div className="text-[7px] sm:text-[8px] text-slate-500">
                             (${Number(it.precio_unitario).toFixed(2)} c/u)
                           </div>
                         )}
@@ -543,18 +548,18 @@ export default function CajaPage() {
             )}
 
             {/* Formulario de Pagos Divididos */}
-            <div className="space-y-2 mb-3">
+            <div className="space-y-1.5 sm:space-y-2 mb-2 sm:mb-3">
               <div className="flex justify-between items-center">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                  <Icon icon="solar:wallet-money-bold" className="w-3 h-3 text-emerald-400" />
+                <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-0.5 sm:gap-1">
+                  <Icon icon="solar:wallet-money-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
                   Métodos de Pago
                 </span>
                 <button
                   type="button"
                   onClick={agregarMetodoPago}
-                  className="text-[10px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-0.5 bg-emerald-950/40 border border-emerald-800/60 px-2 py-0.5 rounded-lg transition"
+                  className="text-[9px] sm:text-[10px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-0.5 bg-emerald-950/40 border border-emerald-800/60 px-1.5 sm:px-2 py-0.5 rounded-lg transition"
                 >
-                  <Icon icon="solar:add-circle-bold" className="w-3 h-3" />
+                  <Icon icon="solar:add-circle-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                   <span>Dividir</span>
                 </button>
               </div>
@@ -562,13 +567,13 @@ export default function CajaPage() {
               {pagos.map((p, idx) => (
                 <div
                   key={idx}
-                  className="bg-slate-950/70 border border-slate-800 rounded-xl p-2 space-y-2"
+                  className="bg-slate-950/70 border border-slate-800 rounded-lg sm:rounded-xl p-1.5 sm:p-2 space-y-1.5 sm:space-y-2"
                 >
-                  <div className="flex gap-1.5">
+                  <div className="flex gap-1 sm:gap-1.5">
                     <select
                       value={p.metodo_pago}
                       onChange={(e) => actualizarPago(idx, 'metodo_pago', e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-800 text-white rounded-lg px-2 py-1 text-[10px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="flex-1 bg-slate-900 border border-slate-800 text-white rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     >
                       {METODOS_PAGO_CONFIG.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -578,7 +583,7 @@ export default function CajaPage() {
                     </select>
 
                     <div className="relative flex-1">
-                      <span className="absolute inset-y-0 left-0 pl-2 flex items-center text-slate-500 text-[10px] font-bold">
+                      <span className="absolute inset-y-0 left-0 pl-1.5 sm:pl-2 flex items-center text-slate-500 text-[9px] sm:text-[10px] font-bold">
                         $
                       </span>
                       <input
@@ -587,7 +592,7 @@ export default function CajaPage() {
                         value={p.monto}
                         onChange={(e) => actualizarPago(idx, 'monto', parseFloat(e.target.value) || 0)}
                         placeholder="Monto"
-                        className="w-full pl-5 pr-2 py-1 bg-slate-900 border border-slate-800 rounded-lg text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        className="w-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-0.5 sm:py-1 bg-slate-900 border border-slate-800 rounded-lg text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                       />
                     </div>
 
@@ -595,19 +600,19 @@ export default function CajaPage() {
                       <button
                         type="button"
                         onClick={() => eliminarMetodoPago(idx)}
-                        className="p-1 text-slate-500 hover:text-rose-400 rounded-lg transition"
+                        className="p-0.5 sm:p-1 text-slate-500 hover:text-rose-400 rounded-lg transition"
                       >
-                        <Icon icon="solar:trash-bin-trash-bold" className="w-3 h-3" />
+                        <Icon icon="solar:trash-bin-trash-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                       </button>
                     )}
                   </div>
 
                   {/* Campo extra para efectivo: cálculo de cambio */}
                   {p.metodo_pago === 'efectivo' && (
-                    <div className="flex items-center gap-1.5 pt-1 border-t border-slate-900 text-[10px]">
+                    <div className="flex items-center gap-1 sm:gap-1.5 pt-0.5 sm:pt-1 border-t border-slate-900 text-[9px] sm:text-[10px]">
                       <span className="text-slate-400 font-medium">Efectivo:</span>
                       <div className="relative flex-1">
-                        <span className="absolute inset-y-0 left-0 pl-2 flex items-center text-slate-500 font-bold text-[10px]">
+                        <span className="absolute inset-y-0 left-0 pl-1.5 sm:pl-2 flex items-center text-slate-500 font-bold text-[9px] sm:text-[10px]">
                           $
                         </span>
                         <input
@@ -617,10 +622,10 @@ export default function CajaPage() {
                           onChange={(e) =>
                             actualizarPago(idx, 'efectivo_recibido', parseFloat(e.target.value) || 0)
                           }
-                          className="w-full pl-4 pr-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          className="w-full pl-3.5 sm:pl-4 pr-1.5 sm:pr-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
                       </div>
-                      <span className="text-emerald-400 font-bold text-[10px]">
+                      <span className="text-emerald-400 font-bold text-[9px] sm:text-[10px]">
                         Cambio: ${cambio.toFixed(2)}
                       </span>
                     </div>
@@ -633,7 +638,7 @@ export default function CajaPage() {
                       placeholder="Referencia (opcional)"
                       value={p.referencia || ''}
                       onChange={(e) => actualizarPago(idx, 'referencia', e.target.value)}
-                      className="w-full px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[9px] placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-1.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[8px] sm:text-[9px] placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   )}
                 </div>
@@ -641,7 +646,7 @@ export default function CajaPage() {
             </div>
 
             {/* Resumen de Liquidación */}
-            <div className="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2 space-y-1 mb-3 text-[10px] font-semibold">
+            <div className="bg-slate-950/80 border border-slate-800/90 rounded-lg sm:rounded-xl p-1.5 sm:p-2 space-y-0.5 sm:space-y-1 mb-2 sm:mb-3 text-[9px] sm:text-[10px] font-semibold">
               <div className="flex justify-between text-slate-400">
                 <span>Total a Cobrar:</span>
                 <span className="text-white font-bold">${totalCuenta.toFixed(2)}</span>
@@ -657,9 +662,9 @@ export default function CajaPage() {
                 </div>
               )}
               {cambio > 0 && (
-                <div className="flex justify-between text-amber-300 font-bold pt-0.5 border-t border-slate-900 text-[10px]">
+                <div className="flex justify-between text-amber-300 font-bold pt-0.5 border-t border-slate-900 text-[9px] sm:text-[10px]">
                   <span>Cambio:</span>
-                  <span className="text-[11px] font-black font-display">${cambio.toFixed(2)}</span>
+                  <span className="text-[10px] sm:text-[11px] font-black font-display">${cambio.toFixed(2)}</span>
                 </div>
               )}
             </div>
@@ -668,9 +673,9 @@ export default function CajaPage() {
             <button
               onClick={handleCobrar}
               disabled={procesando || saldoRestante > 0}
-              className="w-full py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 text-[11px] transition-all duration-200 cursor-pointer"
+              className="w-full py-1.5 sm:py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-lg sm:rounded-xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] transition-all duration-200 cursor-pointer"
             >
-              <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
+              <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>{procesando ? 'Procesando...' : (user?.rol === 'mesero' ? 'Procesar Cobro' : 'Confirmar Pago')}</span>
             </button>
           </div>
@@ -679,28 +684,28 @@ export default function CajaPage() {
 
       {/* Modal de Ticket Final Impreso con Iconify */}
       {ticketFinal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-white">
-            <div className="text-center pb-4 border-b border-slate-800 mb-4">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 mx-auto flex items-center justify-center mb-2">
-                <Icon icon="solar:check-read-bold" className="w-8 h-8" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 animate-fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-sm w-full p-4 sm:p-6 shadow-2xl text-white">
+            <div className="text-center pb-3 sm:pb-4 border-b border-slate-800 mb-3 sm:mb-4">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 mx-auto flex items-center justify-center mb-1.5 sm:mb-2">
+                <Icon icon="solar:check-read-bold" className="w-6 h-6 sm:w-8 sm:h-8" />
               </div>
-              <h3 className="text-xl font-black font-display text-white">¡Pago Exitoso!</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Ticket # {ticketFinal.cuenta.id} generado</p>
+              <h3 className="text-lg sm:text-xl font-black font-display text-white">¡Pago Exitoso!</h3>
+              <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5">Ticket # {ticketFinal.cuenta.id} generado</p>
             </div>
 
-            <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 font-mono text-xs space-y-2 mb-4">
-              <div className="text-center font-bold pb-2 border-b border-slate-800">
-                <p className="text-emerald-400 font-extrabold">RESTAURANTE LA PALMA SOLA</p>
-                <p className="text-[10px] text-slate-500">{ticketFinal.fecha}</p>
+            <div className="bg-slate-950/80 border border-slate-800 rounded-xl sm:rounded-2xl p-3 sm:p-4 font-mono text-[10px] sm:text-xs space-y-1.5 sm:space-y-2 mb-3 sm:mb-4">
+              <div className="text-center font-bold pb-1.5 sm:pb-2 border-b border-slate-800">
+                <p className="text-emerald-400 font-extrabold text-[10px] sm:text-xs">RESTAURANTE LA PALMA SOLA</p>
+                <p className="text-[9px] sm:text-[10px] text-slate-500">{ticketFinal.fecha}</p>
               </div>
 
-              <div className="flex justify-between text-slate-300">
+              <div className="flex justify-between text-slate-300 text-[10px] sm:text-xs">
                 <span>Mesa:</span>
                 <span className="font-bold">#{ticketFinal.cuenta.mesa_numero}</span>
               </div>
 
-              <div className="flex justify-between text-slate-300">
+              <div className="flex justify-between text-slate-300 text-[10px] sm:text-xs">
                 <span>Total Liquidado:</span>
                 <span className="font-bold text-emerald-400">
                   ${Number(ticketFinal.cuenta.total).toFixed(2)}
@@ -708,18 +713,18 @@ export default function CajaPage() {
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex gap-1.5 sm:gap-2">
               <button
                 onClick={() => window.print()}
-                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 transition"
               >
-                <Icon icon="solar:printer-bold" className="w-4 h-4" />
+                <Icon icon="solar:printer-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>Imprimir</span>
               </button>
 
               <button
                 onClick={() => setTicketFinal(null)}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shadow-lg shadow-emerald-600/20"
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[10px] sm:text-xs transition shadow-lg shadow-emerald-600/20"
               >
                 Listo
               </button>

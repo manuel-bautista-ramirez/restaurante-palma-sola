@@ -99,6 +99,20 @@ export class SqliteReportesRepository {
                 ORDER BY fecha DESC
             `);
 
+            // Si no hay ventas, retornar estructura vacía con resumen en ceros
+            if (!ventas || ventas.length === 0) {
+                return {
+                    periodo,
+                    datos: [],
+                    resumen: {
+                        total_ventas: 0,
+                        total_cuentas: 0,
+                        total_platillos: 0,
+                        total_comandas: 0
+                    }
+                };
+            }
+
             // Combinar resultados por fecha
             const resultado = ventas.map((venta: any) => {
                 const platilloData = platillos.find((p: any) => p.fecha === venta.fecha) || { total_platillos: 0 };
@@ -127,6 +141,7 @@ export class SqliteReportesRepository {
                 }
             };
         } catch (err) {
+            console.error('Error en ventasPorPeriodo:', err);
             // Si no hay datos, retornar estructura vacía
             return {
                 periodo,
