@@ -113,8 +113,12 @@ export default function ComanderoPage() {
       setUser(JSON.parse(userStr));
     }
 
-    const handleUpdate = () => {
-      cargarPedidoActivo();
+    const handleUpdate = (data?: any) => {
+      // Solo actualizar cuando el estado es relevante para el mesero (listo o entregado)
+      // No actualizar cuando está en preparación o servido en cocina
+      if (!data || data.estado === 'listo' || data.estado === 'entregado') {
+        cargarPedidoActivo();
+      }
     };
 
     const handlePago = (data: { mesaId: number }) => {

@@ -68,9 +68,9 @@ export function useSocketToasts() {
     };
 
     // 5. Notificación para cambios de estado de items (para cocineros/barman)
-    const handleItemEstadoActualizado = (data: any) => {
+    const handleItemEstadoCambiadoArea = (data: any) => {
       // Solo mostrar notificaciones a cocineros y barman
-      if (user.rol !== 'cocinero' && user.rol !== 'barman' && user.rol !== 'administrador') return;
+      if (user.rol !== 'cocinero' && user.rol !== 'barman') return;
 
       // No mostrar notificación para 'listo' porque ya es manejada por handleItemListoArea
       if (data.estado === 'listo') return;
@@ -104,11 +104,41 @@ export function useSocketToasts() {
       }
     };
 
+    // 6. Notificación para administradores cuando items salen a barra o se entregan
+    const handleItemEstadoActualizado = (data: any) => {
+      // Solo mostrar notificaciones a administradores
+      if (user.rol !== 'administrador') return;
+
+      const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
+        'listo': {
+          title: '🍽️ Platillo Listo en Barra',
+          description: `${data.productoNombre} de Mesa #${data.mesaNumero} listo para recoger`,
+          type: 'info'
+        },
+        'entregado': {
+          title: '🎉 Orden Entregada',
+          description: `${data.productoNombre} de Mesa #${data.mesaNumero} entregado al cliente`,
+          type: 'success'
+        }
+      };
+
+      const message = estadoMessages[data.estado];
+      if (message) {
+        addToast({
+          title: message.title,
+          description: message.description,
+          type: message.type as any,
+          duration: 4000,
+        });
+      }
+    };
+
     socketService.on('comanda_cocina', handleComandaCocina);
     socketService.on('comanda_bar', handleComandaBar);
     socketService.on('item_listo_area', handleItemListoArea);
     socketService.on('item_listo', handleItemListo);
     socketService.on('pago_procesado', handlePagoProcesado);
+    socketService.on('item_estado_cambiado_area', handleItemEstadoCambiadoArea);
     socketService.on('item_estado_actualizado', handleItemEstadoActualizado);
 
     return () => {
@@ -117,6 +147,7 @@ export function useSocketToasts() {
       socketService.off('item_listo_area', handleItemListoArea);
       socketService.off('item_listo', handleItemListo);
       socketService.off('pago_procesado', handlePagoProcesado);
+      socketService.off('item_estado_cambiado_area', handleItemEstadoCambiadoArea);
       socketService.off('item_estado_actualizado', handleItemEstadoActualizado);
     };
   }, [user, addToast]);

@@ -402,8 +402,8 @@ export const api = {
     return data;
   },
 
-  async getVentasPorMetodo(): Promise<any[]> {
-    const response = await fetch(`${API_URL}/reportes/ventas-por-metodo`, {
+  async getVentasPorMetodo(periodo: 'dia' | 'semana' | 'quincena' | 'mes' = 'dia'): Promise<any[]> {
+    const response = await fetch(`${API_URL}/reportes/ventas-por-metodo?periodo=${periodo}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();

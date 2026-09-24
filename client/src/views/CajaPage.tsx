@@ -50,6 +50,7 @@ export default function CajaPage() {
 
   const [procesando, setProcesando] = useState(false);
   const [ticketFinal, setTicketFinal] = useState<any | null>(null);
+  const [mostrarConfirmacionPago, setMostrarConfirmacionPago] = useState<Cuenta | null>(null);
   const { addToast } = useToastStore();
   const { user } = useAuthStore();
 
@@ -285,9 +286,15 @@ export default function CajaPage() {
   };
 
   const handleConfirmarPago = async (cuenta: Cuenta) => {
-    if (!confirm(`¿Confirmar pago de la Mesa #${cuenta.mesa_numero} por $${Number(cuenta.total).toFixed(2)}?`)) return;
+    setMostrarConfirmacionPago(cuenta);
+  };
+
+  const ejecutarConfirmacionPago = async () => {
+    const cuenta = mostrarConfirmacionPago;
+    if (!cuenta) return;
 
     setProcesando(true);
+    setMostrarConfirmacionPago(null);
     try {
       // Confirmar pago de la cuenta completa
       await api.confirmarPago(cuenta.cuenta_id);
@@ -769,6 +776,53 @@ export default function CajaPage() {
                 className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[10px] sm:text-xs transition shadow-lg shadow-emerald-600/20"
               >
                 Listo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación de Pago */}
+      {mostrarConfirmacionPago && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 animate-fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl text-white">
+            <div className="text-center pb-3 sm:pb-4 border-b border-slate-800 mb-3 sm:mb-4">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 mx-auto flex items-center justify-center mb-1.5 sm:mb-2">
+                <Icon icon="solar:wallet-money-bold" className="w-6 h-6 sm:w-8 sm:h-8" />
+              </div>
+              <h3 className="text-lg sm:text-xl font-black font-display text-white">Confirmar Pago</h3>
+              <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5">Verifique el monto antes de confirmar</p>
+            </div>
+
+            <div className="bg-slate-950/80 border border-slate-800 rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 text-center">
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <span className="text-sm sm:text-base text-slate-400 font-medium">Mesa #</span>
+                <span className="text-xl sm:text-2xl font-black text-white font-display">{mostrarConfirmacionPago.mesa_numero}</span>
+              </div>
+              <div className="flex items-center justify-center gap-1">
+                <span className="text-slate-400 font-medium">Total a pagar:</span>
+                <span className="text-2xl sm:text-3xl font-black text-emerald-400 font-display">
+                  ${Number(mostrarConfirmacionPago.total).toFixed(2)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex gap-2 sm:gap-3">
+              <button
+                onClick={() => setMostrarConfirmacionPago(null)}
+                disabled={procesando}
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-300 font-bold text-[10px] sm:text-xs transition"
+              >
+                Cancelar
+              </button>
+
+              <button
+                onClick={ejecutarConfirmacionPago}
+                disabled={procesando}
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold text-[10px] sm:text-xs transition shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-1.5"
+              >
+                <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>{procesando ? 'Confirmando...' : 'Aceptar'}</span>
               </button>
             </div>
           </div>

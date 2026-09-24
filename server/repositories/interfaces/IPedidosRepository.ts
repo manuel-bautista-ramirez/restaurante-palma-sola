@@ -29,7 +29,7 @@ export interface ItemComandaInput {
 }
 
 export interface IPedidosRepository {
-    findAll(mesa_id?: number, estado?: string, area?: string): Promise<PedidoEntity[]>;
+    findAll(mesa_id?: number, estado?: string, area?: string, mesero_id?: number): Promise<PedidoEntity[]>;
     findById(id: number): Promise<PedidoEntity | null>;
     createTransactional(
         mesa_id: number,

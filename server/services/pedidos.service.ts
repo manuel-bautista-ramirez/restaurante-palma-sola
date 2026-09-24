@@ -14,8 +14,8 @@ export class PedidosService {
         private readonly mesasRepo: IMesasRepository
     ) {}
 
-    async getAll(mesa_id?: number, estado?: string, area?: string): Promise<Result<PedidoEntity[], AppError>> {
-        const pedidos = await this.pedidosRepo.findAll(mesa_id, estado, area);
+    async getAll(mesa_id?: number, estado?: string, area?: string, mesero_id?: number): Promise<Result<PedidoEntity[], AppError>> {
+        const pedidos = await this.pedidosRepo.findAll(mesa_id, estado, area, mesero_id);
         return ok(pedidos);
     }
 

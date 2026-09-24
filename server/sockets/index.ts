@@ -85,9 +85,13 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         console.log('📡 mesero_id:', data.mesero_id);
         console.log('📡 Todos los rooms disponibles:', Array.from(io.sockets.adapter.rooms.keys()));
 
+        // Siempre notificar al área de cocina/bar correspondiente para mantener su vista actualizada
+        const salaArea = data.area === 'cocina' ? 'cocinero' : 'barman';
+        io.to(salaArea).emit('item_estado_cambiado_area', data);
+        console.log(`📡 Notificación enviada al área ${salaArea} para actualización local`);
+
         if (data.estado === 'listo') {
-            // Notificar al área de cocina/bar correspondiente
-            const salaArea = data.area === 'cocina' ? 'cocinero' : 'barman';
+            // Notificación específica para cuando sale a barra
             io.to(salaArea).emit('item_listo_area', {
                 pedido_id: data.pedidoId,
                 item_id: data.itemId,
@@ -95,7 +99,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
                 area: data.area,
                 mesa_numero: data.mesaNumero
             });
-            console.log(`📡 Notificación enviada al área ${salaArea}`);
+            console.log(`📡 Notificación de listo enviada al área ${salaArea}`);
 
             // Notificar específicamente al mesero que creó el pedido
             if (data.mesero_id) {
@@ -121,10 +125,20 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             } else {
                 console.log(`⚠️ No hay mesero_id en el evento, no se puede notificar al mesero específico`);
             }
-        }
 
-        console.log('📡 Emitiendo item_estado_actualizado a todos los clientes');
-        io.emit('item_estado_actualizado', data);
+            // Solo emitir item_estado_actualizado a todos cuando el estado es 'listo' (sale a barra)
+            // Esto notifica a administradores y meseros para actualizar la barra de pase
+            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: listo)');
+            io.emit('item_estado_actualizado', data);
+        } else if (data.estado === 'entregado') {
+            // Solo emitir cuando se entrega para actualizar estado de mesa
+            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: entregado)');
+            io.emit('item_estado_actualizado', data);
+        } else {
+            // Para otros estados (en_preparacion, servido), no notificar a administradores/meseros
+            // Solo mantener la cocina/bar actualizada (ya se notificó arriba con item_estado_cambiado_area)
+            console.log(`📡 Estado ${data.estado} no requiere notificación general a administradores/meseros`);
+        }
     });
 
     // 3. Cuando cambia el estado de una mesa

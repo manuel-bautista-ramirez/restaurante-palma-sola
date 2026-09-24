@@ -71,17 +71,18 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     };
 
     const handleItemActualizado = (data: any) => {
-      console.log('📡 Cliente recibió item_estado_actualizado:', data);
+      console.log('📡 Cliente cocina recibió item_estado_cambiado_area:', data);
+      // Cocina siempre recibe notificaciones para mantener su vista actualizada
       cargarComandas();
     };
 
     socketService.on(eventName, handleNuevaComanda);
-    socketService.on('item_estado_actualizado', handleItemActualizado);
+    socketService.on('item_estado_cambiado_area', handleItemActualizado);
 
     return () => {
       clearInterval(timerInterval);
       socketService.off(eventName, handleNuevaComanda);
-      socketService.off('item_estado_actualizado', handleItemActualizado);
+      socketService.off('item_estado_cambiado_area', handleItemActualizado);
     };
   }, [area, cargarComandas, reproducirAlertaSonora]);
 

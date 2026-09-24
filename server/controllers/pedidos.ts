@@ -9,8 +9,9 @@ export class PedidosController {
             const mesa_id = req.query.mesa_id ? Number(req.query.mesa_id) : undefined;
             const estado = req.query.estado ? String(req.query.estado) : undefined;
             const area = req.query.area ? String(req.query.area) : undefined;
+            const mesero_id = req.query.mesero_id ? Number(req.query.mesero_id) : undefined;
 
-            const result = await this.pedidosService.getAll(mesa_id, estado, area);
+            const result = await this.pedidosService.getAll(mesa_id, estado, area, mesero_id);
             if (result.isErr()) return next(result.error);
             res.json(result.value);
         } catch (err) {

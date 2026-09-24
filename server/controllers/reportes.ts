@@ -26,7 +26,8 @@ export const ventasPorPeriodo = async (req: Request, res: Response) => {
 
 export const ventasPorMetodo = async (req: Request, res: Response) => {
     try {
-        const reporte = await reportesRepo.ventasPorMetodo();
+        const periodo = req.query.periodo as 'dia' | 'semana' | 'quincena' | 'mes';
+        const reporte = await reportesRepo.ventasPorMetodo(periodo);
         res.json(reporte);
     } catch (err) {
         console.error('Error en reporte por método:', err);

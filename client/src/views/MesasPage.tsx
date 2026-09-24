@@ -74,7 +74,8 @@ export default function MesasPage() {
 
   const cargarPedidos = useCallback(async () => {
     try {
-      // Filtrar pedidos por mesero_id si el usuario es mesero
+      // Filtrar pedidos por mesero_id solo si el usuario es mesero
+      // Administradores, cocineros, barmans y cajeros ven todos los pedidos
       const meseroId = user?.rol === 'mesero' ? user.id : undefined;
       const data = await api.getPedidos(undefined, undefined, undefined, meseroId);
       setPedidos(data);
@@ -109,9 +110,13 @@ export default function MesasPage() {
       cargarPedidos();
     };
 
-    const handleItemActualizado = () => {
-      cargarPedidos();
-      loadMesas();
+    const handleItemActualizado = (data: any) => {
+      // Solo recargar cuando el item sale a barra (listo) o se entrega (entregado)
+      // No recargar cuando está en preparación o servido en cocina
+      if (data.estado === 'listo' || data.estado === 'entregado') {
+        cargarPedidos();
+        loadMesas();
+      }
     };
 
     const handleComandaCreada = () => {
@@ -203,6 +208,10 @@ export default function MesasPage() {
   const platillosListosEnPase = pedidos.flatMap((p) => {
     const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
     if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
+    
+    // Si el usuario es mesero, solo mostrar items de sus propios pedidos
+    if (user?.rol === 'mesero' && p.mesero_id !== user.id) return [];
+    
     return (p.items || [])
       .filter((i) => i.estado_item === 'listo')
       .map((i) => ({
@@ -210,6 +219,7 @@ export default function MesasPage() {
         pedidoId: p.id,
         mesaNumero: p.mesa_numero,
         mesaId: p.mesa_id,
+        meseroNombre: p.mesero_nombre,
       }));
   });
 
@@ -217,6 +227,10 @@ export default function MesasPage() {
   const platillosEnEntrega = pedidos.flatMap((p) => {
     const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
     if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
+    
+    // Si el usuario es mesero, solo mostrar items de sus propios pedidos
+    if (user?.rol === 'mesero' && p.mesero_id !== user.id) return [];
+    
     return (p.items || [])
       .filter((i) => i.estado_item === 'en_entrega')
       .map((i) => ({
@@ -224,6 +238,7 @@ export default function MesasPage() {
         pedidoId: p.id,
         mesaNumero: p.mesa_numero,
         mesaId: p.mesa_id,
+        meseroNombre: p.mesero_nombre,
       }));
   });
 
@@ -315,6 +330,13 @@ export default function MesasPage() {
                         {item.observaciones && (
                           <p className="text-[10px] text-amber-300 truncate font-medium">Nota: {item.observaciones}</p>
                         )}
+                        {/* Mostrar nombre del mesero solo para administradores */}
+                        {user?.rol === 'administrador' && item.meseroNombre && (
+                          <p className="text-[10px] text-blue-400 font-medium flex items-center gap-1 mt-0.5">
+                            <Icon icon="solar:user-bold" className="w-3 h-3" />
+                            {item.meseroNombre}
+                          </p>
+                        )}
                         {/* Indicador de tiempo esperando en barra */}
                         {item.fecha_listo && (() => {
                           const t = getTimeSince(item.fecha_listo);
@@ -377,6 +399,13 @@ export default function MesasPage() {
                         <p className="text-xs font-black text-white truncate">{item.cantidad}x {item.producto_nombre}</p>
                         {item.observaciones && (
                           <p className="text-[10px] text-amber-300 truncate font-medium">Nota: {item.observaciones}</p>
+                        )}
+                        {/* Mostrar nombre del mesero solo para administradores */}
+                        {user?.rol === 'administrador' && item.meseroNombre && (
+                          <p className="text-[10px] text-blue-400 font-medium flex items-center gap-1 mt-0.5">
+                            <Icon icon="solar:user-bold" className="w-3 h-3" />
+                            {item.meseroNombre}
+                          </p>
                         )}
                       </div>
 
@@ -653,9 +682,16 @@ export default function MesasPage() {
                   ¿Qué pidieron en esta mesa?
                 </span>
                 {pedidoActivoModal && (
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    Comanda #{pedidoActivoModal.id}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      Comanda #{pedidoActivoModal.id}
+                    </span>
+                    {user?.rol === 'administrador' && pedidoActivoModal.mesero_nombre && (
+                      <span className="text-[10px] text-blue-400 font-medium">
+                        Mesero: {pedidoActivoModal.mesero_nombre}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
 

@@ -7,7 +7,7 @@ import {
 import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
 
 export class SqlitePedidosRepository implements IPedidosRepository {
-    async findAll(mesa_id?: number, estado?: string, area?: string): Promise<PedidoEntity[]> {
+    async findAll(mesa_id?: number, estado?: string, area?: string, mesero_id?: number): Promise<PedidoEntity[]> {
         let query = `
             SELECT DISTINCT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre, c.estado AS cuenta_estado
             FROM pedidos p
@@ -28,6 +28,10 @@ export class SqlitePedidosRepository implements IPedidosRepository {
         if (estado) {
             conditions.push('p.estado = ?');
             params.push(estado);
+        }
+        if (mesero_id) {
+            conditions.push('p.mesero_id = ?');
+            params.push(mesero_id);
         }
         if (conditions.length > 0) {
             query += ' WHERE ' + conditions.join(' AND ');
