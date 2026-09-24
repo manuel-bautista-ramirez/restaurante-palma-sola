@@ -32,5 +32,19 @@ export const authModel = {
             [id]
         );
         return rows.length > 0 ? rows[0] : null;
+    },
+
+    async listUsers() {
+        return db.query<RowDataPacket[]>(
+            'SELECT id, nombre, usuario, rol, activo, fecha_creacion FROM usuarios ORDER BY nombre ASC'
+        );
+    },
+
+    async updateUser(id: number, rol: string, activo: boolean) {
+        const result = await db.query<ResultSetHeader>(
+            'UPDATE usuarios SET rol = ?, activo = ? WHERE id = ?',
+            [rol, activo ? 1 : 0, id]
+        );
+        return result.affectedRows > 0;
     }
 };

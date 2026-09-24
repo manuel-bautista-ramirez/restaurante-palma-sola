@@ -26,6 +26,11 @@ export interface LoginResponse {
   user: UserInfo;
 }
 
+export interface AdminUser extends UserInfo {
+  activo: boolean;
+  fecha_creacion: string;
+}
+
 export interface Mesa {
   id: number;
   numero: number;
@@ -186,6 +191,40 @@ export const api = {
     if (!response.ok) {
       throw new Error(data.message || data.error || 'Error al iniciar sesión');
     }
+    return data;
+  },
+
+  async getAdminUsers(): Promise<AdminUser[]> {
+    const response = await fetch(`${API_URL}/auth/users`, { headers: this.getAuthHeaders() });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar usuarios');
+    return data;
+  },
+
+  async registerUser(user: LoginRequest & { nombre: string; rol: UserInfo['rol'] }): Promise<void> {
+    const response = await fetch(`${API_URL}/auth/register`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(user),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al registrar usuario');
+  },
+
+  async updateAdminUser(id: number, changes: { rol: UserInfo['rol']; activo: boolean }): Promise<void> {
+    const response = await fetch(`${API_URL}/auth/users/${id}`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(changes),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al actualizar usuario');
+  },
+
+  async getAdminHealth(): Promise<{ status: string; uptime: number; environment: string; database: string; websocket: string; timestamp: string }> {
+    const response = await fetch(`${API_URL}/admin/health`, { headers: this.getAuthHeaders() });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al consultar el sistema');
     return data;
   },
 

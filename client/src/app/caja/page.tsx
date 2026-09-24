@@ -1,5 +1,5 @@
 'use client';
-
+client/src/app/caja/page.tsx
 import { Suspense } from 'react';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import CajaPage from '@/views/CajaPage';
