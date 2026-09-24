@@ -77,19 +77,9 @@ export default function ReportesPage() {
 
       <div className="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-3 overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between mb-3 lg:mb-4">
-          <div>
-            <h1 className="text-lg lg:text-xl font-black text-white font-display mb-0.5">Reportes de Ventas</h1>
-            <p className="text-[10px] lg:text-xs text-slate-400">Análisis de ventas por período</p>
-          </div>
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="flex items-center gap-1.5 lg:gap-2 px-2 lg:px-3 py-1 lg:py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 text-[10px] lg:text-xs font-bold transition cursor-pointer"
-          >
-            <Icon icon="solar:arrow-left-bold" className="w-3 h-3 lg:w-4 lg:h-4" />
-            <span className="hidden sm:inline">Volver al Dashboard</span>
-            <span className="sm:hidden">Volver</span>
-          </button>
+        <div className="mb-3 lg:mb-4">
+          <h1 className="text-lg lg:text-xl font-black text-white font-display mb-0.5">Reportes de Ventas</h1>
+          <p className="text-[10px] lg:text-xs text-slate-400">Análisis de ventas por período</p>
         </div>
 
         {/* Selector de Período */}
