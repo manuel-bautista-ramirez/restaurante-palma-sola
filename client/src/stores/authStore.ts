@@ -23,11 +23,14 @@ const getStoredAuth = () => {
       socketService.connect(user.rol);
       return { user, token, isAuthenticated: true, isInitialized: true };
     }
-  } catch (_) {
+  } catch (err) {
+    console.error('Error al leer credenciales almacenadas:', err);
     try {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-    } catch {}
+    } catch (cleanupErr) {
+      console.error('Error al limpiar credenciales corruptas:', cleanupErr);
+    }
   }
   return { user: null, token: null, isAuthenticated: false, isInitialized: true };
 };
@@ -55,7 +58,12 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   initAuth: () => {
-    const { user, token, isAuthenticated } = getStoredAuth();
-    set({ user, token, isAuthenticated, isInitialized: true });
+    try {
+      const { user, token, isAuthenticated } = getStoredAuth();
+      set({ user, token, isAuthenticated, isInitialized: true });
+    } catch (err) {
+      console.error('Error al inicializar autenticación:', err);
+      set({ user: null, token: null, isAuthenticated: false, isInitialized: true });
+    }
   },
 }));

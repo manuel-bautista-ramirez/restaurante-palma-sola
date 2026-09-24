@@ -76,6 +76,12 @@ export default function MesasPage() {
       setPedidos(data);
     } catch (err) {
       console.error('Error al cargar pedidos:', err);
+      addToast({
+        title: 'Error de conexión',
+        description: 'No se pudieron cargar los pedidos. Verifique su conexión.',
+        type: 'warning',
+        duration: 3000,
+      });
     }
   }, []);
 
@@ -581,7 +587,15 @@ export default function MesasPage() {
                             try {
                               await api.updateEstadoMesa(mesa.id, 'esperando_pago');
                               updateMesaLocal(mesa.id, 'esperando_pago');
-                            } catch (_) {}
+                            } catch (err) {
+                              console.error('Error al actualizar estado de mesa:', err);
+                              addToast({
+                                title: 'Error',
+                                description: 'No se pudo actualizar el estado de la mesa. Intente nuevamente.',
+                                type: 'warning',
+                                duration: 3000,
+                              });
+                            }
                           }
                           router.push(`/caja?mesaId=${mesa.id}`);
                         }}
@@ -780,7 +794,15 @@ export default function MesasPage() {
                     try {
                       await api.updateEstadoMesa(modalMesa.id, 'esperando_pago');
                       updateMesaLocal(modalMesa.id, 'esperando_pago');
-                    } catch (_) {}
+                    } catch (err) {
+                      console.error('Error al actualizar estado de mesa:', err);
+                      addToast({
+                        title: 'Error',
+                        description: 'No se pudo actualizar el estado de la mesa. Intente nuevamente.',
+                        type: 'warning',
+                        duration: 3000,
+                      });
+                    }
                   }
                   router.push(`/caja?mesaId=${modalMesa.id}`);
                 }}

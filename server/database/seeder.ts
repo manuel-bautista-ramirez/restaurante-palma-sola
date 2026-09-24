@@ -19,7 +19,9 @@ export async function runSeeder(dbClient: any) {
         await dbClient.query('DELETE FROM usuarios');
         try {
             await dbClient.query("DELETE FROM sqlite_sequence WHERE name IN ('usuarios', 'mesas', 'categorias', 'productos', 'pedidos', 'detalle_pedido', 'cuentas', 'pagos', 'inventario')");
-        } catch (_) {}
+        } catch (seqErr) {
+            console.warn('No se pudo limpiar sqlite_sequence (puede ser normal en ciertas condiciones):', seqErr);
+        }
     } catch (e: any) {
         console.warn('Nota en limpieza previa de tablas:', e.message);
     }
@@ -169,9 +171,9 @@ export async function runSeeder(dbClient: any) {
 
     // Crear pago
     await dbClient.query(
-        `INSERT INTO pagos (cuenta_id, metodo_pago, monto, efectivo_recibido, fecha_pago) 
-         VALUES (?, ?, ?, ?, ?)`,
-        [1, 'efectivo', 630.0, 700.0, now]
+        `INSERT INTO pagos (cuenta_id, cajero_id, metodo_pago, monto, efectivo_recibido, fecha_pago) 
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [1, 3, 'efectivo', 630.0, 700.0, now]
     );
 
     console.log('  ✅ Datos de prueba de ventas creados (Pedido, Cuenta y Pago)');

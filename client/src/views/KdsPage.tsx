@@ -48,6 +48,12 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       setPedidos(data);
     } catch (err) {
       console.error('Error al cargar comandas KDS:', err);
+      addToast({
+        title: 'Error de conexión',
+        description: 'No se pudieron cargar las comandas. Verifique su conexión.',
+        type: 'warning',
+        duration: 3000,
+      });
     } finally {
       setLoading(false);
     }

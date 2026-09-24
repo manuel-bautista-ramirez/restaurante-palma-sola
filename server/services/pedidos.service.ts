@@ -100,7 +100,8 @@ export class PedidosService {
             estado: nuevoEstado,
             productoNombre: item.producto_nombre,
             area: item.area,
-            mesaNumero: pedido.mesa_numero
+            mesaNumero: pedido.mesa_numero,
+            mesero_id: pedido.mesero_id
         });
 
         return ok({

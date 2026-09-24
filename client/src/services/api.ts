@@ -115,6 +115,9 @@ function handleApiError(response: Response, data: any, fallback: string): never 
   // El servidor usa { error: '...' } en 401/403 y { message: '...' } en otros errores
   const message = data?.message || data?.error || fallback;
 
+  // Logging para debugging
+  console.error(`API Error ${response.status}:`, message, data);
+
   // Sesión expirada o token inválido → limpiar y redirigir al login
   if (response.status === 401 || response.status === 403) {
     if (typeof window !== 'undefined') {
@@ -122,6 +125,17 @@ function handleApiError(response: Response, data: any, fallback: string): never 
       localStorage.removeItem('user');
       window.location.href = '/login';
     }
+  } else if (response.status >= 500) {
+    // Error del servidor - notificar para retry
+    throw new Error(`${message}. El servidor tuvo un problema. Intente nuevamente.`);
+  } else if (response.status === 404) {
+    throw new Error(`${message}. Recurso no encontrado.`);
+  } else if (response.status === 409) {
+    // Conflicto -通常用于race conditions
+    throw new Error(`${message}. La operación entró en conflicto con el estado actual.`);
+  } else if (response.status === 400) {
+    // Bad request - validation error
+    throw new Error(`${message}. Verifique los datos enviados.`);
   }
 
   throw new Error(message);

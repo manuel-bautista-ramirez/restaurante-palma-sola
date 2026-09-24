@@ -173,6 +173,19 @@ export default function CajaPage() {
         return;
       }
 
+      // Validar que el total no haya cambiado (race condition protection)
+      if (Math.abs(Number(cuentaActualizada.total) - Number(cuentaSeleccionada.total)) > 0.01) {
+        addToast({
+          title: 'Cuenta modificada',
+          description: 'El total de la cuenta ha cambiado. Recargando información...',
+          type: 'warning',
+          duration: 4000,
+        });
+        cargarCuentas();
+        setCuentaSeleccionada(null);
+        return;
+      }
+
       // If account is pending confirmation (mesero already charged), cajero confirms it
       if (cuentaActualizada.estado === 'pendiente_confirmacion') {
         await api.confirmarPago(cuentaSeleccionada.cuenta_id);
@@ -180,7 +193,15 @@ export default function CajaPage() {
         // Update mesa to available
         try {
           await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, 'disponible');
-        } catch (_) { }
+        } catch (err) {
+          console.error('Error al actualizar estado de mesa después de pago:', err);
+          addToast({
+            title: 'Advertencia',
+            description: 'Pago procesado pero error al liberar mesa. Contacte a soporte.',
+            type: 'warning',
+            duration: 5000,
+          });
+        }
 
         addToast({
           title: `¡Pago Confirmado! ✅`,
@@ -215,6 +236,19 @@ export default function CajaPage() {
       } else {
         // Cajero: procesar pago directo para la cuenta completa
         await api.procesarPago(cuentaSeleccionada.cuenta_id, pagos, idempotencyKey);
+
+        // Update mesa to available after successful payment
+        try {
+          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, 'disponible');
+        } catch (err) {
+          console.error('Error al actualizar estado de mesa después de pago:', err);
+          addToast({
+            title: 'Advertencia',
+            description: 'Pago procesado pero error al liberar mesa. Contacte a soporte.',
+            type: 'warning',
+            duration: 5000,
+          });
+        }
 
         addToast({
           title: `¡Cobro Exitoso! 💳`,
@@ -261,7 +295,15 @@ export default function CajaPage() {
       // Actualizar estado de la mesa
       try {
         await api.updateEstadoMesa(cuenta.mesa_id, 'disponible');
-      } catch (_) { }
+      } catch (err) {
+        console.error('Error al actualizar estado de mesa después de confirmar pago:', err);
+        addToast({
+          title: 'Advertencia',
+          description: 'Pago confirmado pero error al liberar mesa. Contacte a soporte.',
+          type: 'warning',
+          duration: 5000,
+        });
+      }
 
       addToast({
         title: `¡Pago Confirmado! ✅`,

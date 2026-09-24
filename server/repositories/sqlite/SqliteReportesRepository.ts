@@ -1,6 +1,20 @@
 import db from '@/config/db';
 
 export class SqliteReportesRepository {
+    private getFechaCondicionForPedidos(periodo: 'dia' | 'semana' | 'quincena' | 'mes'): string {
+        switch (periodo) {
+            case 'dia':
+                return "DATE(ped.fecha_creacion) = DATE('now')";
+            case 'semana':
+                return "ped.fecha_creacion >= DATE('now', '-7 days')";
+            case 'quincena':
+                return "ped.fecha_creacion >= DATE('now', '-15 days')";
+            case 'mes':
+                return "ped.fecha_creacion >= DATE('now', '-30 days')";
+            default:
+                return "DATE(ped.fecha_creacion) = DATE('now')";
+        }
+    }
     async ventasDelDia() {
         const ventas = await db.query(`
             SELECT
@@ -82,7 +96,7 @@ export class SqliteReportesRepository {
                     COALESCE(SUM(dp.cantidad), 0) AS total_platillos
                 FROM detalle_pedido dp
                 JOIN pedidos ped ON dp.pedido_id = ped.id
-                WHERE ${fechaCondicion.replace('p.fecha_pago', 'ped.fecha_creacion')}
+                WHERE ${this.getFechaCondicionForPedidos(periodo)}
                   AND ped.estado != 'cancelado'
                 GROUP BY ${agrupamiento}
                 ORDER BY fecha DESC
@@ -93,7 +107,7 @@ export class SqliteReportesRepository {
                     ${agrupamiento} AS fecha,
                     COUNT(*) AS total_comandas
                 FROM pedidos
-                WHERE ${fechaCondicion.replace('p.fecha_pago', 'fecha_creacion')}
+                WHERE ${this.getFechaCondicionForPedidos(periodo)}
                   AND estado != 'cancelado'
                 GROUP BY ${agrupamiento}
                 ORDER BY fecha DESC

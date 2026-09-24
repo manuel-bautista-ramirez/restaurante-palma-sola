@@ -75,6 +75,12 @@ export default function ComanderoPage() {
       setPedidoActivo(activo || null);
     } catch (err) {
       console.error('Error al cargar comanda activa de mesa:', err);
+      addToast({
+        title: 'Error de conexión',
+        description: 'No se pudo cargar la información de la mesa. Verifique su conexión.',
+        type: 'warning',
+        duration: 3000,
+      });
     }
   }, [mesaId]);
 
@@ -88,6 +94,12 @@ export default function ComanderoPage() {
         setProductos(data);
       } catch (err) {
         console.error('Error al cargar menú:', err);
+        addToast({
+          title: 'Error de conexión',
+          description: 'No se pudo cargar el menú. Verifique su conexión.',
+          type: 'warning',
+          duration: 3000,
+        });
       } finally {
         setLoading(false);
       }

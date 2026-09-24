@@ -80,13 +80,17 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         console.log('📡 Evento item:estado_cambiado recibido:', data);
 
         if (data.estado === 'listo') {
-            io.to('mesero').emit('item_listo', {
-                pedido_id: data.pedidoId,
-                item_id: data.itemId,
-                nombre: data.productoNombre,
-                area: data.area,
-                mesa_numero: data.mesaNumero
-            });
+            // Notificar específicamente al mesero que creó el pedido
+            if (data.mesero_id) {
+                io.to(`user_${data.mesero_id}`).emit('item_listo', {
+                    pedido_id: data.pedidoId,
+                    item_id: data.itemId,
+                    nombre: data.productoNombre,
+                    area: data.area,
+                    mesa_numero: data.mesaNumero
+                });
+                console.log(`📡 Notificación enviada al mesero específico: user_${data.mesero_id}`);
+            }
         }
 
         console.log('📡 Emitiendo item_estado_actualizado a todos los clientes');
@@ -130,12 +134,19 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         });
 
         // Unirse a una sala según el rol
-        socket.on('unirse_sala', (rol: string) => {
+        socket.on('unirse_sala', (data: { rol: string; userId?: number }) => {
+            const { rol, userId } = data;
+            
+            // Unirse a sala por rol
             socket.join(rol);
-
-            console.log(
-                `  └─ ${socket.id} unido a sala: ${rol}`
-            );
+            
+            // Si hay userId, unirse también a sala específica del usuario
+            if (userId) {
+                socket.join(`user_${userId}`);
+                console.log(`  └─ ${socket.id} unido a sala: ${rol} y user_${userId}`);
+            } else {
+                console.log(`  └─ ${socket.id} unido a sala: ${rol}`);
+            }
         });
 
         // Desconexión
