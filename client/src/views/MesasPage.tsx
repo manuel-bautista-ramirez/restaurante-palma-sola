@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import { useTableStore } from '@/stores/tableStore';
 import { useToastStore } from '@/stores/toastStore';
+import { useAuthStore } from '@/stores/authStore';
 import { socketService } from '@/services/socket';
 import { api, type Mesa, type Pedido } from '@/services/api';
 import { Icon } from '@iconify/react';
@@ -64,6 +65,7 @@ const ESTADOS_CONFIG: Record<
 export default function MesasPage() {
   const { mesas, loading, loadMesas, updateMesaLocal, filtroEstado, setFiltroEstado } = useTableStore();
   const { addToast } = useToastStore();
+  const { user } = useAuthStore();
   const router = useRouter();
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
@@ -72,7 +74,9 @@ export default function MesasPage() {
 
   const cargarPedidos = useCallback(async () => {
     try {
-      const data = await api.getPedidos();
+      // Filtrar pedidos por mesero_id si el usuario es mesero
+      const meseroId = user?.rol === 'mesero' ? user.id : undefined;
+      const data = await api.getPedidos(undefined, undefined, undefined, meseroId);
       setPedidos(data);
     } catch (err) {
       console.error('Error al cargar pedidos:', err);
@@ -83,7 +87,7 @@ export default function MesasPage() {
         duration: 3000,
       });
     }
-  }, []);
+  }, [user, addToast]);
 
   useEffect(() => {
     loadMesas();

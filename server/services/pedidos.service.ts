@@ -148,7 +148,8 @@ export class PedidosService {
             estado: 'entregado',
             productoNombre: item.producto_nombre,
             area: item.area,
-            mesaNumero: pedido.mesa_numero
+            mesaNumero: pedido.mesa_numero,
+            mesero_id: pedido.mesero_id
         });
 
         // Verificar si todos los ítems fueron entregados para actualizar estado de mesa a 'servido'

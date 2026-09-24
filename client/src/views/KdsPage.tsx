@@ -62,10 +62,6 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   useEffect(() => {
     cargarComandas();
 
-    // Unirse a la sala según el área
-    const sala = area === 'cocina' ? 'cocinero' : 'barman';
-    socketService.connect(sala);
-
     const timerInterval = setInterval(() => setCurrentTime(Date.now()), 5000);
     const eventName = area === 'cocina' ? 'comanda_cocina' : 'comanda_bar';
 
@@ -124,12 +120,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       }
 
       await api.updateItemEstado(pedidoId, itemId, 'listo');
-      addToast({
-        title: '🔔 ¡Mesero Notificado!',
-        description: 'El mesero fue avisado para pasar a recoger el platillo',
-        type: 'ready',
-        duration: 5000,
-      });
+      // La notificación viene del WebSocket via useSocketToasts
       await cargarComandas();
     } catch (err: any) {
       alert(err.message || 'Error al notificar al mesero');

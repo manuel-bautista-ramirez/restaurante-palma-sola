@@ -20,7 +20,7 @@ const getStoredAuth = () => {
     if (token && userStr) {
       const user: UserInfo = JSON.parse(userStr);
       // Conectar socket automáticamente si las credenciales existen
-      socketService.connect(user.rol);
+      socketService.connect(user.rol, user.id);
       return { user, token, isAuthenticated: true, isInitialized: true };
     }
   } catch (err) {
@@ -46,7 +46,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   setAuth: (user, token) => {
     api.setToken(token);
     localStorage.setItem('user', JSON.stringify(user));
-    socketService.connect(user.rol);
+    socketService.connect(user.rol, user.id);
     set({ user, token, isAuthenticated: true, isInitialized: true });
   },
 

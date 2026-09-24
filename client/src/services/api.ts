@@ -222,11 +222,12 @@ export const api = {
   },
 
   // Pedidos
-  async getPedidos(area?: 'cocina' | 'bar', estado?: string, mesa_id?: number): Promise<Pedido[]> {
+  async getPedidos(area?: 'cocina' | 'bar', estado?: string, mesa_id?: number, mesero_id?: number): Promise<Pedido[]> {
     const params = new URLSearchParams();
     if (area) params.append('area', area);
     if (estado) params.append('estado', estado);
     if (mesa_id) params.append('mesa_id', mesa_id.toString());
+    if (mesero_id) params.append('mesero_id', mesero_id.toString());
 
     const response = await fetch(`${API_URL}/pedidos?${params.toString()}`, {
       headers: this.getAuthHeaders(),

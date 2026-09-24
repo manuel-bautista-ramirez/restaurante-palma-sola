@@ -11,7 +11,7 @@ export function useSocketToasts() {
     if (!user) return;
 
     // Asegurar conexión a sala según rol
-    socketService.connect(user.rol);
+    socketService.connect(user.rol, user.id);
 
     // 1. Notificación para Cocineros
     const handleComandaCocina = (data: any) => {
@@ -33,11 +33,22 @@ export function useSocketToasts() {
       });
     };
 
-    // 3. Notificación SOLO para Meseros cuando un plato o bebida está listo para recoger
+    // 3. Notificación para el área de cocina/bar cuando un item está listo
+    const handleItemListoArea = (data: any) => {
+      // Solo mostrar a cocineros y barmans
+      if (user.rol !== 'cocinero' && user.rol !== 'barman' && user.rol !== 'administrador') return;
+      addToast({
+        title: `¡Mesero Notificado!`,
+        description: `El mesero fue avisado para pasar a recoger el platillo`,
+        type: 'info',
+        duration: 4000,
+      });
+    };
+
+    // 4. Notificación SOLO para el Mesero específico cuando un plato o bebida está listo para recoger
     const handleItemListo = (data: any) => {
-      // El servidor ya emite item_listo solo a la sala 'mesero',
-      // pero añadimos una guarda por si el usuario tiene rol mixto.
-      if (user.rol !== 'mesero' && user.rol !== 'administrador') return;
+      // El servidor ahora envía item_listo solo al mesero específico que atiende esa mesa
+      // No necesitamos verificar rol aquí porque el servidor ya filtra por userId
       addToast({
         title: `🔔 ¡Pendiente a entregar!`,
         description: `${data.nombre} listo en barra — Mesa #${data.mesa_numero}. ¡Entregar a comensales!`,
@@ -61,6 +72,9 @@ export function useSocketToasts() {
       // Solo mostrar notificaciones a cocineros y barman
       if (user.rol !== 'cocinero' && user.rol !== 'barman' && user.rol !== 'administrador') return;
 
+      // No mostrar notificación para 'listo' porque ya es manejada por handleItemListoArea
+      if (data.estado === 'listo') return;
+
       const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
         'en_preparacion': {
           title: '🔥 Iniciando Preparación',
@@ -71,11 +85,6 @@ export function useSocketToasts() {
           title: '🍽️ Orden Servida',
           description: `${data.productoNombre} de Mesa #${data.mesaNumero} servido. ¡Notificar al mesero!`,
           type: 'info'
-        },
-        'listo': {
-          title: '✅ ¡Listo para Entregar!',
-          description: `${data.productoNombre} de Mesa #${data.mesaNumero} listo para recoger`,
-          type: 'ready'
         },
         'entregado': {
           title: '🎉 Orden Entregada',
@@ -97,6 +106,7 @@ export function useSocketToasts() {
 
     socketService.on('comanda_cocina', handleComandaCocina);
     socketService.on('comanda_bar', handleComandaBar);
+    socketService.on('item_listo_area', handleItemListoArea);
     socketService.on('item_listo', handleItemListo);
     socketService.on('pago_procesado', handlePagoProcesado);
     socketService.on('item_estado_actualizado', handleItemEstadoActualizado);
@@ -104,6 +114,7 @@ export function useSocketToasts() {
     return () => {
       socketService.off('comanda_cocina', handleComandaCocina);
       socketService.off('comanda_bar', handleComandaBar);
+      socketService.off('item_listo_area', handleItemListoArea);
       socketService.off('item_listo', handleItemListo);
       socketService.off('pago_procesado', handlePagoProcesado);
       socketService.off('item_estado_actualizado', handleItemEstadoActualizado);
