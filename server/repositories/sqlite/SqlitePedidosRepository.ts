@@ -13,7 +13,7 @@ export class SqlitePedidosRepository implements IPedidosRepository {
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
             JOIN usuarios u ON p.mesero_id = u.id
-            LEFT JOIN cuentas c ON c.pedido_id = p.id
+            LEFT JOIN cuentas c ON (c.pedido_id = p.id OR ',' || COALESCE(c.pedido_ids, '') || ',' LIKE '%,' || p.id || ',%')
         `;
         const params: any[] = [];
         const conditions: string[] = [];
@@ -89,7 +89,7 @@ export class SqlitePedidosRepository implements IPedidosRepository {
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
             JOIN usuarios u ON p.mesero_id = u.id
-            LEFT JOIN cuentas c ON c.pedido_id = p.id
+            LEFT JOIN cuentas c ON (c.pedido_id = p.id OR ',' || COALESCE(c.pedido_ids, '') || ',' LIKE '%,' || p.id || ',%')
             WHERE p.id = ?
         `, [id]);
 
@@ -188,7 +188,7 @@ export class SqlitePedidosRepository implements IPedidosRepository {
             [estado, itemId, pedidoId]
         );
 
-        if (result.changes === 0) return false;
+        if ((result.affectedRows ?? result.changes ?? 0) === 0) return false;
 
         // Si se empieza a preparar un ítem, pasar pedido a 'en_preparacion' y mesa a 'en_proceso' (Preparando)
         if (estado === 'en_preparacion') {
@@ -233,13 +233,14 @@ export class SqlitePedidosRepository implements IPedidosRepository {
             [itemId, pedidoId]
         );
 
-        if (result.changes === 0) return false;
+        if ((result.affectedRows ?? result.changes ?? 0) === 0) return false;
 
         // Si todos los ítems están entregados, marcar pedido/mesa como servido
         const noEntregados = await db.query(
             "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado', 'servido')",
             [pedidoId]
         );
+
 
         if (noEntregados[0].total === 0) {
             await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
@@ -262,14 +263,49 @@ export class SqlitePedidosRepository implements IPedidosRepository {
         if (pedido.estado === 'cancelado') {
             throw new BadRequestError('El pedido ya está cancelado.');
         }
-        if (pedido.estado === 'servido') {
-            throw new BadRequestError('No se puede cancelar un pedido servido.');
+
+        // Verificar si la cuenta asociada ya fue pagada
+        const cuentasPagadas = await db.query(
+            "SELECT id FROM cuentas WHERE (pedido_id = ? OR ',' || COALESCE(pedido_ids, '') || ',' LIKE '%,' || ? || ',%') AND estado = 'pagada'",
+            [id, id.toString()]
+        );
+        if (cuentasPagadas.length > 0) {
+            throw new BadRequestError('No se puede cancelar un pedido cuya cuenta ya ha sido pagada/liquidada.');
         }
 
         await db.query("UPDATE pedidos SET estado = 'cancelado' WHERE id = ?", [id]);
 
+        // Limpiar o actualizar cuentas abiertas de esta mesa
+        const cuentasAbiertas = await db.query(
+            "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+            [pedido.mesa_id]
+        );
+
+        for (const c of cuentasAbiertas) {
+            if (c.pedido_ids) {
+                const ids = c.pedido_ids.split(',').map((x: string) => x.trim()).filter((x: string) => x !== id.toString());
+                if (ids.length === 0) {
+                    await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
+                } else {
+                    const items = await db.query(
+                        "SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)",
+                        [ids.map(Number)]
+                    );
+                    const newSubtotal = Number(items[0]?.subtotal || 0);
+                    const newTotal = Math.max(0, newSubtotal - Number(c.descuento || 0));
+                    await db.query(
+                        "UPDATE cuentas SET pedido_ids = ?, subtotal = ?, total = ? WHERE id = ?",
+                        [ids.join(','), newSubtotal, newTotal, c.id]
+                    );
+                }
+            } else if (c.pedido_id === id) {
+                await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
+            }
+        }
+
+        // Verificar si quedan otros pedidos no cancelados en la mesa
         const otrosPedidos = await db.query(
-            "SELECT id FROM pedidos WHERE mesa_id = ? AND estado NOT IN ('cancelado', 'servido') AND id != ?",
+            "SELECT id FROM pedidos WHERE mesa_id = ? AND estado != 'cancelado' AND id != ?",
             [pedido.mesa_id, id]
         );
 

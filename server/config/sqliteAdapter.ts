@@ -3,6 +3,7 @@ import Database from 'better-sqlite3';
 export interface SqliteQueryResultHeader {
     insertId: number;
     affectedRows: number;
+    changes: number;
 }
 
 export class SqliteAdapter {
@@ -106,7 +107,8 @@ export class SqliteAdapter {
                 const info = stmt.run(...flatParams);
                 const result: SqliteQueryResultHeader = {
                     insertId: Number(info.lastInsertRowid),
-                    affectedRows: info.changes
+                    affectedRows: info.changes,
+                    changes: info.changes
                 };
                 return result as unknown as T;
             }

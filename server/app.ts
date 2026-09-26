@@ -10,6 +10,7 @@ import cuentasRoutes from './routes/cuentas';
 import pagosRoutes from './routes/pagos';
 import inventarioRoutes from './routes/inventario';
 import reportesRoutes from './routes/reportes';
+import ventasRoutes from './routes/ventas';
 import { verificarToken, autorizarRol } from './middleware/auth';
 
 import { requestIdMiddleware } from './core/middlewares/requestId';
@@ -72,6 +73,7 @@ app.get('/api', (_req, res) => {
             '/api/pagos',
             '/api/inventario',
             '/api/reportes',
+            '/api/ventas',
             '/api/health'
         ],
         timestamp: new Date().toISOString()
@@ -118,6 +120,7 @@ app.use('/api/cuentas', cuentasRoutes);
 app.use('/api/pagos', pagosRoutes);
 app.use('/api/inventario', inventarioRoutes);
 app.use('/api/reportes', reportesRoutes);
+app.use('/api/ventas', ventasRoutes);
 
 // ==========================================
 // RUTA NO ENCONTRADA

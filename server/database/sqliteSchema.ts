@@ -304,6 +304,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
             console.log('🔄 Haciendo pedido_id nullable en cuentas para soportar múltiples pedidos...');
             // SQLite no soporta ALTER COLUMN directamente, necesitamos recrear la tabla
             db.exec(`
+                DROP TABLE IF EXISTS cuentas_new;
                 CREATE TABLE cuentas_new (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     mesa_id INTEGER NOT NULL,
