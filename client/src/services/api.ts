@@ -116,6 +116,78 @@ export interface MovimientoInventario {
   codigo: string;
 }
 
+export interface VentaItem {
+  id: number;
+  pedido_id: number;
+  producto_id: number;
+  producto_nombre: string;
+  codigo?: string;
+  area?: string;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+  observaciones?: string | null;
+}
+
+export interface VentaPago {
+  id: number;
+  cuenta_id: number;
+  cajero_id: number;
+  cajero_nombre?: string;
+  metodo_pago: 'efectivo' | 'tarjeta' | 'tarjeta_credito' | 'tarjeta_debito' | 'transferencia';
+  monto: number;
+  efectivo_recibido: number;
+  cambio: number;
+  referencia?: string | null;
+  fecha_pago: string;
+}
+
+export interface VentaTicket {
+  id: number;
+  folio: string;
+  mesa_id: number;
+  mesa_numero: number;
+  pedido_ids: string;
+  subtotal: number;
+  descuento: number;
+  total: number;
+  estado: string;
+  fecha_apertura: string;
+  fecha_cierre: string;
+  mesero_id?: number | null;
+  mesero_nombre?: string | null;
+  cajero_id?: number | null;
+  cajero_nombre?: string | null;
+  pagos: VentaPago[];
+  items: VentaItem[];
+}
+
+export interface VentasResumen {
+  totalVentas: number;
+  totalMonto: number;
+  ticketPromedio: number;
+  totalEfectivo: number;
+  totalTarjeta: number;
+  totalTransferencia: number;
+}
+
+export interface VentasResponse {
+  ventas: VentaTicket[];
+  resumen: VentasResumen;
+}
+
+export interface FiltrosVentas {
+  periodo?: 'hoy' | 'ayer' | 'semana' | 'mes' | 'todos';
+  fechaInicio?: string;
+  fechaFin?: string;
+  mesaId?: number;
+  cajeroId?: number;
+  metodoPago?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
 function handleApiError(response: Response, data: any, fallback: string): never {
   // El servidor usa { error: '...' } en 401/403 y { message: '...' } en otros errores
   const message = data?.message || data?.error || fallback;
@@ -371,6 +443,16 @@ export const api = {
     }
   },
 
+  async eliminarItemPedido(pedidoId: number, itemId: number): Promise<any> {
+    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al eliminar el producto del pedido');
+    return data;
+  },
+
   async cancelarPedido(pedidoId: number): Promise<any> {
     const response = await fetch(`${API_URL}/pedidos/${pedidoId}/cancelar`, {
       method: 'PATCH',
@@ -466,6 +548,37 @@ export const api = {
     });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al cargar cancelaciones');
+    return data;
+  },
+
+  // Ventas y Tickets
+  async getVentas(filtros: FiltrosVentas = {}): Promise<VentasResponse> {
+    const query = new URLSearchParams();
+    if (filtros.periodo) query.append('periodo', filtros.periodo);
+    if (filtros.fechaInicio) query.append('fechaInicio', filtros.fechaInicio);
+    if (filtros.fechaFin) query.append('fechaFin', filtros.fechaFin);
+    if (filtros.mesaId) query.append('mesaId', filtros.mesaId.toString());
+    if (filtros.cajeroId) query.append('cajeroId', filtros.cajeroId.toString());
+    if (filtros.metodoPago) query.append('metodoPago', filtros.metodoPago);
+    if (filtros.search) query.append('search', filtros.search);
+    if (filtros.limit) query.append('limit', filtros.limit.toString());
+    if (filtros.offset) query.append('offset', filtros.offset.toString());
+
+    const url = `${API_URL}/ventas${query.toString() ? `?${query.toString()}` : ''}`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar historial de ventas');
+    return data;
+  },
+
+  async getVentaById(id: number): Promise<VentaTicket> {
+    const response = await fetch(`${API_URL}/ventas/${id}`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, `Error al cargar venta #${id}`);
     return data;
   },
 };

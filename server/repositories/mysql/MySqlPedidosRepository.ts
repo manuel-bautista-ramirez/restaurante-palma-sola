@@ -13,7 +13,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
             JOIN usuarios u ON p.mesero_id = u.id
-            LEFT JOIN cuentas c ON c.pedido_id = p.id
+            LEFT JOIN cuentas c ON (c.pedido_id = p.id OR CONCAT(',', COALESCE(c.pedido_ids, ''), ',') LIKE CONCAT('%,', p.id, ',%'))
         `;
         const params: any[] = [];
         const conditions: string[] = [];
@@ -82,7 +82,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
             JOIN usuarios u ON p.mesero_id = u.id
-            LEFT JOIN cuentas c ON c.pedido_id = p.id
+            LEFT JOIN cuentas c ON (c.pedido_id = p.id OR CONCAT(',', COALESCE(c.pedido_ids, ''), ',') LIKE CONCAT('%,', p.id, ',%'))
             WHERE p.id = ?
         `, [id]);
 
@@ -147,12 +147,45 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                 'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
                 [pedidoId]
             );
-            const subtotal = Number(itemSumRows[0]?.subtotal || 0);
+            const subtotal = Number((itemSumRows as any[])[0]?.subtotal || 0);
 
-            await conn.query(
-                "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, 0, ?, 'abierta')",
-                [mesa_id, pedidoId, subtotal, subtotal]
+            // Verificar si la mesa ya tiene una cuenta abierta
+            const [existingCuentas] = await conn.query(
+                "SELECT id, subtotal, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != 'pagada' ORDER BY id ASC",
+                [mesa_id]
             );
+            const existingList = existingCuentas as any[];
+
+            if (existingList.length > 0) {
+                const mainCuenta = existingList[0];
+                const pedidoIds = mainCuenta.pedido_ids ? mainCuenta.pedido_ids.split(',').map(Number) : [];
+                if (!pedidoIds.includes(pedidoId)) {
+                    pedidoIds.push(pedidoId);
+                }
+
+                const [allItems] = await conn.query(
+                    'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
+                    [pedidoIds]
+                );
+                const newSubtotal = Number((allItems as any[])[0]?.subtotal || 0);
+                const desc = Number(mainCuenta.descuento || 0);
+                const total = Math.max(0, newSubtotal - desc);
+
+                await conn.query(
+                    'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ? WHERE id = ?',
+                    [newSubtotal, total, pedidoIds.join(','), mainCuenta.id]
+                );
+
+                if (existingList.length > 1) {
+                    const extraIds = existingList.slice(1).map(c => c.id);
+                    await conn.query('DELETE FROM cuentas WHERE id IN (?)', [extraIds]);
+                }
+            } else {
+                await conn.query(
+                    "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids) VALUES (?, ?, ?, 0, ?, 'abierta', ?)",
+                    [mesa_id, pedidoId, subtotal, subtotal, pedidoId.toString()]
+                );
+            }
 
             await conn.commit();
             return pedidoId;
@@ -245,6 +278,93 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         return true;
     }
 
+    async eliminarItem(pedidoId: number, itemId: number): Promise<{ success: boolean; pedidoCancelado: boolean; mesa_id: number; liberarMesa: boolean }> {
+        const [itemRows] = await db.query('SELECT * FROM detalle_pedido WHERE id = ? AND pedido_id = ?', [itemId, pedidoId]);
+        const itemsList = itemRows as any[];
+        if (!itemsList || itemsList.length === 0) {
+            throw new NotFoundError(`El ítem #${itemId} no existe en el pedido #${pedidoId}.`);
+        }
+
+        const item = itemsList[0];
+        if (item.estado_item !== 'pendiente') {
+            throw new BadRequestError(`No se puede eliminar el producto porque ya se encuentra en estado '${item.estado_item}' (solo se puede eliminar antes de iniciar su preparación).`);
+        }
+
+        const [pedRows] = await db.query('SELECT * FROM pedidos WHERE id = ?', [pedidoId]);
+        const pedidosList = pedRows as any[];
+        if (!pedidosList || pedidosList.length === 0) {
+            throw new NotFoundError(`El pedido #${pedidoId} no existe.`);
+        }
+        const pedido = pedidosList[0];
+
+        // Eliminar el ítem de detalle_pedido
+        await db.query('DELETE FROM detalle_pedido WHERE id = ?', [itemId]);
+
+        // Verificar cuántos ítems quedan en este pedido
+        const [restantes] = await db.query(
+            'SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ?',
+            [pedidoId]
+        );
+        const quedanItems = Number((restantes as any[])[0]?.total || 0) > 0;
+        let pedidoCancelado = false;
+
+        if (!quedanItems) {
+            await db.query("UPDATE pedidos SET estado = 'cancelado' WHERE id = ?", [pedidoId]);
+            pedidoCancelado = true;
+        }
+
+        // Recalcular cuentas abiertas de la mesa
+        const [cuentasAbiertas] = await db.query(
+            "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+            [pedido.mesa_id]
+        );
+
+        for (const c of (cuentasAbiertas as any[] || [])) {
+            const rawIds = c.pedido_ids
+                ? c.pedido_ids.split(',').map((x: string) => x.trim()).filter(Boolean)
+                : (c.pedido_id ? [c.pedido_id.toString()] : []);
+
+            if (rawIds.length === 0) {
+                await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
+                continue;
+            }
+
+            const [activePedidos] = await db.query(
+                'SELECT id FROM pedidos WHERE id IN (?) AND estado != \'cancelado\'',
+                [rawIds.map(Number)]
+            );
+            const validIds = (activePedidos as any[]).map((p: any) => p.id);
+
+            if (validIds.length === 0) {
+                await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
+            } else {
+                const [itemSums] = await db.query(
+                    'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
+                    [validIds]
+                );
+                const newSubtotal = Number((itemSums as any[])[0]?.subtotal || 0);
+                const newTotal = Math.max(0, newSubtotal - Number(c.descuento || 0));
+                await db.query(
+                    "UPDATE cuentas SET pedido_ids = ?, subtotal = ?, total = ? WHERE id = ?",
+                    [validIds.join(','), newSubtotal, newTotal, c.id]
+                );
+            }
+        }
+
+        // Verificar si quedan otros pedidos activos en la mesa
+        const [otrosPedidos] = await db.query(
+            "SELECT id FROM pedidos WHERE mesa_id = ? AND estado != 'cancelado'",
+            [pedido.mesa_id]
+        );
+
+        const liberarMesa = (otrosPedidos as any[]).length === 0;
+        if (liberarMesa) {
+            await db.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [pedido.mesa_id]);
+        }
+
+        return { success: true, pedidoCancelado, mesa_id: pedido.mesa_id, liberarMesa };
+    }
+
     async cancelar(id: number): Promise<{ success: boolean; mesa_id: number; liberarMesa: boolean }> {
         const [pedidoRows] = await db.query('SELECT * FROM pedidos WHERE id = ?', [id]);
         if (pedidoRows.length === 0) {
@@ -255,18 +375,52 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         if (pedido.estado === 'cancelado') {
             throw new BadRequestError('El pedido ya está cancelado.');
         }
-        if (pedido.estado === 'servido') {
-            throw new BadRequestError('No se puede cancelar un pedido servido.');
+
+        // Verificar si la cuenta asociada ya fue pagada
+        const [cuentasPagadas] = await db.query(
+            "SELECT id FROM cuentas WHERE (pedido_id = ? OR CONCAT(',', COALESCE(pedido_ids, ''), ',') LIKE CONCAT('%,', ?, ',%')) AND estado = 'pagada'",
+            [id, id.toString()]
+        );
+        if (cuentasPagadas && (cuentasPagadas as any[]).length > 0) {
+            throw new BadRequestError('No se puede cancelar un pedido cuya cuenta ya ha sido pagada/liquidada.');
         }
 
         await db.query("UPDATE pedidos SET estado = 'cancelado' WHERE id = ?", [id]);
 
+        // Limpiar o actualizar cuentas abiertas de esta mesa
+        const [cuentasAbiertas] = await db.query(
+            "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+            [pedido.mesa_id]
+        );
+
+        for (const c of (cuentasAbiertas as any[] || [])) {
+            if (c.pedido_ids) {
+                const ids = c.pedido_ids.split(',').map((x: string) => x.trim()).filter((x: string) => x !== id.toString());
+                if (ids.length === 0) {
+                    await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
+                } else {
+                    const [items] = await db.query(
+                        "SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)",
+                        [ids.map(Number)]
+                    );
+                    const newSubtotal = Number((items as any[])[0]?.subtotal || 0);
+                    const newTotal = Math.max(0, newSubtotal - Number(c.descuento || 0));
+                    await db.query(
+                        "UPDATE cuentas SET pedido_ids = ?, subtotal = ?, total = ? WHERE id = ?",
+                        [ids.join(','), newSubtotal, newTotal, c.id]
+                    );
+                }
+            } else if (c.pedido_id === id) {
+                await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
+            }
+        }
+
         const [otrosPedidos] = await db.query(
-            "SELECT id FROM pedidos WHERE mesa_id = ? AND estado NOT IN ('cancelado', 'servido') AND id != ?",
+            "SELECT id FROM pedidos WHERE mesa_id = ? AND estado != 'cancelado' AND id != ?",
             [pedido.mesa_id, id]
         );
 
-        const liberarMesa = otrosPedidos.length === 0;
+        const liberarMesa = (otrosPedidos as any[]).length === 0;
         if (liberarMesa) {
             await db.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [pedido.mesa_id]);
         }

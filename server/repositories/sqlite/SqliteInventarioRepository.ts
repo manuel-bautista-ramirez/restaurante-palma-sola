@@ -53,7 +53,7 @@ export class SqliteInventarioRepository implements IInventarioRepository {
                 [cantidad, productoId]
             );
 
-            if (result.changes === 0) {
+            if ((result.affectedRows ?? result.changes ?? 0) === 0) {
                 throw new NotFoundError('Producto no encontrado en inventario.');
             }
 
@@ -152,7 +152,7 @@ export class SqliteInventarioRepository implements IInventarioRepository {
                     [cantidad, productoId]
                 );
 
-                if (result.changes === 0) {
+                if ((result.affectedRows ?? result.changes ?? 0) === 0) {
                     throw new NotFoundError('Producto no encontrado en inventario.');
                 }
 

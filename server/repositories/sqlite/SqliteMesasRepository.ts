@@ -30,11 +30,11 @@ export class SqliteMesasRepository implements IMesasRepository {
             'UPDATE mesas SET estado = ? WHERE id = ?',
             [estado, id]
         );
-        return result.changes > 0;
+        return (result.affectedRows ?? result.changes ?? 0) > 0;
     }
 
     async delete(id: number): Promise<boolean> {
         const result = await db.query('DELETE FROM mesas WHERE id = ?', [id]);
-        return result.changes > 0;
+        return (result.affectedRows ?? result.changes ?? 0) > 0;
     }
 }

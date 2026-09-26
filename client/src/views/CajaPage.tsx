@@ -3,7 +3,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
-import { api, type ItemPagoInput } from '@/services/api';
+import TicketTermicoModal from '@/components/ui/TicketTermicoModal';
+import { api, type ItemPagoInput, type VentaTicket } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useSocketCaja } from '@/services/useSocketCaja';
@@ -49,7 +50,7 @@ export default function CajaPage() {
   ]);
 
   const [procesando, setProcesando] = useState(false);
-  const [ticketFinal, setTicketFinal] = useState<any | null>(null);
+  const [ticketFinal, setTicketFinal] = useState<VentaTicket | null>(null);
   const [mostrarConfirmacionPago, setMostrarConfirmacionPago] = useState<Cuenta | null>(null);
   const { addToast } = useToastStore();
   const { user } = useAuthStore();
@@ -212,9 +213,41 @@ export default function CajaPage() {
         });
 
         setTicketFinal({
-          cuenta: cuentaSeleccionada,
-          pagos: [],
-          fecha: new Date().toLocaleString(),
+          id: cuentaSeleccionada.cuenta_id,
+          folio: `TKT-${String(cuentaSeleccionada.cuenta_id).padStart(5, '0')}`,
+          mesa_id: cuentaSeleccionada.mesa_id,
+          mesa_numero: cuentaSeleccionada.mesa_numero,
+          pedido_ids: cuentaSeleccionada.pedido_ids || '',
+          subtotal: Number(cuentaSeleccionada.subtotal || cuentaSeleccionada.total),
+          descuento: Number(cuentaSeleccionada.descuento || 0),
+          total: Number(cuentaSeleccionada.total),
+          estado: 'pagada',
+          fecha_apertura: new Date().toISOString(),
+          fecha_cierre: new Date().toISOString(),
+          mesero_nombre: cuentaSeleccionada.mesero_nombre || 'Mesero',
+          cajero_nombre: user?.nombre || 'Cajero',
+          pagos: pagos.map((p, idx) => ({
+            id: idx + 1,
+            cuenta_id: cuentaSeleccionada.cuenta_id,
+            cajero_id: user?.id || 1,
+            cajero_nombre: user?.nombre || 'Cajero',
+            metodo_pago: p.metodo_pago,
+            monto: Number(p.monto),
+            efectivo_recibido: Number(p.efectivo_recibido || p.monto),
+            cambio: p.metodo_pago === 'efectivo' ? Math.max(0, Number(p.efectivo_recibido || 0) - Number(p.monto)) : 0,
+            referencia: p.referencia || null,
+            fecha_pago: new Date().toISOString(),
+          })),
+          items: (cuentaSeleccionada.items || []).map((it) => ({
+            id: it.id,
+            pedido_id: 0,
+            producto_id: it.id,
+            producto_nombre: it.producto_nombre,
+            cantidad: it.cantidad,
+            precio_unitario: it.precio_unitario,
+            subtotal: it.cantidad * it.precio_unitario,
+            observaciones: it.observaciones || null,
+          })),
         });
         setCuentaSeleccionada(null);
         cargarCuentas();
@@ -223,7 +256,7 @@ export default function CajaPage() {
 
       if (user?.rol === 'mesero') {
         // Mesero: procesar pago pendiente de confirmación para la cuenta
-        const res = await api.procesarPagoPendiente(cuentaSeleccionada.cuenta_id, pagos, idempotencyKey);
+        await api.procesarPagoPendiente(cuentaSeleccionada.cuenta_id, pagos, idempotencyKey);
 
         addToast({
           title: `¡Pago Procesado! 💰`,
@@ -259,9 +292,41 @@ export default function CajaPage() {
         });
 
         setTicketFinal({
-          cuenta: cuentaSeleccionada,
-          pagos: pagos,
-          fecha: new Date().toLocaleString(),
+          id: cuentaSeleccionada.cuenta_id,
+          folio: `TKT-${String(cuentaSeleccionada.cuenta_id).padStart(5, '0')}`,
+          mesa_id: cuentaSeleccionada.mesa_id,
+          mesa_numero: cuentaSeleccionada.mesa_numero,
+          pedido_ids: cuentaSeleccionada.pedido_ids || '',
+          subtotal: Number(cuentaSeleccionada.subtotal || cuentaSeleccionada.total),
+          descuento: Number(cuentaSeleccionada.descuento || 0),
+          total: Number(cuentaSeleccionada.total),
+          estado: 'pagada',
+          fecha_apertura: new Date().toISOString(),
+          fecha_cierre: new Date().toISOString(),
+          mesero_nombre: cuentaSeleccionada.mesero_nombre || 'Mesero',
+          cajero_nombre: user?.nombre || 'Cajero',
+          pagos: pagos.map((p, idx) => ({
+            id: idx + 1,
+            cuenta_id: cuentaSeleccionada.cuenta_id,
+            cajero_id: user?.id || 1,
+            cajero_nombre: user?.nombre || 'Cajero',
+            metodo_pago: p.metodo_pago,
+            monto: Number(p.monto),
+            efectivo_recibido: Number(p.efectivo_recibido || p.monto),
+            cambio: p.metodo_pago === 'efectivo' ? Math.max(0, Number(p.efectivo_recibido || 0) - Number(p.monto)) : 0,
+            referencia: p.referencia || null,
+            fecha_pago: new Date().toISOString(),
+          })),
+          items: (cuentaSeleccionada.items || []).map((it) => ({
+            id: it.id,
+            pedido_id: 0,
+            producto_id: it.id,
+            producto_nombre: it.producto_nombre,
+            cantidad: it.cantidad,
+            precio_unitario: it.precio_unitario,
+            subtotal: it.cantidad * it.precio_unitario,
+            observaciones: it.observaciones || null,
+          })),
         });
         setCuentaSeleccionada(null);
         cargarCuentas();
@@ -320,9 +385,30 @@ export default function CajaPage() {
       });
 
       setTicketFinal({
-        cuenta: cuenta,
+        id: cuenta.cuenta_id,
+        folio: `TKT-${String(cuenta.cuenta_id).padStart(5, '0')}`,
+        mesa_id: cuenta.mesa_id,
+        mesa_numero: cuenta.mesa_numero,
+        pedido_ids: cuenta.pedido_ids || '',
+        subtotal: Number(cuenta.subtotal || cuenta.total),
+        descuento: Number(cuenta.descuento || 0),
+        total: Number(cuenta.total),
+        estado: 'pagada',
+        fecha_apertura: new Date().toISOString(),
+        fecha_cierre: new Date().toISOString(),
+        mesero_nombre: cuenta.mesero_nombre || 'Mesero',
+        cajero_nombre: user?.nombre || 'Cajero',
         pagos: [],
-        fecha: new Date().toLocaleString(),
+        items: (cuenta.items || []).map((it) => ({
+          id: it.id,
+          pedido_id: 0,
+          producto_id: it.id,
+          producto_nombre: it.producto_nombre,
+          cantidad: it.cantidad,
+          precio_unitario: it.precio_unitario,
+          subtotal: it.cantidad * it.precio_unitario,
+          observaciones: it.observaciones || null,
+        })),
       });
       cargarCuentas();
     } catch (err: any) {
@@ -731,55 +817,12 @@ export default function CajaPage() {
         </div>
       )}
 
-      {/* Modal de Ticket Final Impreso con Iconify */}
+      {/* Modal de Ticket Final Térmico */}
       {ticketFinal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-sm w-full p-4 sm:p-6 shadow-2xl text-white">
-            <div className="text-center pb-3 sm:pb-4 border-b border-slate-800 mb-3 sm:mb-4">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 mx-auto flex items-center justify-center mb-1.5 sm:mb-2">
-                <Icon icon="solar:check-read-bold" className="w-6 h-6 sm:w-8 sm:h-8" />
-              </div>
-              <h3 className="text-lg sm:text-xl font-black font-display text-white">¡Pago Exitoso!</h3>
-              <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5">Ticket # {ticketFinal.cuenta.id} generado</p>
-            </div>
-
-            <div className="bg-slate-950/80 border border-slate-800 rounded-xl sm:rounded-2xl p-3 sm:p-4 font-mono text-[10px] sm:text-xs space-y-1.5 sm:space-y-2 mb-3 sm:mb-4">
-              <div className="text-center font-bold pb-1.5 sm:pb-2 border-b border-slate-800">
-                <p className="text-emerald-400 font-extrabold text-[10px] sm:text-xs">RESTAURANTE LA PALMA SOLA</p>
-                <p className="text-[9px] sm:text-[10px] text-slate-500">{ticketFinal.fecha}</p>
-              </div>
-
-              <div className="flex justify-between text-slate-300 text-[10px] sm:text-xs">
-                <span>Mesa:</span>
-                <span className="font-bold">#{ticketFinal.cuenta.mesa_numero}</span>
-              </div>
-
-              <div className="flex justify-between text-slate-300 text-[10px] sm:text-xs">
-                <span>Total Liquidado:</span>
-                <span className="font-bold text-emerald-400">
-                  ${Number(ticketFinal.cuenta.total).toFixed(2)}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex gap-1.5 sm:gap-2">
-              <button
-                onClick={() => window.print()}
-                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 transition"
-              >
-                <Icon icon="solar:printer-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                <span>Imprimir</span>
-              </button>
-
-              <button
-                onClick={() => setTicketFinal(null)}
-                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[10px] sm:text-xs transition shadow-lg shadow-emerald-600/20"
-              >
-                Listo
-              </button>
-            </div>
-          </div>
-        </div>
+        <TicketTermicoModal
+          ticket={ticketFinal}
+          onClose={() => setTicketFinal(null)}
+        />
       )}
 
       {/* Modal de Confirmación de Pago */}

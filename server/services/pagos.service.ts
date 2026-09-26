@@ -119,13 +119,11 @@ export class PagosService {
             return err(new BadRequestError('Esta cuenta ya ha sido liquidada previamente.'));
         }
 
-        // Obtener el total consolidado de todas las cuentas de la mesa
-        const todasLasCuentas = await this.pagosRepo.findCuentasByMesaId(cuenta.mesa_id);
-        const totalCuenta = todasLasCuentas.reduce((sum, c) => sum + Number(c.total), 0);
-
+        // Obtener el total de la cuenta
+        const totalCuenta = parseFloat(cuenta.total as any);
         const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
 
-        // REQUERIR que el pago cubra el total consolidado de la mesa
+        // REQUERIR que el pago cubra el total de la cuenta
         if (sumaPagos < totalCuenta - 0.001) {
             return err(new BadRequestError(
                 `El monto total abonado ($${sumaPagos.toFixed(2)}) no cubre el saldo total de la mesa ($${totalCuenta.toFixed(2)}).`

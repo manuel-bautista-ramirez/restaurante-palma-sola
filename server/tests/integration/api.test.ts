@@ -12,7 +12,7 @@ describe('Integración API REST (Express + Supertest)', () => {
     it('GET /api/health debe responder 200', async () => {
         const res = await request(app).get('/api/health');
         expect(res.status).toBe(200);
-        expect(res.body.status).toBe('OK');
+        expect(res.body.status).toBe('healthy');
     });
 
     it('Rutas no existentes deben retornar 404 estructurado', async () => {

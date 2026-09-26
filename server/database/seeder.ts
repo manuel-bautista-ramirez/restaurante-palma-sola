@@ -164,9 +164,9 @@ export async function runSeeder(dbClient: any) {
 
     // Crear cuenta
     await dbClient.query(
-        `INSERT INTO cuentas (id, mesa_id, pedido_ids, subtotal, descuento, total, estado, mesero_id) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [1, 1, '1', 630.0, 0, 630.0, 'pagada', 2]
+        `INSERT INTO cuentas (id, mesa_id, pedido_id, pedido_ids, subtotal, descuento, total, estado, mesero_id) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [1, 1, 1, '1', 630.0, 0, 630.0, 'pagada', 2]
     );
 
     // Crear pago

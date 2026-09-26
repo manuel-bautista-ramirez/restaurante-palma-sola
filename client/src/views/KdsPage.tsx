@@ -77,12 +77,16 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     };
 
     socketService.on(eventName, handleNuevaComanda);
+    socketService.on('comanda_creada', handleNuevaComanda);
     socketService.on('item_estado_cambiado_area', handleItemActualizado);
+    socketService.on('item_eliminado', handleItemActualizado);
 
     return () => {
       clearInterval(timerInterval);
       socketService.off(eventName, handleNuevaComanda);
+      socketService.off('comanda_creada', handleNuevaComanda);
       socketService.off('item_estado_cambiado_area', handleItemActualizado);
+      socketService.off('item_eliminado', handleItemActualizado);
     };
   }, [area, cargarComandas, reproducirAlertaSonora]);
 

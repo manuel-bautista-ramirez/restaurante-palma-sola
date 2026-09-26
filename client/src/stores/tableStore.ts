@@ -1,19 +1,29 @@
 import { create } from 'zustand';
 import { api, type Mesa } from '@/services/api';
 
+export interface MesaAtendida {
+  mesaId: number;
+  meseroId: number;
+  meseroNombre: string;
+  iniciadoEn: string;
+}
+
 interface TableState {
   mesas: Mesa[];
+  mesasAtendidas: MesaAtendida[];
   loading: boolean;
   selectedMesa: Mesa | null;
   filtroEstado: string;
   loadMesas: () => Promise<void>;
   updateMesaLocal: (mesaId: number, estado: Mesa['estado']) => void;
+  setMesasAtendidas: (mesasAtendidas: MesaAtendida[]) => void;
   setSelectedMesa: (mesa: Mesa | null) => void;
   setFiltroEstado: (estado: string) => void;
 }
 
 export const useTableStore = create<TableState>((set, get) => ({
   mesas: [],
+  mesasAtendidas: [],
   loading: false,
   selectedMesa: null,
   filtroEstado: 'todos',
@@ -38,6 +48,7 @@ export const useTableStore = create<TableState>((set, get) => ({
     });
   },
 
+  setMesasAtendidas: (mesasAtendidas) => set({ mesasAtendidas }),
   setSelectedMesa: (mesa) => set({ selectedMesa: mesa }),
   setFiltroEstado: (estado) => set({ filtroEstado: estado }),
 }));

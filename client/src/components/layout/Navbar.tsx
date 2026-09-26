@@ -48,6 +48,12 @@ export default function Navbar() {
       roles: ['cajero', 'administrador', 'mesero'],
     },
     {
+      label: 'Ventas y Tickets',
+      path: '/ventas',
+      icon: 'solar:bill-check-bold',
+      roles: ['cajero', 'administrador', 'mesero'],
+    },
+    {
       label: 'Inventario',
       path: '/inventario',
       icon: 'solar:box-bold',

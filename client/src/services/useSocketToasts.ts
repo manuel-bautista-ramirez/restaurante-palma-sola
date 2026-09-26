@@ -13,8 +13,9 @@ export function useSocketToasts() {
     // Asegurar conexión a sala según rol
     socketService.connect(user.rol, user.id);
 
-    // 1. Notificación para Cocineros
+    // 1. Notificación para Cocineros cuando entra una nueva comanda
     const handleComandaCocina = (data: any) => {
+      if (user.rol !== 'cocinero') return;
       addToast({
         title: `¡Nueva Comanda para Cocina! 🔥`,
         description: `Mesa #${data.mesa_numero} • ${data.items?.length || 1} platillo(s) por marchar`,
@@ -23,8 +24,9 @@ export function useSocketToasts() {
       });
     };
 
-    // 2. Notificación para Barman
+    // 2. Notificación para Barman cuando entra una nueva bebida
     const handleComandaBar = (data: any) => {
+      if (user.rol !== 'barman') return;
       addToast({
         title: `¡Nueva Comanda para Bar! 🍸`,
         description: `Mesa #${data.mesa_numero} • ${data.items?.length || 1} bebida(s) por preparar`,
@@ -33,22 +35,22 @@ export function useSocketToasts() {
       });
     };
 
-    // 3. Notificación para el área de cocina/bar cuando un item está listo
+    // 3. Notificación para el área de cocina/bar cuando un item pasa a listo
     const handleItemListoArea = (data: any) => {
-      // Solo mostrar a cocineros y barmans
-      if (user.rol !== 'cocinero' && user.rol !== 'barman' && user.rol !== 'administrador') return;
+      // Solo mostrar a cocineros y barmans del área correspondiente
+      if (user.rol !== 'cocinero' && user.rol !== 'barman') return;
       addToast({
         title: `¡Mesero Notificado!`,
-        description: `El mesero fue avisado para pasar a recoger el platillo`,
+        description: `El mesero fue avisado para recoger: ${data.nombre || 'el platillo'} (Mesa #${data.mesa_numero})`,
         type: 'info',
         duration: 4000,
       });
     };
 
-    // 4. Notificación SOLO para el Mesero específico cuando un plato o bebida está listo para recoger
+    // 4. Notificación para el Mesero específico asignado al pedido
     const handleItemListo = (data: any) => {
-      // El servidor ahora envía item_listo solo al mesero específico que atiende esa mesa
-      // No necesitamos verificar rol aquí porque el servidor ya filtra por userId
+      // Solo para meseros (los administradores reciben item_estado_actualizado)
+      if (user.rol !== 'mesero') return;
       addToast({
         title: `🔔 ¡Pendiente a entregar!`,
         description: `${data.nombre} listo en barra — Mesa #${data.mesa_numero}. ¡Entregar a comensales!`,
@@ -57,22 +59,23 @@ export function useSocketToasts() {
       });
     };
 
-    // 4. Notificación para todos cuando una cuenta se paga
+    // 5. Notificación cuando una cuenta se paga en caja (para meseros y administradores)
     const handlePagoProcesado = (data: any) => {
+      // Los cajeros ya tienen su confirmación visual directa en pantalla
+      if (user.rol === 'cajero') return;
       addToast({
         title: `¡Pago Registrado en Caja! 💳`,
-        description: `Cuenta #${data.cuentaId} liquidada exitosamente`,
+        description: `Cuenta #${data.cuentaId || data.cuenta_id} liquidada exitosamente`,
         type: 'success',
         duration: 5000,
       });
     };
 
-    // 5. Notificación para cambios de estado de items (para cocineros/barman)
+    // 6. Notificación para cambios de estado de items (exclusivo para cocineros/barman)
     const handleItemEstadoCambiadoArea = (data: any) => {
-      // Solo mostrar notificaciones a cocineros y barman
       if (user.rol !== 'cocinero' && user.rol !== 'barman') return;
 
-      // No mostrar notificación para 'listo' porque ya es manejada por handleItemListoArea
+      // 'listo' ya es notificado por handleItemListoArea
       if (data.estado === 'listo') return;
 
       const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
@@ -83,7 +86,7 @@ export function useSocketToasts() {
         },
         'servido': {
           title: '🍽️ Orden Servida',
-          description: `${data.productoNombre} de Mesa #${data.mesaNumero} servido. ¡Notificar al mesero!`,
+          description: `${data.productoNombre} de Mesa #${data.mesaNumero} servido`,
           type: 'info'
         },
         'entregado': {
@@ -104,9 +107,8 @@ export function useSocketToasts() {
       }
     };
 
-    // 6. Notificación para administradores cuando items salen a barra o se entregan
+    // 7. Notificación para administradores sobre cambios clave en barra/entrega
     const handleItemEstadoActualizado = (data: any) => {
-      // Solo mostrar notificaciones a administradores
       if (user.rol !== 'administrador') return;
 
       const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
