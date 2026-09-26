@@ -21,9 +21,9 @@ export type DomainEvents = {
     };
     'pedido:cancelado': { pedidoId: number; mesaId: number };
     'mesa:estado_cambiado': { mesaId: number; estado: string; mesaNumero?: number };
-    'pago:procesado': { cuentaId: number; mesaId: number; total: number; pagos: any[] };
-    'pago:confirmado': { cuentaId: number; mesaId: number; total: number; pagos: any[] };
-    'pago:pendiente': { cuentaId: number; mesaId: number; total: number; pagos: any[] };
+    'pago:procesado': { cuentaId: number; mesaId: number; total: number; pagos: any[]; cajeroId?: number };
+    'pago:confirmado': { cuentaId: number; mesaId: number; total: number; pagos?: any[]; cajeroId?: number };
+    'pago:pendiente': { cuentaId: number; mesaId: number; total: number; pagos: any[]; meseroId?: number };
 };
 
 class DomainEventBus extends EventEmitter {

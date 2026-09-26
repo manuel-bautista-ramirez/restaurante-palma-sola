@@ -123,8 +123,30 @@ export default function CajaPage() {
   });
 
   const agregarMetodoPago = () => {
-    const totalActual = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
-    const restante = Math.max(0, Number(cuentaSeleccionada?.total || 0) - totalActual);
+    if (!cuentaSeleccionada) return;
+
+    // Si solo hay 1 método y cubre el total, dividir automáticamente en 2 partes iguales
+    if (pagos.length === 1 && Math.abs(Number(pagos[0].monto) - totalCuenta) < 0.01) {
+      const parte1 = Number((totalCuenta / 2).toFixed(2));
+      const parte2 = Number((totalCuenta - parte1).toFixed(2));
+      setPagos([
+        {
+          ...pagos[0],
+          monto: parte1,
+          efectivo_recibido: pagos[0].metodo_pago === 'efectivo' ? parte1 : undefined,
+        },
+        {
+          metodo_pago: 'tarjeta',
+          monto: parte2,
+          referencia: '',
+        },
+      ]);
+      return;
+    }
+
+    // Si ya hay varios métodos, calcular el saldo restante pendiente de cubrir
+    const totalActual = pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0);
+    const restante = Math.max(0, Number((totalCuenta - totalActual).toFixed(2)));
 
     setPagos([
       ...pagos,
@@ -132,25 +154,85 @@ export default function CajaPage() {
     ]);
   };
 
+  const dividirEnPartesIguales = (nPartes?: number) => {
+    if (!cuentaSeleccionada) return;
+    const n = nPartes || pagos.length;
+    if (n <= 1) return;
+
+    const base = Math.floor((totalCuenta / n) * 100) / 100;
+    const centavosRestantes = Math.round((totalCuenta - base * n) * 100) / 100;
+
+    const nuevos: ItemPagoInput[] = [];
+    for (let i = 0; i < n; i++) {
+      const montoParte = Number((base + (i === 0 ? centavosRestantes : 0)).toFixed(2));
+      const metodoActual = pagos[i]?.metodo_pago || (i === 0 ? 'efectivo' : 'tarjeta');
+      nuevos.push({
+        metodo_pago: metodoActual,
+        monto: montoParte,
+        efectivo_recibido: metodoActual === 'efectivo' ? montoParte : undefined,
+        referencia: pagos[i]?.referencia || '',
+      });
+    }
+    setPagos(nuevos);
+  };
+
+  const ajustarAlRestante = (index: number) => {
+    if (!cuentaSeleccionada) return;
+    const otrosTotal = pagos.reduce((sum, p, i) => (i === index ? sum : sum + Number(p.monto || 0)), 0);
+    const restante = Math.max(0, Number((totalCuenta - otrosTotal).toFixed(2)));
+    actualizarPago(index, 'monto', restante);
+  };
+
   const eliminarMetodoPago = (index: number) => {
     if (pagos.length === 1) return;
-    setPagos(pagos.filter((_, i) => i !== index));
+    const nuevos = pagos.filter((_, i) => i !== index);
+    if (nuevos.length === 1) {
+      nuevos[0].monto = totalCuenta;
+      if (nuevos[0].metodo_pago === 'efectivo') {
+        nuevos[0].efectivo_recibido = totalCuenta;
+      }
+    }
+    setPagos(nuevos);
   };
 
   const actualizarPago = (index: number, campo: keyof ItemPagoInput, valor: any) => {
     const nuevos = [...pagos];
+    const prevMonto = nuevos[index].monto;
     nuevos[index] = { ...nuevos[index], [campo]: valor };
+
+    if (campo === 'metodo_pago' && valor === 'efectivo') {
+      nuevos[index].efectivo_recibido = nuevos[index].monto;
+    }
+
+    if (campo === 'monto' && nuevos[index].metodo_pago === 'efectivo') {
+      const numValor = typeof valor === 'number' ? valor : parseFloat(valor) || 0;
+      const efectivoRecibido = Number(nuevos[index].efectivo_recibido || 0);
+      if (efectivoRecibido === Number(prevMonto) || efectivoRecibido < numValor) {
+        nuevos[index].efectivo_recibido = numValor;
+      }
+    }
+
     setPagos(nuevos);
   };
 
-  const totalAbonado = pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0);
-  const totalCuenta = Number(cuentaSeleccionada?.total || 0);
-  const saldoRestante = Math.max(0, totalCuenta - totalAbonado);
+  const totalAbonado = Number(pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0).toFixed(2));
+  const totalCuenta = Number(Number(cuentaSeleccionada?.total || 0).toFixed(2));
+  const diferencia = Number((totalAbonado - totalCuenta).toFixed(2));
+  const montoCubiertoExacto = Math.abs(diferencia) < 0.01;
+  const esExcedente = diferencia > 0.01;
+  const esFaltante = diferencia < -0.01;
+  const saldoRestante = Math.max(0, Number((totalCuenta - totalAbonado).toFixed(2)));
 
-  const efectivoPago = pagos.find((p) => p.metodo_pago === 'efectivo');
-  const cambio = efectivoPago
-    ? Math.max(0, Number(efectivoPago.efectivo_recibido || 0) - Number(efectivoPago.monto || 0))
-    : 0;
+  const cambio = pagos.reduce((sum, p) => {
+    if (p.metodo_pago === 'efectivo') {
+      const rec = Number(p.efectivo_recibido || 0);
+      const mon = Number(p.monto || 0);
+      return sum + Math.max(0, rec - mon);
+    }
+    return sum;
+  }, 0);
+
+  const pagosValidos = montoCubiertoExacto && pagos.every((p) => Number(p.monto) > 0);
 
   const handleCobrar = async () => {
     if (!cuentaSeleccionada) return;
@@ -684,100 +766,129 @@ export default function CajaPage() {
 
             {/* Formulario de Pagos Divididos */}
             <div className="space-y-1.5 sm:space-y-2 mb-2 sm:mb-3">
-              <div className="flex justify-between items-center">
+              <div className="flex justify-between items-center flex-wrap gap-1">
                 <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-0.5 sm:gap-1">
                   <Icon icon="solar:wallet-money-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
                   Métodos de Pago
                 </span>
-                <button
-                  type="button"
-                  onClick={agregarMetodoPago}
-                  className="text-[9px] sm:text-[10px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-0.5 bg-emerald-950/40 border border-emerald-800/60 px-1.5 sm:px-2 py-0.5 rounded-lg transition"
-                >
-                  <Icon icon="solar:add-circle-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                  <span>Dividir</span>
-                </button>
+                <div className="flex items-center gap-1">
+                  {pagos.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => dividirEnPartesIguales()}
+                      title="Dividir en partes iguales entre los métodos actuales"
+                      className="text-[8px] sm:text-[9px] font-bold text-teal-300 hover:text-white flex items-center gap-0.5 bg-teal-950/40 border border-teal-800/60 px-1.5 sm:px-2 py-0.5 rounded-lg transition cursor-pointer"
+                    >
+                      <Icon icon="solar:pie-chart-bold" className="w-2.5 h-2.5" />
+                      <span>Partes Iguales ({pagos.length})</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={agregarMetodoPago}
+                    className="text-[9px] sm:text-[10px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-0.5 bg-emerald-950/40 border border-emerald-800/60 px-1.5 sm:px-2 py-0.5 rounded-lg transition cursor-pointer"
+                  >
+                    <Icon icon="solar:add-circle-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                    <span>Dividir</span>
+                  </button>
+                </div>
               </div>
 
-              {pagos.map((p, idx) => (
-                <div
-                  key={idx}
-                  className="bg-slate-950/70 border border-slate-800 rounded-lg sm:rounded-xl p-1.5 sm:p-2 space-y-1.5 sm:space-y-2"
-                >
-                  <div className="flex gap-1 sm:gap-1.5">
-                    <select
-                      value={p.metodo_pago}
-                      onChange={(e) => actualizarPago(idx, 'metodo_pago', e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-800 text-white rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    >
-                      {METODOS_PAGO_CONFIG.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.label}
-                        </option>
-                      ))}
-                    </select>
+              {pagos.map((p, idx) => {
+                const cambioFila = p.metodo_pago === 'efectivo'
+                  ? Math.max(0, Number(p.efectivo_recibido || 0) - Number(p.monto || 0))
+                  : 0;
 
-                    <div className="relative flex-1">
-                      <span className="absolute inset-y-0 left-0 pl-1.5 sm:pl-2 flex items-center text-slate-500 text-[9px] sm:text-[10px] font-bold">
-                        $
-                      </span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={p.monto}
-                        onChange={(e) => actualizarPago(idx, 'monto', parseFloat(e.target.value) || 0)}
-                        placeholder="Monto"
-                        className="w-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-0.5 sm:py-1 bg-slate-900 border border-slate-800 rounded-lg text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                      />
-                    </div>
-
-                    {pagos.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => eliminarMetodoPago(idx)}
-                        className="p-0.5 sm:p-1 text-slate-500 hover:text-rose-400 rounded-lg transition"
+                return (
+                  <div
+                    key={idx}
+                    className="bg-slate-950/70 border border-slate-800 rounded-lg sm:rounded-xl p-1.5 sm:p-2 space-y-1.5 sm:space-y-2"
+                  >
+                    <div className="flex gap-1 sm:gap-1.5 items-center">
+                      <select
+                        value={p.metodo_pago}
+                        onChange={(e) => actualizarPago(idx, 'metodo_pago', e.target.value)}
+                        className="flex-1 bg-slate-900 border border-slate-800 text-white rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
                       >
-                        <Icon icon="solar:trash-bin-trash-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                      </button>
-                    )}
-                  </div>
+                        {METODOS_PAGO_CONFIG.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
 
-                  {/* Campo extra para efectivo: cálculo de cambio */}
-                  {p.metodo_pago === 'efectivo' && (
-                    <div className="flex items-center gap-1 sm:gap-1.5 pt-0.5 sm:pt-1 border-t border-slate-900 text-[9px] sm:text-[10px]">
-                      <span className="text-slate-400 font-medium">Efectivo:</span>
                       <div className="relative flex-1">
-                        <span className="absolute inset-y-0 left-0 pl-1.5 sm:pl-2 flex items-center text-slate-500 font-bold text-[9px] sm:text-[10px]">
+                        <span className="absolute inset-y-0 left-0 pl-1.5 sm:pl-2 flex items-center text-slate-500 text-[9px] sm:text-[10px] font-bold">
                           $
                         </span>
                         <input
                           type="number"
                           step="0.01"
-                          value={p.efectivo_recibido}
-                          onChange={(e) =>
-                            actualizarPago(idx, 'efectivo_recibido', parseFloat(e.target.value) || 0)
-                          }
-                          className="w-full pl-3.5 sm:pl-4 pr-1.5 sm:pr-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          value={p.monto}
+                          onChange={(e) => actualizarPago(idx, 'monto', parseFloat(e.target.value) || 0)}
+                          placeholder="Monto"
+                          className="w-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-0.5 sm:py-1 bg-slate-900 border border-slate-800 rounded-lg text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
                       </div>
-                      <span className="text-emerald-400 font-bold text-[9px] sm:text-[10px]">
-                        Cambio: ${cambio.toFixed(2)}
-                      </span>
-                    </div>
-                  )}
 
-                  {/* Campo de referencia para tarjeta o transferencia */}
-                  {p.metodo_pago !== 'efectivo' && (
-                    <input
-                      type="text"
-                      placeholder="Referencia (opcional)"
-                      value={p.referencia || ''}
-                      onChange={(e) => actualizarPago(idx, 'referencia', e.target.value)}
-                      className="w-full px-1.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[8px] sm:text-[9px] placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    />
-                  )}
-                </div>
-              ))}
+                      {pagos.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => ajustarAlRestante(idx)}
+                            title="Ajustar monto para cubrir el saldo restante de la cuenta"
+                            className="text-[8px] sm:text-[9px] font-bold text-amber-300 hover:text-amber-200 bg-amber-950/40 border border-amber-800/60 px-1.5 py-1 rounded-lg transition whitespace-nowrap cursor-pointer"
+                          >
+                            Restante
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => eliminarMetodoPago(idx)}
+                            className="p-0.5 sm:p-1 text-slate-500 hover:text-rose-400 rounded-lg transition cursor-pointer"
+                          >
+                            <Icon icon="solar:trash-bin-trash-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Campo extra para efectivo: cálculo de cambio */}
+                    {p.metodo_pago === 'efectivo' && (
+                      <div className="flex items-center gap-1 sm:gap-1.5 pt-0.5 sm:pt-1 border-t border-slate-900 text-[9px] sm:text-[10px]">
+                        <span className="text-slate-400 font-medium">Efectivo recibido:</span>
+                        <div className="relative flex-1">
+                          <span className="absolute inset-y-0 left-0 pl-1.5 sm:pl-2 flex items-center text-slate-500 font-bold text-[9px] sm:text-[10px]">
+                            $
+                          </span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={p.efectivo_recibido}
+                            onChange={(e) =>
+                              actualizarPago(idx, 'efectivo_recibido', parseFloat(e.target.value) || 0)
+                            }
+                            className="w-full pl-3.5 sm:pl-4 pr-1.5 sm:pr-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          />
+                        </div>
+                        <span className="text-emerald-400 font-bold text-[9px] sm:text-[10px]">
+                          Cambio: ${cambioFila.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Campo de referencia para tarjeta o transferencia */}
+                    {p.metodo_pago !== 'efectivo' && (
+                      <input
+                        type="text"
+                        placeholder="Referencia (opcional)"
+                        value={p.referencia || ''}
+                        onChange={(e) => actualizarPago(idx, 'referencia', e.target.value)}
+                        className="w-full px-1.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[8px] sm:text-[9px] placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {/* Resumen de Liquidación */}
@@ -787,27 +898,50 @@ export default function CajaPage() {
                 <span className="text-white font-bold">${totalCuenta.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-slate-400">
-                <span>Total Abonado:</span>
-                <span className="text-emerald-400 font-bold">${totalAbonado.toFixed(2)}</span>
+                <span>Total Asignado:</span>
+                <span className={montoCubiertoExacto ? "text-emerald-400 font-bold" : esExcedente ? "text-rose-400 font-bold" : "text-amber-400 font-bold"}>
+                  ${totalAbonado.toFixed(2)}
+                </span>
               </div>
-              {saldoRestante > 0 && (
+              {esFaltante && (
                 <div className="flex justify-between text-rose-400 font-bold pt-0.5 border-t border-slate-900">
-                  <span>Falta:</span>
-                  <span>${saldoRestante.toFixed(2)}</span>
+                  <span className="flex items-center gap-1">
+                    <Icon icon="solar:danger-triangle-bold" className="w-3 h-3 text-rose-400" />
+                    Falta por cubrir:
+                  </span>
+                  <span>${Math.abs(diferencia).toFixed(2)}</span>
+                </div>
+              )}
+              {esExcedente && (
+                <div className="flex justify-between text-rose-400 font-bold pt-0.5 border-t border-slate-900">
+                  <span className="flex items-center gap-1">
+                    <Icon icon="solar:danger-circle-bold" className="w-3 h-3 text-rose-400" />
+                    Excedente en métodos:
+                  </span>
+                  <span>+${diferencia.toFixed(2)}</span>
                 </div>
               )}
               {cambio > 0 && (
                 <div className="flex justify-between text-amber-300 font-bold pt-0.5 border-t border-slate-900 text-[9px] sm:text-[10px]">
-                  <span>Cambio:</span>
+                  <span>Cambio total en efectivo:</span>
                   <span className="text-[10px] sm:text-[11px] font-black font-display">${cambio.toFixed(2)}</span>
                 </div>
               )}
             </div>
 
+            {esExcedente && (
+              <div className="p-1.5 sm:p-2 mb-2 bg-rose-500/10 border border-rose-500/30 rounded-lg text-rose-300 text-[8px] sm:text-[9px] flex items-start gap-1.5">
+                <Icon icon="solar:danger-circle-bold" className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                <span>
+                  La suma asignada a los métodos (${totalAbonado.toFixed(2)}) supera el total de la cuenta (${totalCuenta.toFixed(2)}). Ajuste los montos o use el botón <strong>Restante</strong> para continuar.
+                </span>
+              </div>
+            )}
+
             {/* Botón Final de Cobro */}
             <button
               onClick={handleCobrar}
-              disabled={procesando || saldoRestante > 0}
+              disabled={procesando || !pagosValidos}
               className="w-full py-1.5 sm:py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-lg sm:rounded-xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] transition-all duration-200 cursor-pointer"
             >
               <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />

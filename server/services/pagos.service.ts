@@ -32,9 +32,15 @@ export class PagosService {
         const totalCuenta = parseFloat(cuenta.total as any);
         const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
 
-        if (sumaPagos < totalCuenta - 0.001) {
+        if (sumaPagos < totalCuenta - 0.01) {
             return err(new BadRequestError(
                 `El monto total abonado ($${sumaPagos.toFixed(2)}) no cubre el saldo de la cuenta ($${totalCuenta.toFixed(2)}).`
+            ));
+        }
+
+        if (sumaPagos > totalCuenta + 0.05) {
+            return err(new BadRequestError(
+                `El monto total abonado ($${sumaPagos.toFixed(2)}) excede el total de la cuenta ($${totalCuenta.toFixed(2)}). Ajuste los montos divididos.`
             ));
         }
 
@@ -123,10 +129,16 @@ export class PagosService {
         const totalCuenta = parseFloat(cuenta.total as any);
         const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
 
-        // REQUERIR que el pago cubra el total de la cuenta
-        if (sumaPagos < totalCuenta - 0.001) {
+        // REQUERIR que el pago cubra exactamente el total de la cuenta
+        if (sumaPagos < totalCuenta - 0.01) {
             return err(new BadRequestError(
                 `El monto total abonado ($${sumaPagos.toFixed(2)}) no cubre el saldo total de la mesa ($${totalCuenta.toFixed(2)}).`
+            ));
+        }
+
+        if (sumaPagos > totalCuenta + 0.05) {
+            return err(new BadRequestError(
+                `El monto total abonado ($${sumaPagos.toFixed(2)}) excede el saldo total de la mesa ($${totalCuenta.toFixed(2)}). Ajuste los montos divididos.`
             ));
         }
 
