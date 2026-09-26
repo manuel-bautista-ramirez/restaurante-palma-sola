@@ -80,10 +80,10 @@ export default function Navbar() {
   return (
     <header className="bg-slate-900/95 backdrop-blur-xl border-b border-slate-800 text-white shadow-xl sticky top-0 z-50 transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
+        <div className="flex justify-between items-center h-16 gap-3">
           {/* Logo y Nombre */}
-          <Link href="/mesas" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-xl overflow-hidden bg-slate-800 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
+          <Link href="/mesas" className="flex items-center gap-2 group shrink min-w-0">
+            <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-xl overflow-hidden bg-slate-800 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0">
               <Image
                 src="/wallpapers/logo.jpg"
                 alt="Logo Restaurant Palma Sola"
@@ -93,8 +93,8 @@ export default function Navbar() {
                 style={{ width: 'auto', height: 'auto' }}
               />
             </div>
-            <div className="hidden sm:block">
-              <span className="font-extrabold text-xs tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display">
+            <div className="block">
+              <span className="font-extrabold text-[7px] min-[360px]:text-[8px] sm:text-xs tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap block">
                 RESTAURANT PALMA SOLA
               </span>
             </div>
@@ -123,36 +123,39 @@ export default function Navbar() {
           </nav>
 
           {/* Estado en vivo + Usuario + Logout */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Indicador de WebSocket Online */}
-            <div className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-950/60 border border-emerald-600/40 text-emerald-400 text-[10px] font-semibold shadow-inner">
-              <span className="relative flex h-1.5 w-1.5">
+            <div 
+              className="flex items-center justify-center gap-1 sm:px-2 sm:py-1 rounded-full sm:bg-emerald-950/60 sm:border sm:border-emerald-600/40 text-emerald-400 text-[10px] font-semibold sm:shadow-inner"
+              title="Sistema Conectado"
+            >
+              <span className="relative flex h-2 w-2 sm:h-1.5 sm:w-1.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 sm:h-1.5 sm:w-1.5 bg-emerald-500"></span>
               </span>
-              <Icon icon="solar:wi-fi-bold" className="w-3 h-3 text-emerald-400" />
+              <Icon icon="solar:wi-fi-bold" className="block w-3 h-3 text-emerald-400" />
             </div>
 
             {/* Perfil */}
             {mounted && user && (
-              <div className="flex items-center gap-1.5 pl-2 border-l border-slate-800">
-                <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700">
+              <div className="flex items-center gap-1.5 sm:gap-2 pl-2 sm:pl-3 border-l border-slate-800">
+                <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0">
                   <Icon icon="solar:user-bold" className="w-3.5 h-3.5 text-slate-300" />
                 </div>
-                <div className="text-right hidden lg:block">
-                  <p className="text-[10px] font-bold text-slate-200 leading-tight">
-                    {user.nombre}
+                <div className="flex flex-col justify-center">
+                  <p className="text-[10px] font-bold text-slate-200 leading-tight truncate max-w-20 sm:max-w-32.5 md:max-w-40 lg:max-w-50">
+                    {user.nombre.replace(/\s*\([^)]*\)/g, '')}
                   </p>
-                  <p className="text-[9px] uppercase font-extrabold text-emerald-400 tracking-wider">
+                  <p className="text-[8px] uppercase font-extrabold text-emerald-400 tracking-wider mt-0.5">
                     {user.rol}
                   </p>
                 </div>
                 <button
                   onClick={handleLogout}
                   title="Cerrar sesión"
-                  className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800/80 rounded-lg transition-all cursor-pointer"
+                  className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800/80 rounded-lg transition-all cursor-pointer shrink-0 ml-1"
                 >
-                  <Icon icon="solar:logout-2-bold" className="w-3.5 h-3.5" />
+                  <Icon icon="solar:logout-2-bold" className="w-4 h-4" />
                 </button>
               </div>
             )}
