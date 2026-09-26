@@ -385,9 +385,30 @@ export default function CajaPage() {
       });
 
       setTicketFinal({
-        cuenta: cuenta,
+        id: cuenta.cuenta_id,
+        folio: `TKT-${String(cuenta.cuenta_id).padStart(5, '0')}`,
+        mesa_id: cuenta.mesa_id,
+        mesa_numero: cuenta.mesa_numero,
+        pedido_ids: cuenta.pedido_ids || '',
+        subtotal: Number(cuenta.subtotal || cuenta.total),
+        descuento: Number(cuenta.descuento || 0),
+        total: Number(cuenta.total),
+        estado: 'pagada',
+        fecha_apertura: new Date().toISOString(),
+        fecha_cierre: new Date().toISOString(),
+        mesero_nombre: cuenta.mesero_nombre || 'Mesero',
+        cajero_nombre: user?.nombre || 'Cajero',
         pagos: [],
-        fecha: new Date().toLocaleString(),
+        items: (cuenta.items || []).map((it) => ({
+          id: it.id,
+          pedido_id: 0,
+          producto_id: it.id,
+          producto_nombre: it.producto_nombre,
+          cantidad: it.cantidad,
+          precio_unitario: it.precio_unitario,
+          subtotal: it.cantidad * it.precio_unitario,
+          observaciones: it.observaciones || null,
+        })),
       });
       cargarCuentas();
     } catch (err: any) {
