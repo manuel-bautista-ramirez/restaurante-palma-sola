@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
 import TicketTermicoModal from '@/components/ui/TicketTermicoModal';
 import { api, VentaTicket, VentasResumen, FiltrosVentas } from '@/services/api';
 import { useSocketCaja } from '@/services/useSocketCaja';
@@ -433,6 +434,8 @@ export default function VentasPage() {
           onClose={() => setTicketSeleccionado(null)}
         />
       )}
+
+      <Footer />
     </div>
   );
 }

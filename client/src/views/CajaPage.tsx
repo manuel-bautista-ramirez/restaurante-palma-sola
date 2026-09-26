@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
 import TicketTermicoModal from '@/components/ui/TicketTermicoModal';
 import { api, type ItemPagoInput, type VentaTicket } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
@@ -1005,6 +1006,8 @@ export default function CajaPage() {
           </div>
         </div>
       )}
+
+      <Footer />
     </div>
   );
 }

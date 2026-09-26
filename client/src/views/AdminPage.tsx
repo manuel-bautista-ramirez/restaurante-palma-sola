@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
+import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { api, type AdminUser, type UserInfo } from '@/services/api';
 
@@ -64,8 +66,10 @@ function AdminPageContent() {
 	};
 
 	return (
-		<main className="min-h-screen bg-slate-950 text-white px-4 py-6 sm:px-6 lg:px-8">
-			<div className="max-w-7xl mx-auto space-y-5">
+		<div className="min-h-screen bg-slate-950 text-white flex flex-col">
+			<Navbar />
+			<main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+				<div className="max-w-7xl mx-auto space-y-5">
 				<header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
 					<div><p className="text-xs uppercase tracking-[0.2em] text-emerald-400 font-bold">Centro de control</p><h1 className="text-2xl font-black">Administración</h1><p className="text-sm text-slate-400">Usuarios, permisos, sistema y datos del restaurante.</p></div>
 					<button onClick={() => { void loadUsers(); void loadHealth(); }} className="self-start rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-300 hover:bg-slate-800"><Icon icon="solar:refresh-bold" className="inline mr-1" />Actualizar</button>
@@ -87,8 +91,10 @@ function AdminPageContent() {
 				{tab === 'sistema' && <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[['API', health?.status || 'Consultando...', 'solar:server-square-bold'], ['Base de datos', health?.database || 'Consultando...', 'solar:database-bold'], ['WebSocket', health?.websocket || 'Consultando...', 'solar:bolt-bold'], ['Entorno', health?.environment || 'Consultando...', 'solar:code-bold']].map(([label, value, icon]) => <div key={label} className="rounded-xl border border-slate-800 bg-slate-900/70 p-5"><Icon icon={icon} className="mb-4 text-emerald-400 text-2xl" /><p className="text-xs text-slate-500">{label}</p><p className="mt-1 font-bold capitalize">{value}</p></div>)}</section>}
 
 				{tab === 'restaurante' && <form onSubmit={saveSettings} className="max-w-2xl rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4"><div><h2 className="font-bold">Configuración del restaurante</h2><p className="text-xs text-slate-400">Estos datos se guardan localmente en este navegador.</p></div>{[['nombre', 'Nombre comercial'], ['telefono', 'Teléfono'], ['direccion', 'Dirección'], ['horario', 'Horario de atención']].map(([field, label]) => <label key={field} className="block text-xs text-slate-400">{label}<input value={restaurant[field as keyof typeof restaurant]} onChange={(event) => setRestaurant({ ...restaurant, [field]: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" /></label>)}<button className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold hover:bg-emerald-500">Guardar configuración</button></form>}
-			</div>
-		</main>
+				</div>
+			</main>
+			<Footer />
+		</div>
 	);
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
 import { api, type InventarioItem, type MovimientoInventario } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
 import { Icon } from '@iconify/react';
@@ -182,10 +183,10 @@ export default function InventarioPage() {
   };
 
   return (
-    <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-3 overflow-y-auto overflow-x-hidden">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-4 lg:p-6">
         {/* Header */}
         <div className="mb-3 lg:mb-4">
           <h1 className="text-lg lg:text-xl font-black text-white font-display mb-0.5">Gestión de Inventario</h1>
@@ -403,7 +404,7 @@ export default function InventarioPage() {
             )}
           </div>
         )}
-      </div>
+      </main>
 
       {/* Modal Restock */}
       {modalRestock && (
@@ -544,6 +545,8 @@ export default function InventarioPage() {
           </div>
         </div>
       )}
+
+      <Footer />
     </div>
   );
 }

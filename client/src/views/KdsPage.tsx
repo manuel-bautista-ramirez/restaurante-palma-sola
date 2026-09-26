@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
 import { api, type Pedido } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { useToastStore } from '@/stores/toastStore';
@@ -644,6 +645,8 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
           )
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }

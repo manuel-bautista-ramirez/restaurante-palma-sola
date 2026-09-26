@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
 import { api, type Producto, type Pedido } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { useAuthStore } from '@/stores/authStore';
@@ -1108,6 +1109,8 @@ export default function ComanderoPage() {
           </div>
         </div>
       )}
+
+      <Footer />
     </div>
   );
 }
