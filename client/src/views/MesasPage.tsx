@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
 import { useTableStore } from '@/stores/tableStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -759,6 +760,8 @@ export default function MesasPage() {
           </div>
         )}
       </main>
+
+      <Footer />
 
       {/* MODAL DETALLADO DE MESA: MUESTRA QUÉ PIDIERON Y PERMITE SERVIR */}
       {modalMesa && (() => {
