@@ -141,6 +141,15 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         }
     });
 
+    // Cuando se elimina un item de un pedido antes de prepararlo
+    eventBus.onEvent('item:eliminado', (data: any) => {
+        console.log('📡 Evento item:eliminado emitido por socket:', data);
+        const salaArea = data.area === 'cocina' ? 'cocinero' : 'barman';
+        io.to(salaArea).emit('item_eliminado', data);
+        io.emit('item_estado_actualizado', { ...data, estado: 'eliminado' });
+        io.emit('comanda_creada', data);
+    });
+
     // 3. Cuando cambia el estado de una mesa
     eventBus.onEvent('mesa:estado_cambiado', (data: any) => {
         io.emit('estado_mesa_actualizado', data);

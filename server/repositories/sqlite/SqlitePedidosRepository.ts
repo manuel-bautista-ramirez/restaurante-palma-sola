@@ -288,6 +288,91 @@ export class SqlitePedidosRepository implements IPedidosRepository {
         return true;
     }
 
+    async eliminarItem(pedidoId: number, itemId: number): Promise<{ success: boolean; pedidoCancelado: boolean; mesa_id: number; liberarMesa: boolean }> {
+        const itemRows = await db.query('SELECT * FROM detalle_pedido WHERE id = ? AND pedido_id = ?', [itemId, pedidoId]);
+        if (itemRows.length === 0) {
+            throw new NotFoundError(`El ítem #${itemId} no existe en el pedido #${pedidoId}.`);
+        }
+
+        const item = itemRows[0];
+        if (item.estado_item !== 'pendiente') {
+            throw new BadRequestError(`No se puede eliminar el producto porque ya se encuentra en estado '${item.estado_item}' (solo se puede eliminar antes de iniciar su preparación).`);
+        }
+
+        const pedRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [pedidoId]);
+        if (pedRows.length === 0) {
+            throw new NotFoundError(`El pedido #${pedidoId} no existe.`);
+        }
+        const pedido = pedRows[0];
+
+        // Eliminar el ítem de detalle_pedido
+        await db.query('DELETE FROM detalle_pedido WHERE id = ?', [itemId]);
+
+        // Verificar cuántos ítems quedan en este pedido
+        const restantes = await db.query(
+            'SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ?',
+            [pedidoId]
+        );
+        const quedanItems = Number(restantes[0]?.total || 0) > 0;
+        let pedidoCancelado = false;
+
+        if (!quedanItems) {
+            await db.query("UPDATE pedidos SET estado = 'cancelado' WHERE id = ?", [pedidoId]);
+            pedidoCancelado = true;
+        }
+
+        // Recalcular cuentas abiertas de la mesa
+        const cuentasAbiertas = await db.query(
+            "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+            [pedido.mesa_id]
+        );
+
+        for (const c of cuentasAbiertas) {
+            const rawIds = c.pedido_ids
+                ? c.pedido_ids.split(',').map((x: string) => x.trim()).filter(Boolean)
+                : (c.pedido_id ? [c.pedido_id.toString()] : []);
+
+            if (rawIds.length === 0) {
+                await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
+                continue;
+            }
+
+            const activePedidos = await db.query(
+                `SELECT id FROM pedidos WHERE id IN (${rawIds.map(() => '?').join(',')}) AND estado != 'cancelado'`,
+                rawIds.map(Number)
+            );
+            const validIds = activePedidos.map((p: any) => p.id);
+
+            if (validIds.length === 0) {
+                await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
+            } else {
+                const itemSums = await db.query(
+                    `SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (${validIds.map(() => '?').join(',')})`,
+                    validIds
+                );
+                const newSubtotal = Number(itemSums[0]?.subtotal || 0);
+                const newTotal = Math.max(0, newSubtotal - Number(c.descuento || 0));
+                await db.query(
+                    "UPDATE cuentas SET pedido_ids = ?, subtotal = ?, total = ? WHERE id = ?",
+                    [validIds.join(','), newSubtotal, newTotal, c.id]
+                );
+            }
+        }
+
+        // Verificar si quedan otros pedidos activos en la mesa
+        const otrosPedidos = await db.query(
+            "SELECT id FROM pedidos WHERE mesa_id = ? AND estado != 'cancelado'",
+            [pedido.mesa_id]
+        );
+
+        const liberarMesa = otrosPedidos.length === 0;
+        if (liberarMesa) {
+            await db.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [pedido.mesa_id]);
+        }
+
+        return { success: true, pedidoCancelado, mesa_id: pedido.mesa_id, liberarMesa };
+    }
+
     async cancelar(id: number): Promise<{ success: boolean; mesa_id: number; liberarMesa: boolean }> {
         const pedidoRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [id]);
         if (pedidoRows.length === 0) {

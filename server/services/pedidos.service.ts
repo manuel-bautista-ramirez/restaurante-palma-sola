@@ -176,6 +176,62 @@ export class PedidosService {
         });
     }
 
+    async eliminarItem(pedidoId: number, itemId: number): Promise<Result<{
+        success: boolean;
+        message: string;
+        pedidoCancelado: boolean;
+        mesa_id: number;
+        liberarMesa: boolean;
+    }, AppError>> {
+        try {
+            const pedido = await this.pedidosRepo.findById(pedidoId);
+            if (!pedido) {
+                return err(new NotFoundError(`El pedido #${pedidoId} no existe.`));
+            }
+
+            const item = (pedido.items || []).find(i => i.id === itemId);
+            if (!item) {
+                return err(new NotFoundError(`El ítem #${itemId} no pertenece al pedido #${pedidoId}.`));
+            }
+
+            if (item.estado_item !== 'pendiente') {
+                return err(new BadRequestError(`No se puede eliminar el producto "${item.producto_nombre}" porque ya se encuentra en estado '${item.estado_item}' (solo se puede eliminar antes de iniciar su preparación).`));
+            }
+
+            const resultado = await this.pedidosRepo.eliminarItem(pedidoId, itemId);
+
+            // Emitir evento de ítem eliminado para actualizar KDS y comanderos
+            eventBus.emitEvent('item:eliminado', {
+                pedidoId,
+                itemId,
+                mesaId: resultado.mesa_id,
+                mesaNumero: pedido.mesa_numero,
+                productoNombre: item.producto_nombre,
+                area: item.area
+            });
+
+            if (resultado.liberarMesa) {
+                eventBus.emitEvent('mesa:estado_cambiado', {
+                    mesaId: resultado.mesa_id,
+                    estado: 'disponible'
+                });
+            }
+
+            eventBus.emitEvent('comanda_creada', {
+                pedido_id: pedidoId,
+                mesa_id: resultado.mesa_id
+            });
+
+            return ok({
+                success: true,
+                message: `"${item.producto_nombre}" eliminado del pedido.`,
+                ...resultado
+            });
+        } catch (elimErr: any) {
+            return err(elimErr instanceof AppError ? elimErr : new BadRequestError(elimErr.message));
+        }
+    }
+
     async cancelar(id: number): Promise<Result<{ success: boolean; message: string }, AppError>> {
         try {
             const resultado = await this.pedidosRepo.cancelar(id);

@@ -443,6 +443,16 @@ export const api = {
     }
   },
 
+  async eliminarItemPedido(pedidoId: number, itemId: number): Promise<any> {
+    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al eliminar el producto del pedido');
+    return data;
+  },
+
   async cancelarPedido(pedidoId: number): Promise<any> {
     const response = await fetch(`${API_URL}/pedidos/${pedidoId}/cancelar`, {
       method: 'PATCH',

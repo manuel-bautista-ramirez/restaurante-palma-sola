@@ -291,6 +291,30 @@ export default function ComanderoPage() {
     }
   };
 
+  const handleEliminarItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
+    if (!confirm(`¿Deseas eliminar "${nombreProducto || 'este producto'}" de la comanda? Esta acción solo es posible antes de que empiece a prepararse.`)) {
+      return;
+    }
+
+    try {
+      const res = await api.eliminarItemPedido(pedidoId, itemId);
+      addToast({
+        title: 'Platillo Eliminado 🗑️',
+        description: res.message || `${nombreProducto || 'Platillo'} eliminado de la comanda`,
+        type: 'info',
+        duration: 3500,
+      });
+      await cargarPedidoActivo();
+    } catch (err: any) {
+      addToast({
+        title: 'No se pudo eliminar',
+        description: err.message || 'El platillo ya se encuentra en preparación en cocina',
+        type: 'warning',
+        duration: 4500,
+      });
+    }
+  };
+
   const handleCancelarPedido = async (pedidoId: number) => {
     if (!confirm('¿Estás seguro de cancelar este pedido completo? Esta acción no se puede deshacer.')) {
       return;
@@ -933,15 +957,31 @@ export default function ComanderoPage() {
                               Entregado
                             </span>
                           ) : item.estado_item === 'en_preparacion' ? (
-                            <span className="px-2 py-0.5 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-800/60 text-[10px] font-extrabold flex items-center gap-1">
-                              <Icon icon="solar:fire-bold" className="w-3 h-3" />
-                              Preparando
-                            </span>
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="px-2 py-0.5 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-800/60 text-[10px] font-extrabold flex items-center gap-1">
+                                <Icon icon="solar:fire-bold" className="w-3 h-3" />
+                                Preparando
+                              </span>
+                              <span className="text-[9px] text-slate-500 font-bold flex items-center gap-0.5" title="No se puede eliminar porque ya está en preparación en cocina/bar">
+                                <Icon icon="solar:lock-keyhole-bold" className="w-3 h-3 text-slate-500" />
+                                En cocina
+                              </span>
+                            </div>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-lg bg-blue-950/60 text-blue-300 border border-blue-800/60 text-[10px] font-extrabold flex items-center gap-1">
-                              <Icon icon="solar:notes-bold" className="w-3 h-3" />
-                              Pedido
-                            </span>
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="px-2 py-0.5 rounded-lg bg-blue-950/60 text-blue-300 border border-blue-800/60 text-[10px] font-extrabold flex items-center gap-1">
+                                <Icon icon="solar:notes-bold" className="w-3 h-3" />
+                                Pendiente
+                              </span>
+                              <button
+                                onClick={() => pedidoActivo && handleEliminarItem(pedidoActivo.id, item.id, item.producto_nombre)}
+                                className="py-1 px-2.5 bg-rose-950/60 hover:bg-rose-900/80 border border-rose-600/40 text-rose-300 hover:text-white font-bold text-[10px] rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm"
+                                title="Eliminar platillo antes de que comience su preparación"
+                              >
+                                <Icon icon="solar:trash-bin-trash-bold" className="w-3.5 h-3.5 text-rose-400" />
+                                <span>Eliminar</span>
+                              </button>
+                            </div>
                           )}
                         </div>
                       </div>
