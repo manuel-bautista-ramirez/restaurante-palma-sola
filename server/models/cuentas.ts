@@ -48,16 +48,40 @@ export const cuentasModel = {
                 } else {
                     // Actualizar cuenta existente agregando el nuevo pedido_id
                     const cuenta = existente[0];
-                    const pedidoIds = cuenta.pedido_ids ? cuenta.pedido_ids.split(',').map(Number) : [];
+                    let pedidoIds = cuenta.pedido_ids ? cuenta.pedido_ids.split(',').map(Number) : [];
                     if (!pedidoIds.includes(ped.pedido_id)) {
                         pedidoIds.push(ped.pedido_id);
                     }
 
+                    // Si habían cuentas secundarias abiertas para la misma mesa, fusionar sus pedido_ids
+                    if (existente.length > 1) {
+                        for (const extra of existente.slice(1)) {
+                            const extraPeds = extra.pedido_ids ? extra.pedido_ids.split(',').map(Number) : (extra.pedido_id ? [extra.pedido_id] : []);
+                            for (const p of extraPeds) {
+                                if (!pedidoIds.includes(p)) pedidoIds.push(p);
+                            }
+                        }
+                        const extraIds = existente.slice(1).map((e: any) => e.id);
+                        if (isSqlite) {
+                            await db.query(`DELETE FROM cuentas WHERE id IN (${extraIds.map(() => '?').join(',')})`, extraIds);
+                        } else {
+                            await db.query('DELETE FROM cuentas WHERE id IN (?)', [extraIds]);
+                        }
+                    }
+
                     // Recalcular total sumando todos los pedidos de la mesa
-                    const allPedidos = await db.query<RowDataPacket[]>(
-                        'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
-                        [pedidoIds]
-                    );
+                    let allPedidos;
+                    if (isSqlite) {
+                        allPedidos = await db.query<RowDataPacket[]>(
+                            `SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (${pedidoIds.map(() => '?').join(',')})`,
+                            pedidoIds
+                        );
+                    } else {
+                        allPedidos = await db.query<RowDataPacket[]>(
+                            'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
+                            [pedidoIds]
+                        );
+                    }
                     const newSubtotal = Number(allPedidos[0]?.subtotal || 0);
                     const desc = Number(cuenta.descuento || 0);
                     const total = Math.max(0, newSubtotal - desc);
@@ -72,19 +96,19 @@ export const cuentasModel = {
             console.error('Error sincronizando cuentas activas:', syncErr.message);
         }
 
-        // Consolidar cuentas por mesa_id - una sola cuenta por mesa con todos los pedidos
+        // Obtener cuentas activas (una por mesa)
         const rows = await db.query<RowDataPacket[]>(`
             SELECT
                 c.mesa_id,
                 m.numero AS mesa_numero,
-                MIN(c.id) AS cuenta_id,
-                SUM(c.subtotal) AS subtotal,
-                SUM(c.descuento) AS descuento,
-                SUM(c.total) AS total,
-                MIN(c.estado) AS estado,
-                ${isSqlite ? "group_concat(DISTINCT c.pedido_ids)" : "GROUP_CONCAT(DISTINCT c.pedido_ids)"} AS pedido_ids,
-                MAX(u.nombre) AS mesero_nombre,
-                MAX(u2.nombre) AS cajero_nombre
+                c.id AS cuenta_id,
+                c.subtotal AS subtotal,
+                c.descuento AS descuento,
+                c.total AS total,
+                c.estado AS estado,
+                c.pedido_ids AS pedido_ids,
+                u.nombre AS mesero_nombre,
+                u2.nombre AS cajero_nombre
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
             LEFT JOIN usuarios u ON c.mesero_id = u.id
@@ -95,11 +119,10 @@ export const cuentasModel = {
                   OR EXISTS (
                       SELECT 1
                       FROM detalle_pedido dp
-                      WHERE ',' || c.pedido_ids || ',' LIKE '%,' || dp.pedido_id || ',%'
+                      WHERE (',' || c.pedido_ids || ',' LIKE '%,' || dp.pedido_id || ',%' OR c.pedido_id = dp.pedido_id)
                         AND dp.estado_item = 'entregado'
                   )
               )
-            GROUP BY c.mesa_id, m.numero
             ORDER BY c.mesa_id ASC
         `);
 

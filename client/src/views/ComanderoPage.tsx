@@ -5,6 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import { api, type Producto, type Pedido } from '@/services/api';
 import { socketService } from '@/services/socket';
+import { useAuthStore } from '@/stores/authStore';
+import { useTableStore } from '@/stores/tableStore';
 import { useCartStore } from '@/stores/cartStore';
 import { useToastStore } from '@/stores/toastStore';
 import { Icon } from '@iconify/react';
@@ -43,8 +45,9 @@ export default function ComanderoPage() {
   const [notaTexto, setNotaTexto] = useState('');
   const [editandoItem, setEditandoItem] = useState<number | null>(null);
 
-  // Usuario actual para verificar rol de administrador
-  const [user, setUser] = useState<any>(null);
+  // Usuario actual y estado de mesas atendidas
+  const { user } = useAuthStore();
+  const { mesasAtendidas, setMesasAtendidas } = useTableStore();
 
   const {
     items,
@@ -82,12 +85,23 @@ export default function ComanderoPage() {
         duration: 3000,
       });
     }
-  }, [mesaId]);
+  }, [mesaId, addToast]);
 
   useEffect(() => {
     if (mesaId) {
-      setMesaId(Number(mesaId));
+      const numMesa = Number(mesaId);
+      setMesaId(numMesa);
+
+      // Notificar a todos los meseros que este mesero empezó a atender la mesa
+      if (user?.id) {
+        socketService.emit('mesa:iniciar_atencion', {
+          mesaId: numMesa,
+          meseroId: user.id,
+          meseroNombre: user.nombre || 'Mesero',
+        });
+      }
     }
+
     const fetchProductos = async () => {
       try {
         const data = await api.getProductos();
@@ -107,12 +121,6 @@ export default function ComanderoPage() {
     fetchProductos();
     cargarPedidoActivo();
 
-    // Cargar usuario actual
-    const userStr = localStorage.getItem('user');
-    if (userStr) {
-      setUser(JSON.parse(userStr));
-    }
-
     const handleUpdate = (data?: any) => {
       // Solo actualizar cuando el estado es relevante para el mesero (listo o entregado)
       // No actualizar cuando está en preparación o servido en cocina
@@ -127,18 +135,30 @@ export default function ComanderoPage() {
       }
     };
 
+    const handleMesasAtendidas = (list: any[]) => {
+      if (Array.isArray(list)) {
+        setMesasAtendidas(list);
+      }
+    };
+
     socketService.on('item_estado_actualizado', handleUpdate);
     socketService.on('comanda_creada', handleUpdate);
     socketService.on('estado_mesa_actualizado', handleUpdate);
     socketService.on('pago_procesado', handlePago);
+    socketService.on('mesas_atendidas_actualizadas', handleMesasAtendidas);
 
     return () => {
+      // Al salir de la vista de comanda, liberar la mesa para que otros meseros puedan usarla
+      if (mesaId) {
+        socketService.emit('mesa:terminar_atencion', { mesaId: Number(mesaId) });
+      }
       socketService.off('item_estado_actualizado', handleUpdate);
       socketService.off('comanda_creada', handleUpdate);
       socketService.off('estado_mesa_actualizado', handleUpdate);
       socketService.off('pago_procesado', handlePago);
+      socketService.off('mesas_atendidas_actualizadas', handleMesasAtendidas);
     };
-  }, [mesaId, setMesaId, cargarPedidoActivo]);
+  }, [mesaId, user, setMesaId, cargarPedidoActivo, addToast, setMesasAtendidas]);
 
   const categoriasDisponibles = ['todos', ...new Set(productos.map((p) => p.categoria_id.toString()))];
 
@@ -326,6 +346,9 @@ export default function ComanderoPage() {
 
       clearCart();
       await cargarPedidoActivo();
+      if (mesaId) {
+        socketService.emit('mesa:terminar_atencion', { mesaId: Number(mesaId) });
+      }
       router.push('/mesas');
     } catch (err: any) {
       setErrorEnvio(err.message || 'Error al enviar comanda.');
@@ -334,6 +357,11 @@ export default function ComanderoPage() {
     }
   };
 
+  const numMesa = Number(mesaId);
+  const otraAtencion = mesasAtendidas.find(
+    (a) => a.mesaId === numMesa && a.meseroId !== user?.id && user?.rol === 'mesero'
+  );
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar />
@@ -341,10 +369,35 @@ export default function ComanderoPage() {
       <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 flex flex-col lg:flex-row gap-6">
         {/* Catálogo de Productos */}
         <div className="flex-1 flex flex-col min-w-0">
+          {otraAtencion && (
+            <div className="mb-4 p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center justify-between gap-3 text-xs font-semibold shadow-lg">
+              <div className="flex items-center gap-2.5">
+                <Icon icon="solar:shield-warning-bold" className="w-5 h-5 text-amber-400 shrink-0 animate-bounce" />
+                <span>
+                  <strong>Aviso de concurrencia:</strong> La Mesa #{mesaId} está siendo atendida en este momento por <strong>{otraAtencion.meseroNombre}</strong>.
+                </span>
+              </div>
+              <button
+                onClick={() => {
+                  socketService.emit('mesa:terminar_atencion', { mesaId: numMesa });
+                  router.push('/mesas');
+                }}
+                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition cursor-pointer shrink-0"
+              >
+                Volver a Mesas
+              </button>
+            </div>
+          )}
+
           {/* Cabecera con botón de retorno y Mesa activa */}
           <div className="flex items-center justify-between gap-4 mb-4">
             <button
-              onClick={() => router.push('/mesas')}
+              onClick={() => {
+                if (mesaId) {
+                  socketService.emit('mesa:terminar_atencion', { mesaId: Number(mesaId) });
+                }
+                router.push('/mesas');
+              }}
               className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-bold transition cursor-pointer"
             >
               <Icon icon="solar:arrow-left-bold" className="w-4 h-4" />

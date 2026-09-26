@@ -162,6 +162,30 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     });
 
     // ==========================================
+    // ==========================================
+    // CONTROL DE MESAS ATENDIDAS EN TIEMPO REAL
+    // ==========================================
+    interface MesaAtendidaInfo {
+        mesaId: number;
+        meseroId: number;
+        meseroNombre: string;
+        socketId: string;
+        iniciadoEn: string;
+    }
+
+    const mesasAtendidas = new Map<number, MesaAtendidaInfo>();
+
+    const emitirMesasAtendidas = () => {
+        const lista = Array.from(mesasAtendidas.values()).map(m => ({
+            mesaId: m.mesaId,
+            meseroId: m.meseroId,
+            meseroNombre: m.meseroNombre,
+            iniciadoEn: m.iniciadoEn
+        }));
+        io.emit('mesas_atendidas_actualizadas', lista);
+    };
+
+    // ==========================================
     // CONEXIONES DE CLIENTES
     // ==========================================
 
@@ -175,6 +199,52 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             socketId: socket.id,
             message: 'Conexión WebSocket establecida correctamente.',
             timestamp: new Date().toISOString()
+        });
+
+        // Enviar estado actual de mesas que están siendo atendidas
+        socket.emit('mesas_atendidas_actualizadas', Array.from(mesasAtendidas.values()).map(m => ({
+            mesaId: m.mesaId,
+            meseroId: m.meseroId,
+            meseroNombre: m.meseroNombre,
+            iniciadoEn: m.iniciadoEn
+        })));
+
+        // Solicitar lista activa de mesas atendidas
+        socket.on('obtener_mesas_atendidas', () => {
+            socket.emit('mesas_atendidas_actualizadas', Array.from(mesasAtendidas.values()).map(m => ({
+                mesaId: m.mesaId,
+                meseroId: m.meseroId,
+                meseroNombre: m.meseroNombre,
+                iniciadoEn: m.iniciadoEn
+            })));
+        });
+
+        // Un mesero entra a la comanda de una mesa
+        socket.on('mesa:iniciar_atencion', (data: { mesaId: number; meseroId: number; meseroNombre: string }) => {
+            if (!data || !data.mesaId) return;
+            const mesaId = Number(data.mesaId);
+            console.log(`🔒 Mesero "${data.meseroNombre}" (#${data.meseroId}) comenzó a atender la Mesa #${mesaId}`);
+            
+            mesasAtendidas.set(mesaId, {
+                mesaId,
+                meseroId: Number(data.meseroId),
+                meseroNombre: data.meseroNombre || 'Mesero',
+                socketId: socket.id,
+                iniciadoEn: new Date().toISOString()
+            });
+
+            emitirMesasAtendidas();
+        });
+
+        // Un mesero sale de la comanda o termina el pedido
+        socket.on('mesa:terminar_atencion', (data: { mesaId: number }) => {
+            if (!data || !data.mesaId) return;
+            const mesaId = Number(data.mesaId);
+            if (mesasAtendidas.has(mesaId)) {
+                console.log(`🔓 Mesa #${mesaId} liberada de atención`);
+                mesasAtendidas.delete(mesaId);
+                emitirMesasAtendidas();
+            }
         });
 
         // Unirse a una sala según el rol
@@ -193,9 +263,20 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             }
         });
 
-        // Desconexión
+        // Desconexión: liberar todas las mesas que este socket estaba atendiendo
         socket.on('disconnect', () => {
             console.log(`🔌 Cliente desconectado: ${socket.id}`);
+            let huboCambios = false;
+            for (const [mesaId, info] of mesasAtendidas.entries()) {
+                if (info.socketId === socket.id) {
+                    console.log(`🔓 Liberando Mesa #${mesaId} por desconexión de socket ${socket.id}`);
+                    mesasAtendidas.delete(mesaId);
+                    huboCambios = true;
+                }
+            }
+            if (huboCambios) {
+                emitirMesasAtendidas();
+            }
         });
     });
 

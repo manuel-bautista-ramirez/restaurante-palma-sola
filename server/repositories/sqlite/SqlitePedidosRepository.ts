@@ -156,10 +156,45 @@ export class SqlitePedidosRepository implements IPedidosRepository {
             );
             const subtotal = Number(itemSumRows[0]?.subtotal || 0);
 
-            await conn.query(
-                "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, 0, ?, 'abierta')",
-                [mesa_id, pedidoId, subtotal, subtotal]
+            // Verificar si la mesa ya tiene una cuenta abierta
+            const existingCuentas = await conn.query(
+                "SELECT id, subtotal, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != 'pagada' ORDER BY id ASC",
+                [mesa_id]
             );
+
+            if (existingCuentas.length > 0) {
+                const mainCuenta = existingCuentas[0];
+                const pedidoIds = mainCuenta.pedido_ids ? mainCuenta.pedido_ids.split(',').map(Number) : [];
+                if (!pedidoIds.includes(pedidoId)) {
+                    pedidoIds.push(pedidoId);
+                }
+
+                const allItems = await conn.query(
+                    `SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (${pedidoIds.map(() => '?').join(',')})`,
+                    pedidoIds
+                );
+                const newSubtotal = Number(allItems[0]?.subtotal || 0);
+                const desc = Number(mainCuenta.descuento || 0);
+                const total = Math.max(0, newSubtotal - desc);
+
+                await conn.query(
+                    'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ? WHERE id = ?',
+                    [newSubtotal, total, pedidoIds.join(','), mainCuenta.id]
+                );
+
+                if (existingCuentas.length > 1) {
+                    const extraIds = existingCuentas.slice(1).map((c: any) => c.id);
+                    await conn.query(
+                        `DELETE FROM cuentas WHERE id IN (${extraIds.map(() => '?').join(',')})`,
+                        extraIds
+                    );
+                }
+            } else {
+                await conn.query(
+                    "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids) VALUES (?, ?, ?, 0, ?, 'abierta', ?)",
+                    [mesa_id, pedidoId, subtotal, subtotal, pedidoId.toString()]
+                );
+            }
 
             await conn.commit();
             return pedidoId;

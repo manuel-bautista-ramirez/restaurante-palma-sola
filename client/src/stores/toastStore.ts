@@ -16,7 +16,16 @@ interface ToastState {
   removeToast: (id: string) => void;
 }
 
+// Rate limiter de audio para evitar superposición cacofónica de timbres
+let lastChimeTime = 0;
+
 const playChime = (type: ToastType) => {
+  const now = Date.now();
+  if (now - lastChimeTime < 400) {
+    return;
+  }
+  lastChimeTime = now;
+
   try {
     const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
     const osc = audioCtx.createOscillator();
@@ -73,18 +82,50 @@ const playChime = (type: ToastType) => {
   }
 };
 
+// Historial reciente de toasts para deduplicación estricta
+const recentToastsMap = new Map<string, number>();
+
 export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
   addToast: (toast) => {
-    const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+    const fingerprint = `${toast.title.trim()}__${(toast.description || '').trim()}`;
+    const now = Date.now();
+    const lastSeen = recentToastsMap.get(fingerprint);
+
+    // Si ya se mostró una notificación exactamente igual en los últimos 2500ms, ignorar el duplicado
+    if (lastSeen && now - lastSeen < 2500) {
+      return;
+    }
+
+    recentToastsMap.set(fingerprint, now);
+
+    // Limpieza periódica del mapa de duplicados
+    if (recentToastsMap.size > 50) {
+      for (const [key, time] of recentToastsMap.entries()) {
+        if (now - time > 10000) {
+          recentToastsMap.delete(key);
+        }
+      }
+    }
+
+    const id = `${now}-${Math.random().toString(36).substring(2, 9)}`;
     const duration = toast.duration || 4500;
     const newItem: ToastItem = { ...toast, id, duration };
 
     playChime(toast.type);
 
-    set((state) => ({
-      toasts: [newItem, ...state.toasts.slice(0, 3)], // Mantener máximo 4 a la vez
-    }));
+    set((state) => {
+      // También verificar si ya está visible exactamente el mismo título
+      const yaVisible = state.toasts.some(
+        (t) => t.title === toast.title && t.description === toast.description
+      );
+      if (yaVisible) {
+        return state;
+      }
+      return {
+        toasts: [newItem, ...state.toasts.slice(0, 3)], // Mantener máximo 4 a la vez
+      };
+    });
 
     setTimeout(() => {
       set((state) => ({

@@ -147,12 +147,45 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                 'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
                 [pedidoId]
             );
-            const subtotal = Number(itemSumRows[0]?.subtotal || 0);
+            const subtotal = Number((itemSumRows as any[])[0]?.subtotal || 0);
 
-            await conn.query(
-                "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, 0, ?, 'abierta')",
-                [mesa_id, pedidoId, subtotal, subtotal]
+            // Verificar si la mesa ya tiene una cuenta abierta
+            const [existingCuentas] = await conn.query(
+                "SELECT id, subtotal, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != 'pagada' ORDER BY id ASC",
+                [mesa_id]
             );
+            const existingList = existingCuentas as any[];
+
+            if (existingList.length > 0) {
+                const mainCuenta = existingList[0];
+                const pedidoIds = mainCuenta.pedido_ids ? mainCuenta.pedido_ids.split(',').map(Number) : [];
+                if (!pedidoIds.includes(pedidoId)) {
+                    pedidoIds.push(pedidoId);
+                }
+
+                const [allItems] = await conn.query(
+                    'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
+                    [pedidoIds]
+                );
+                const newSubtotal = Number((allItems as any[])[0]?.subtotal || 0);
+                const desc = Number(mainCuenta.descuento || 0);
+                const total = Math.max(0, newSubtotal - desc);
+
+                await conn.query(
+                    'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ? WHERE id = ?',
+                    [newSubtotal, total, pedidoIds.join(','), mainCuenta.id]
+                );
+
+                if (existingList.length > 1) {
+                    const extraIds = existingList.slice(1).map(c => c.id);
+                    await conn.query('DELETE FROM cuentas WHERE id IN (?)', [extraIds]);
+                }
+            } else {
+                await conn.query(
+                    "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids) VALUES (?, ?, ?, 0, ?, 'abierta', ?)",
+                    [mesa_id, pedidoId, subtotal, subtotal, pedidoId.toString()]
+                );
+            }
 
             await conn.commit();
             return pedidoId;

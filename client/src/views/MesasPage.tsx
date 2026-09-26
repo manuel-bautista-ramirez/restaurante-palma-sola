@@ -63,7 +63,16 @@ const ESTADOS_CONFIG: Record<
 };
 
 export default function MesasPage() {
-  const { mesas, loading, loadMesas, updateMesaLocal, filtroEstado, setFiltroEstado } = useTableStore();
+  const {
+    mesas,
+    mesasAtendidas,
+    setMesasAtendidas,
+    loading,
+    loadMesas,
+    updateMesaLocal,
+    filtroEstado,
+    setFiltroEstado,
+  } = useTableStore();
   const { addToast } = useToastStore();
   const { user } = useAuthStore();
   const router = useRouter();
@@ -124,10 +133,18 @@ export default function MesasPage() {
       loadMesas();
     };
 
+    const handleMesasAtendidas = (list: any[]) => {
+      if (Array.isArray(list)) {
+        setMesasAtendidas(list);
+      }
+    };
+
+    socketService.emit('obtener_mesas_atendidas');
     socketService.on('estado_mesa_actualizado', handleMesaActualizada);
     socketService.on('pago_procesado', handlePagoProcesado);
     socketService.on('item_estado_actualizado', handleItemActualizado);
     socketService.on('comanda_creada', handleComandaCreada);
+    socketService.on('mesas_atendidas_actualizadas', handleMesasAtendidas);
 
     return () => {
       clearInterval(timerInterval);
@@ -135,8 +152,9 @@ export default function MesasPage() {
       socketService.off('pago_procesado', handlePagoProcesado);
       socketService.off('item_estado_actualizado', handleItemActualizado);
       socketService.off('comanda_creada', handleComandaCreada);
+      socketService.off('mesas_atendidas_actualizadas', handleMesasAtendidas);
     };
-  }, [loadMesas, updateMesaLocal, cargarPedidos]);
+  }, [loadMesas, updateMesaLocal, cargarPedidos, setMesasAtendidas]);
 
   const mesasFiltradas = mesas.filter((m) => {
     if (!m) return false;
@@ -497,11 +515,33 @@ export default function MesasPage() {
               const itemsEnEntregaMesa = (pedidoMesa?.items || []).filter((i) => i.estado_item === 'en_entrega');
               const totalItemsMesa = (pedidoMesa?.items || []).reduce((sum, i) => sum + i.cantidad, 0);
 
+              const atencion = mesasAtendidas.find((a) => a.mesaId === mesa.id);
+              const atendidaPorOtro = atencion && atencion.meseroId !== user?.id && user?.rol === 'mesero';
+              const atendidaPorMi = atencion && atencion.meseroId === user?.id;
+              const atendidaPorAdmin = atencion && user?.rol === 'administrador';
+
               return (
                 <div
                   key={mesa.id}
-                  className={`border ${config.bg} rounded-3xl p-4 shadow-lg backdrop-blur-md transition-all duration-200 flex flex-col justify-between min-h-52 cursor-pointer relative group hover:-translate-y-1`}
-                  onClick={() => setModalMesa(mesa)}
+                  className={`border ${
+                    atendidaPorOtro
+                      ? 'border-amber-500/60 bg-amber-950/20 shadow-amber-950/30'
+                      : config.bg
+                  } rounded-3xl p-4 shadow-lg backdrop-blur-md transition-all duration-200 flex flex-col justify-between min-h-52 ${
+                    atendidaPorOtro ? 'cursor-not-allowed opacity-85' : 'cursor-pointer hover:-translate-y-1'
+                  } relative group`}
+                  onClick={() => {
+                    if (atendidaPorOtro) {
+                      addToast({
+                        title: `Mesa #${mesa.numero} Deshabilitada`,
+                        description: `Esta mesa está siendo atendida en este momento por ${atencion.meseroNombre}.`,
+                        type: 'warning',
+                        duration: 3500,
+                      });
+                      return;
+                    }
+                    setModalMesa(mesa);
+                  }}
                 >
                   {/* Cabecera de Mesa */}
                   <div>
@@ -520,14 +560,42 @@ export default function MesasPage() {
                       </div>
                     </div>
 
-                    {/* Estado Visual */}
-                    <div className="mb-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold border ${config.badge}`}
-                      >
-                        <Icon icon={config.icon} className="w-3.5 h-3.5" />
-                        <span>{config.label}</span>
-                      </span>
+                    {/* Estado Visual y Badge de Atención por Socket */}
+                    <div className="mb-2 flex flex-col gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold border ${config.badge}`}
+                        >
+                          <Icon icon={config.icon} className="w-3.5 h-3.5" />
+                          <span>{config.label}</span>
+                        </span>
+                      </div>
+
+                      {atendidaPorOtro && (
+                        <div className="p-1.5 rounded-xl bg-amber-500/20 border border-amber-500/60 text-amber-300 text-[11px] font-black flex items-center justify-between gap-1 shadow-sm animate-pulse">
+                          <span className="flex items-center gap-1.5 truncate">
+                            <Icon icon="solar:lock-keyhole-bold" className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span className="truncate">Atiende: {atencion.meseroNombre}</span>
+                          </span>
+                          <span className="text-[9px] bg-amber-500/30 text-amber-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0">
+                            Bloqueada
+                          </span>
+                        </div>
+                      )}
+
+                      {atendidaPorMi && (
+                        <div className="p-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+                          <Icon icon="solar:user-check-bold" className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span className="truncate">Atendiendo tú</span>
+                        </div>
+                      )}
+
+                      {atendidaPorAdmin && (
+                        <div className="p-1.5 rounded-xl bg-purple-500/20 border border-purple-500/40 text-purple-300 text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+                          <Icon icon="solar:user-id-bold" className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                          <span className="truncate">Mesero: {atencion.meseroNombre}</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Alertas de Servicio para esta Mesa */}
@@ -600,17 +668,37 @@ export default function MesasPage() {
 
                   {/* Botones de Acción Rápida con Iconify */}
                   <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1.5 mt-auto">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        router.push(`/comanda/${mesa.id}`);
-                      }}
-                      className="flex-1 py-1.5 px-2 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 shadow-sm cursor-pointer"
-                      title="Tomar comanda"
-                    >
-                      <Icon icon="solar:pen-new-square-bold" className="w-3.5 h-3.5" />
-                      <span>Comanda</span>
-                    </button>
+                    {atendidaPorOtro ? (
+                      <button
+                        disabled
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addToast({
+                            title: `Mesa #${mesa.numero} Deshabilitada`,
+                            description: `Esta mesa está siendo atendida en este momento por ${atencion.meseroNombre}.`,
+                            type: 'warning',
+                            duration: 3500,
+                          });
+                        }}
+                        className="flex-1 py-1.5 px-2 bg-slate-900 text-slate-500 border border-slate-800 rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-not-allowed opacity-80"
+                        title={`Mesa bloqueada: ${atencion.meseroNombre} la está atendiendo`}
+                      >
+                        <Icon icon="solar:lock-keyhole-bold" className="w-3.5 h-3.5 text-amber-400" />
+                        <span>En Atención</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          router.push(`/comanda/${mesa.id}`);
+                        }}
+                        className="flex-1 py-1.5 px-2 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 shadow-sm cursor-pointer"
+                        title="Tomar comanda"
+                      >
+                        <Icon icon="solar:pen-new-square-bold" className="w-3.5 h-3.5" />
+                        <span>Comanda</span>
+                      </button>
+                    )}
 
                     {(mesa.estado === 'esperando_pago' || (pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0)) && (
                       <button
@@ -648,31 +736,45 @@ export default function MesasPage() {
       </main>
 
       {/* MODAL DETALLADO DE MESA: MUESTRA QUÉ PIDIERON Y PERMITE SERVIR */}
-      {modalMesa && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative text-white max-h-[90vh] flex flex-col">
-            {/* Cabecera del Modal */}
-            <div className="flex justify-between items-start mb-4 pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-black text-xl font-display">
-                  #{modalMesa.numero}
+      {modalMesa && (() => {
+        const atencionModal = mesasAtendidas.find((a) => a.mesaId === modalMesa.id);
+        const modalAtendidaPorOtro = atencionModal && atencionModal.meseroId !== user?.id && user?.rol === 'mesero';
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in">
+            <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative text-white max-h-[90vh] flex flex-col">
+              {/* Cabecera del Modal */}
+              <div className="flex justify-between items-start mb-4 pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-black text-xl font-display">
+                    #{modalMesa.numero}
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black font-display text-white">
+                      Mesa #{modalMesa.numero}
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Capacidad: {modalMesa.capacidad} personas • Estado: {ESTADOS_CONFIG[modalMesa.estado]?.label}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-black font-display text-white">
-                    Mesa #{modalMesa.numero}
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Capacidad: {modalMesa.capacidad} personas • Estado: {ESTADOS_CONFIG[modalMesa.estado]?.label}
-                  </p>
-                </div>
+                <button
+                  onClick={() => setModalMesa(null)}
+                  className="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition"
+                >
+                  <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                onClick={() => setModalMesa(null)}
-                className="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition"
-              >
-                <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
-              </button>
-            </div>
+
+              {/* Banner de Mesa Atendida en Modal */}
+              {modalAtendidaPorOtro && (
+                <div className="mb-3 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center gap-2.5 text-xs font-bold animate-pulse">
+                  <Icon icon="solar:lock-keyhole-bold" className="w-5 h-5 text-amber-400 shrink-0" />
+                  <span>
+                    Esta mesa está siendo atendida en este momento por <strong>{atencionModal.meseroNombre}</strong>.
+                  </span>
+                </div>
+              )}
 
             {/* SECCIÓN QUÉ PIDIERON (COMANDA ACTIVA) */}
             <div className="flex-1 overflow-y-auto pr-1 space-y-3 mb-4 scrollbar-thin">
@@ -819,13 +921,27 @@ export default function MesasPage() {
             {/* Acciones Rápidas */}
             <div className="space-y-2 pt-3 border-t border-slate-800">
               <button
+                disabled={!!modalAtendidaPorOtro}
                 onClick={() => {
+                  if (modalAtendidaPorOtro) {
+                    addToast({
+                      title: `Mesa #${modalMesa.numero} Deshabilitada`,
+                      description: `Esta mesa está siendo atendida en este momento por ${atencionModal.meseroNombre}.`,
+                      type: 'warning',
+                      duration: 3500,
+                    });
+                    return;
+                  }
                   router.push(`/comanda/${modalMesa.id}`);
                 }}
-                className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition cursor-pointer"
+                className={`w-full py-2.5 px-4 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition ${
+                  modalAtendidaPorOtro
+                    ? 'bg-slate-800 text-slate-500 border border-slate-700/60 cursor-not-allowed opacity-80'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20 cursor-pointer'
+                }`}
               >
-                <Icon icon="solar:pen-new-square-bold" className="w-4 h-4" />
-                Abrir / Agregar a Comanda
+                <Icon icon={modalAtendidaPorOtro ? 'solar:lock-keyhole-bold' : 'solar:pen-new-square-bold'} className="w-4 h-4 text-amber-400" />
+                <span>{modalAtendidaPorOtro ? `Mesa ocupada por ${atencionModal?.meseroNombre}` : 'Abrir / Agregar a Comanda'}</span>
               </button>
 
               <button
@@ -890,7 +1006,8 @@ export default function MesasPage() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
