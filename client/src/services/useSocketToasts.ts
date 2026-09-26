@@ -107,22 +107,32 @@ export function useSocketToasts() {
       }
     };
 
-    // 7. Notificación para administradores sobre cambios clave en barra/entrega
+    // 7. Notificación para meseros y administradores sobre cambios clave en preparación/servido/entrega
     const handleItemEstadoActualizado = (data: any) => {
-      if (user.rol !== 'administrador') return;
+      // Meseros reciben notificación cuando su orden se está sirviendo
+      // Administradores reciben notificaciones generales
+      if (user.rol !== 'administrador' && user.rol !== 'mesero') return;
 
       const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
+        'servido': {
+          title: '🍽️ Sirviendo Pedido',
+          description: `${data.productoNombre || 'Platillo'} de Mesa #${data.mesaNumero} se está sirviendo en cocina`,
+          type: 'info'
+        },
         'listo': {
-          title: '🍽️ Platillo Listo en Barra',
-          description: `${data.productoNombre} de Mesa #${data.mesaNumero} listo para recoger`,
+          title: '🔔 Platillo Listo en Barra',
+          description: `${data.productoNombre || 'Platillo'} de Mesa #${data.mesaNumero} listo para recoger`,
           type: 'info'
         },
         'entregado': {
           title: '🎉 Orden Entregada',
-          description: `${data.productoNombre} de Mesa #${data.mesaNumero} entregado al cliente`,
+          description: `${data.productoNombre || 'Platillo'} de Mesa #${data.mesaNumero} entregado al cliente`,
           type: 'success'
         }
       };
+
+      // Si es mesero, solo mostrar 'servido' aquí (porque 'listo' ya tiene handleItemListo)
+      if (user.rol === 'mesero' && data.estado !== 'servido') return;
 
       const message = estadoMessages[data.estado];
       if (message) {

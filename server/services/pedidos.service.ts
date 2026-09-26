@@ -87,11 +87,40 @@ export class PedidosService {
 
         // Si el estado es 'en_preparacion', notificar cambio de estado de mesa a 'en_proceso' (Preparando)
         if (nuevoEstado === 'en_preparacion' && pedido.mesa_id) {
+            await this.mesasRepo.updateEstado(pedido.mesa_id, 'en_proceso');
             eventBus.emitEvent('mesa:estado_cambiado', {
                 mesaId: pedido.mesa_id,
                 estado: 'en_proceso',
                 mesaNumero: pedido.mesa_numero
             });
+        }
+
+        // Si el estado es 'servido', solo pasar la mesa a 'servido' si ya se completaron TODOS los platillos
+        if (nuevoEstado === 'servido' && pedido.mesa_id) {
+            const pedidoActualizado = await this.getById(pedidoId);
+            if (pedidoActualizado.isOk()) {
+                const itemsIncompletos = (pedidoActualizado.value.items || []).filter(
+                    (i: any) => i.estado_item === 'pendiente' || i.estado_item === 'en_preparacion'
+                );
+
+                if (itemsIncompletos.length === 0) {
+                    // Todos los platillos fueron preparados/servidos -> la mesa completa pasa a 'servido'
+                    await this.mesasRepo.updateEstado(pedido.mesa_id, 'servido');
+                    eventBus.emitEvent('mesa:estado_cambiado', {
+                        mesaId: pedido.mesa_id,
+                        estado: 'servido',
+                        mesaNumero: pedido.mesa_numero
+                    });
+                } else {
+                    // Aún hay platillos pendientes o en preparación -> la mesa sigue en 'en_proceso' (Preparando)
+                    await this.mesasRepo.updateEstado(pedido.mesa_id, 'en_proceso');
+                    eventBus.emitEvent('mesa:estado_cambiado', {
+                        mesaId: pedido.mesa_id,
+                        estado: 'en_proceso',
+                        mesaNumero: pedido.mesa_numero
+                    });
+                }
+            }
         }
 
         eventBus.emitEvent('item:estado_cambiado', {
@@ -217,15 +246,9 @@ export class PedidosService {
                 });
             }
 
-            eventBus.emitEvent('comanda_creada', {
-                pedido_id: pedidoId,
-                mesa_id: resultado.mesa_id
-            });
-
             return ok({
-                success: true,
-                message: `"${item.producto_nombre}" eliminado del pedido.`,
-                ...resultado
+                ...resultado,
+                message: `"${item.producto_nombre}" eliminado del pedido.`
             });
         } catch (elimErr: any) {
             return err(elimErr instanceof AppError ? elimErr : new BadRequestError(elimErr.message));

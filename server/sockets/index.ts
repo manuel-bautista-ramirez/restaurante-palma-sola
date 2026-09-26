@@ -126,18 +126,23 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
                 console.log(`⚠️ No hay mesero_id en el evento, no se puede notificar al mesero específico`);
             }
 
-            // Solo emitir item_estado_actualizado a todos cuando el estado es 'listo' (sale a barra)
-            // Esto notifica a administradores y meseros para actualizar la barra de pase
+            // Notifica a administradores y meseros para actualizar la barra de pase
             console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: listo)');
             io.emit('item_estado_actualizado', data);
         } else if (data.estado === 'entregado') {
-            // Solo emitir cuando se entrega para actualizar estado de mesa
             console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: entregado)');
             io.emit('item_estado_actualizado', data);
+        } else if (data.estado === 'servido') {
+            // Notificar a todos cuando el platillo pasa a 'servido' (Sirviendo en cocina)
+            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: servido)');
+            io.emit('item_estado_actualizado', data);
+        } else if (data.estado === 'en_preparacion') {
+            // Notificar a todos cuando el platillo inicia preparación
+            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: en_preparacion)');
+            io.emit('item_estado_actualizado', data);
         } else {
-            // Para otros estados (en_preparacion, servido), no notificar a administradores/meseros
-            // Solo mantener la cocina/bar actualizada (ya se notificó arriba con item_estado_cambiado_area)
-            console.log(`📡 Estado ${data.estado} no requiere notificación general a administradores/meseros`);
+            console.log(`📡 Estado ${data.estado} procesado`);
+            io.emit('item_estado_actualizado', data);
         }
     });
 

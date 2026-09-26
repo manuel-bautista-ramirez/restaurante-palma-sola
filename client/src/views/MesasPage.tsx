@@ -38,7 +38,7 @@ const ESTADOS_CONFIG: Record<
     icon: 'solar:fire-bold',
   },
   servido: {
-    label: 'Servido / Entregado',
+    label: 'Sirviendo Pedido',
     bg: 'bg-purple-950/20 hover:bg-purple-900/30 border-purple-500/40 hover:border-purple-400',
     border: 'border-purple-500',
     badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
@@ -120,13 +120,10 @@ export default function MesasPage() {
       cargarPedidos();
     };
 
-    const handleItemActualizado = (data: any) => {
-      // Solo recargar cuando el item sale a barra (listo) o se entrega (entregado)
-      // No recargar cuando está en preparación o servido en cocina
-      if (data.estado === 'listo' || data.estado === 'entregado') {
-        cargarPedidos();
-        loadMesas();
-      }
+    const handleItemActualizado = () => {
+      // Recargar cuando el item cambia de estado (preparando, servido, listo, entregado)
+      cargarPedidos();
+      loadMesas();
     };
 
     const handleComandaCreada = () => {
@@ -157,9 +154,35 @@ export default function MesasPage() {
     };
   }, [loadMesas, updateMesaLocal, cargarPedidos, setMesasAtendidas]);
 
+  // El estado global de la mesa NO cambia a servido hasta que TODOS los platillos terminen su preparación
+  const getEstadoEfectivoMesa = useCallback((mesa: Mesa): Mesa['estado'] => {
+    if (!mesa || !mesa.estado || mesa.estado === 'disponible') return 'disponible';
+    if (mesa.estado === 'esperando_pago' || mesa.estado === 'pagada') return mesa.estado;
+
+    const pedidoMesa = pedidos.find((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
+    if (pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0) {
+      // Si todavía hay platillos pendientes o preparándose, el estado global SIGUE SIENDO 'Preparando'
+      const tieneIncompletos = pedidoMesa.items.some(
+        (i) => i.estado_item === 'pendiente' || i.estado_item === 'en_preparacion'
+      );
+      if (tieneIncompletos) {
+        return 'en_proceso'; // Siempre dice 'Preparando'
+      }
+
+      // Si todos los platillos ya no están en preparación (todos servidos/listos/entregados)
+      const todosCompletados = pedidoMesa.items.every(
+        (i) => i.estado_item === 'servido' || i.estado_item === 'listo' || i.estado_item === 'en_entrega' || i.estado_item === 'entregado'
+      );
+      if (todosCompletados) {
+        return 'servido';
+      }
+    }
+    return mesa.estado;
+  }, [pedidos]);
+
   const mesasFiltradas = mesas.filter((m) => {
     if (!m) return false;
-    const estadoMesa = m.estado || 'disponible';
+    const estadoMesa = getEstadoEfectivoMesa(m);
     if (filtroEstado === 'todos') return true;
     return estadoMesa === filtroEstado;
   });
@@ -288,11 +311,11 @@ export default function MesasPage() {
 
   const contadores = {
     todos: mesas.length,
-    disponible: mesas.filter((m) => m && (m.estado === 'disponible' || m.estado === null)).length,
-    ocupada: mesas.filter((m) => m && m.estado === 'ocupada').length,
-    en_proceso: mesas.filter((m) => m && m.estado === 'en_proceso').length,
-    servido: mesas.filter((m) => m && m.estado === 'servido').length,
-    esperando_pago: mesas.filter((m) => m && m.estado === 'esperando_pago').length,
+    disponible: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'disponible').length,
+    ocupada: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'ocupada').length,
+    en_proceso: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'en_proceso').length,
+    servido: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'servido').length,
+    esperando_pago: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'esperando_pago').length,
   };
 
   // Pedido activo de la mesa seleccionada en modal (sólo si no está disponible/libre)
@@ -532,7 +555,7 @@ export default function MesasPage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {mesasFiltradas.map((mesa) => {
-              const estadoMesa = mesa.estado || 'disponible';
+              const estadoMesa = getEstadoEfectivoMesa(mesa);
               const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
               const pedidoMesa = estadoMesa === 'disponible'
                 ? null
@@ -666,6 +689,8 @@ export default function MesasPage() {
                                     ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-500/60 animate-pulse'
                                     : it.estado_item === 'entregado'
                                     ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40'
+                                    : it.estado_item === 'servido'
+                                    ? 'bg-violet-950/80 text-violet-200 border border-violet-500/60 animate-pulse'
                                     : it.estado_item === 'en_preparacion'
                                     ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40'
                                     : 'bg-blue-950/60 text-blue-300 border border-blue-800/40'
@@ -677,6 +702,8 @@ export default function MesasPage() {
                                   ? '🚶 Llevando'
                                   : it.estado_item === 'entregado'
                                   ? '✓ Entregado'
+                                  : it.estado_item === 'servido'
+                                  ? '🍽️ Sirviendo'
                                   : it.estado_item === 'en_preparacion'
                                   ? '🔥 Preparando'
                                   : '📝 Pedido'}
@@ -909,6 +936,16 @@ export default function MesasPage() {
                             <Icon icon="solar:check-read-bold" className="w-3 h-3" />
                             Entregado
                           </span>
+                        ) : item.estado_item === 'servido' ? (
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="px-2 py-0.5 rounded-lg bg-violet-950/70 text-violet-200 border border-violet-500/50 text-[10px] font-extrabold flex items-center gap-1 animate-pulse">
+                              <Icon icon="solar:dish-bold" className="w-3 h-3 text-violet-400" />
+                              Sirviendo en cocina
+                            </span>
+                            <span className="text-[9px] text-slate-400 font-bold">
+                              Próximo a salir a barra
+                            </span>
+                          </div>
                         ) : item.estado_item === 'en_preparacion' ? (
                           <div className="flex flex-col items-end gap-1">
                             <span className="px-2 py-0.5 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-800/60 text-[10px] font-extrabold flex items-center gap-1">

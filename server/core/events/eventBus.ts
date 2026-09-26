@@ -11,6 +11,14 @@ export type DomainEvents = {
         mesaNumero?: number;
         mesero_id?: number;
     };
+    'item:eliminado': {
+        pedidoId: number;
+        itemId: number;
+        mesaId?: number;
+        mesaNumero?: number;
+        productoNombre?: string;
+        area?: string;
+    };
     'pedido:cancelado': { pedidoId: number; mesaId: number };
     'mesa:estado_cambiado': { mesaId: number; estado: string; mesaNumero?: number };
     'pago:procesado': { cuentaId: number; mesaId: number; total: number; pagos: any[] };
