@@ -139,7 +139,10 @@ export class SqliteAdapter {
                 if (inTransaction) {
                     try {
                         self.db.exec('ROLLBACK');
-                    } catch (_) {}
+                    } catch (rollbackErr) {
+                        console.error('CRÍTICO: Falló ROLLBACK de transacción:', rollbackErr);
+                        // Considerar logging a servicio externo o alerta administrativa
+                    }
                     inTransaction = false;
                 }
             },
@@ -147,7 +150,10 @@ export class SqliteAdapter {
                 if (inTransaction) {
                     try {
                         self.db.exec('ROLLBACK');
-                    } catch (_) {}
+                    } catch (rollbackErr) {
+                        console.error('CRÍTICO: Falló ROLLBACK en release de transacción:', rollbackErr);
+                        // Considerar logging a servicio externo o alerta administrativa
+                    }
                     inTransaction = false;
                 }
             }

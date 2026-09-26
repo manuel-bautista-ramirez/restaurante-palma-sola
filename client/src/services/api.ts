@@ -26,6 +26,11 @@ export interface LoginResponse {
   user: UserInfo;
 }
 
+export interface AdminUser extends UserInfo {
+  activo: boolean;
+  fecha_creacion: string;
+}
+
 export interface Mesa {
   id: number;
   numero: number;
@@ -115,6 +120,9 @@ function handleApiError(response: Response, data: any, fallback: string): never 
   // El servidor usa { error: '...' } en 401/403 y { message: '...' } en otros errores
   const message = data?.message || data?.error || fallback;
 
+  // Logging para debugging
+  console.error(`API Error ${response.status}:`, message, data);
+
   // Sesión expirada o token inválido → limpiar y redirigir al login
   if (response.status === 401 || response.status === 403) {
     if (typeof window !== 'undefined') {
@@ -122,6 +130,17 @@ function handleApiError(response: Response, data: any, fallback: string): never 
       localStorage.removeItem('user');
       window.location.href = '/login';
     }
+  } else if (response.status >= 500) {
+    // Error del servidor - notificar para retry
+    throw new Error(`${message}. El servidor tuvo un problema. Intente nuevamente.`);
+  } else if (response.status === 404) {
+    throw new Error(`${message}. Recurso no encontrado.`);
+  } else if (response.status === 409) {
+    // Conflicto -通常用于race conditions
+    throw new Error(`${message}. La operación entró en conflicto con el estado actual.`);
+  } else if (response.status === 400) {
+    // Bad request - validation error
+    throw new Error(`${message}. Verifique los datos enviados.`);
   }
 
   throw new Error(message);
@@ -175,6 +194,40 @@ export const api = {
     return data;
   },
 
+  async getAdminUsers(): Promise<AdminUser[]> {
+    const response = await fetch(`${API_URL}/auth/users`, { headers: this.getAuthHeaders() });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar usuarios');
+    return data;
+  },
+
+  async registerUser(user: LoginRequest & { nombre: string; rol: UserInfo['rol'] }): Promise<void> {
+    const response = await fetch(`${API_URL}/auth/register`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(user),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al registrar usuario');
+  },
+
+  async updateAdminUser(id: number, changes: { rol: UserInfo['rol']; activo: boolean }): Promise<void> {
+    const response = await fetch(`${API_URL}/auth/users/${id}`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(changes),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al actualizar usuario');
+  },
+
+  async getAdminHealth(): Promise<{ status: string; uptime: number; environment: string; database: string; websocket: string; timestamp: string }> {
+    const response = await fetch(`${API_URL}/admin/health`, { headers: this.getAuthHeaders() });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al consultar el sistema');
+    return data;
+  },
+
   // Mesas
   async getMesas(): Promise<Mesa[]> {
     const response = await fetch(`${API_URL}/mesas`, {
@@ -208,11 +261,12 @@ export const api = {
   },
 
   // Pedidos
-  async getPedidos(area?: 'cocina' | 'bar', estado?: string, mesa_id?: number): Promise<Pedido[]> {
+  async getPedidos(area?: 'cocina' | 'bar', estado?: string, mesa_id?: number, mesero_id?: number): Promise<Pedido[]> {
     const params = new URLSearchParams();
     if (area) params.append('area', area);
     if (estado) params.append('estado', estado);
     if (mesa_id) params.append('mesa_id', mesa_id.toString());
+    if (mesero_id) params.append('mesero_id', mesero_id.toString());
 
     const response = await fetch(`${API_URL}/pedidos?${params.toString()}`, {
       headers: this.getAuthHeaders(),
@@ -387,8 +441,8 @@ export const api = {
     return data;
   },
 
-  async getVentasPorMetodo(): Promise<any[]> {
-    const response = await fetch(`${API_URL}/reportes/ventas-por-metodo`, {
+  async getVentasPorMetodo(periodo: 'dia' | 'semana' | 'quincena' | 'mes' = 'dia'): Promise<any[]> {
+    const response = await fetch(`${API_URL}/reportes/ventas-por-metodo?periodo=${periodo}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();

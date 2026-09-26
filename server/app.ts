@@ -10,6 +10,7 @@ import cuentasRoutes from './routes/cuentas';
 import pagosRoutes from './routes/pagos';
 import inventarioRoutes from './routes/inventario';
 import reportesRoutes from './routes/reportes';
+import { verificarToken, autorizarRol } from './middleware/auth';
 
 import { requestIdMiddleware } from './core/middlewares/requestId';
 import { errorHandler } from './core/middlewares/errorHandler';
@@ -90,6 +91,17 @@ app.get('/api/health', (_req, res) => {
         database: 'connected',
         websocket: 'running',
         websocketPath: '/ws',
+        timestamp: new Date().toISOString()
+    });
+});
+
+app.get('/api/admin/health', verificarToken, autorizarRol('administrador'), (_req, res) => {
+    res.status(200).json({
+        status: 'healthy',
+        uptime: process.uptime(),
+        environment: process.env.NODE_ENV || 'development',
+        database: 'connected',
+        websocket: 'running',
         timestamp: new Date().toISOString()
     });
 });

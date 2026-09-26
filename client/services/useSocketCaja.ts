@@ -1,6 +1,34 @@
 import { useEffect } from 'react';
-import { socketService } from './socket';
+import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/authStore';
+
+const socketService = (() => {
+  let socket: Socket | null = null;
+
+  return {
+    connect(rol: string) {
+      if (!socket) {
+        socket = io(
+          (import.meta.env as unknown as Record<string, string | undefined>).VITE_SOCKET_URL ??
+            window.location.origin,
+          {
+          autoConnect: false,
+          query: { rol },
+          },
+        );
+      }
+
+      if (!socket.connected) socket.connect();
+    },
+    on(event: string, handler: (data: any) => void) {
+      socket?.on(event, handler);
+    },
+    off(event: string, handler: (data: any) => void) {
+      socket?.off(event, handler);
+    },
+  };
+})();
 
 export function useSocketCaja(onCuentaActualizada: () => void) {
   const { user } = useAuthStore();

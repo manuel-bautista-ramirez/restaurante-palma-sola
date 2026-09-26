@@ -14,8 +14,8 @@ export class PedidosService {
         private readonly mesasRepo: IMesasRepository
     ) {}
 
-    async getAll(mesa_id?: number, estado?: string, area?: string): Promise<Result<PedidoEntity[], AppError>> {
-        const pedidos = await this.pedidosRepo.findAll(mesa_id, estado, area);
+    async getAll(mesa_id?: number, estado?: string, area?: string, mesero_id?: number): Promise<Result<PedidoEntity[], AppError>> {
+        const pedidos = await this.pedidosRepo.findAll(mesa_id, estado, area, mesero_id);
         return ok(pedidos);
     }
 
@@ -100,7 +100,8 @@ export class PedidosService {
             estado: nuevoEstado,
             productoNombre: item.producto_nombre,
             area: item.area,
-            mesaNumero: pedido.mesa_numero
+            mesaNumero: pedido.mesa_numero,
+            mesero_id: pedido.mesero_id
         });
 
         return ok({
@@ -147,7 +148,8 @@ export class PedidosService {
             estado: 'entregado',
             productoNombre: item.producto_nombre,
             area: item.area,
-            mesaNumero: pedido.mesa_numero
+            mesaNumero: pedido.mesa_numero,
+            mesero_id: pedido.mesero_id
         });
 
         // Verificar si todos los ítems fueron entregados para actualizar estado de mesa a 'servido'

@@ -104,3 +104,31 @@ export const getMe = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Error interno del servidor.' });
   }
 };
+
+export const listUsers = async (_req: Request, res: Response) => {
+  try {
+    res.json(await authModel.listUsers());
+  } catch (err) {
+    console.error('Error al listar usuarios:', err);
+    res.status(500).json({ error: 'Error al cargar usuarios.' });
+  }
+};
+
+export const updateUser = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const { rol, activo } = req.body;
+    const rolesValidos = ['administrador', 'mesero', 'cajero', 'cocinero', 'barman'];
+
+    if (!Number.isInteger(id) || !rolesValidos.includes(rol) || typeof activo !== 'boolean') {
+      return res.status(400).json({ error: 'Datos de usuario inválidos.' });
+    }
+
+    const updated = await authModel.updateUser(id, rol, activo);
+    if (!updated) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    res.json({ message: 'Usuario actualizado correctamente.' });
+  } catch (err) {
+    console.error('Error al actualizar usuario:', err);
+    res.status(500).json({ error: 'Error al actualizar usuario.' });
+  }
+};

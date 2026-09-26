@@ -136,7 +136,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
         CREATE TABLE IF NOT EXISTS cuentas (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             mesa_id INTEGER NOT NULL,
-            pedido_id INTEGER NOT NULL UNIQUE,
+            pedido_id INTEGER UNIQUE,
             pedido_ids TEXT,
             subtotal REAL NOT NULL,
             descuento REAL DEFAULT 0,
@@ -295,6 +295,44 @@ export const initSqliteSchema = (db: Database.Database): void => {
         }
     } catch (cuentasErr: any) {
         console.error('Error durante migración de cuentas:', cuentasErr.message);
+    }
+
+    // Migración: hacer pedido_id nullable en cuentas (para soportar múltiples pedidos)
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='cuentas'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql && tableInfo.sql.includes('pedido_id INTEGER NOT NULL')) {
+            console.log('🔄 Haciendo pedido_id nullable en cuentas para soportar múltiples pedidos...');
+            // SQLite no soporta ALTER COLUMN directamente, necesitamos recrear la tabla
+            db.exec(`
+                CREATE TABLE cuentas_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    mesa_id INTEGER NOT NULL,
+                    pedido_id INTEGER UNIQUE,
+                    pedido_ids TEXT,
+                    subtotal REAL NOT NULL,
+                    descuento REAL DEFAULT 0,
+                    total REAL NOT NULL,
+                    estado TEXT CHECK(estado IN ('abierta', 'pre_cuenta', 'pendiente_confirmacion', 'pagada')) DEFAULT 'abierta',
+                    fecha_apertura DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    fecha_cierre DATETIME,
+                    mesero_id INTEGER,
+                    cajero_id INTEGER,
+                    FOREIGN KEY (mesa_id) REFERENCES mesas(id) ON DELETE RESTRICT,
+                    FOREIGN KEY (pedido_id) REFERENCES pedidos(id) ON DELETE CASCADE,
+                    FOREIGN KEY (mesero_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+                    FOREIGN KEY (cajero_id) REFERENCES usuarios(id) ON DELETE SET NULL
+                );
+                INSERT INTO cuentas_new SELECT * FROM cuentas;
+                DROP TABLE cuentas;
+                ALTER TABLE cuentas_new RENAME TO cuentas;
+                CREATE INDEX IF NOT EXISTS idx_cuentas_mesa ON cuentas(mesa_id);
+                CREATE INDEX IF NOT EXISTS idx_cuentas_pedido ON cuentas(pedido_id);
+                CREATE INDEX IF NOT EXISTS idx_cuentas_estado ON cuentas(estado);
+            `);
+            console.log('✅ Columna pedido_id ahora es nullable.');
+        }
+    } catch (cuentasNullableErr: any) {
+        console.error('Error al hacer pedido_id nullable:', cuentasNullableErr.message);
     }
 
     // Migración: corregir mesas con estado NULL

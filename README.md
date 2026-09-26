@@ -154,3 +154,6 @@ Para soporte técnico, contacta al equipo de desarrollo o revisa la documentaci�
 ---
 
 **Desarrollado con ❤️ para Restaurante La Palma Sola**
+
+**onfiguración del Restaurante
+Información del negocio, horarios, configuración general**

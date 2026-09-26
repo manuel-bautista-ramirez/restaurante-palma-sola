@@ -9,6 +9,7 @@ export type DomainEvents = {
         productoNombre?: string;
         area?: string;
         mesaNumero?: number;
+        mesero_id?: number;
     };
     'pedido:cancelado': { pedidoId: number; mesaId: number };
     'mesa:estado_cambiado': { mesaId: number; estado: string; mesaNumero?: number };

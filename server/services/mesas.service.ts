@@ -41,6 +41,16 @@ export class MesasService {
         }
 
         const mesa = mesaResult.value;
+        
+        // Si el estado ya es el deseado, retornar éxito sin actualizar (idempotencia)
+        if (mesa.estado === estado) {
+            return ok({
+                mesa_id: id,
+                numero: mesa.numero,
+                estado
+            });
+        }
+        
         const updated = await this.mesasRepo.updateEstado(id, estado);
         if (!updated) {
             return err(new BadRequestError('No se pudo actualizar el estado de la mesa.'));

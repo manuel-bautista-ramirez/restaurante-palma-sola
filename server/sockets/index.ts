@@ -3,6 +3,8 @@ import { Server as HttpServer } from 'http';
 import { eventBus } from '../core/events/eventBus.js';
 
 export function setupSockets(httpServer: HttpServer): SocketIOServer {
+    const localIP = process.env.LOCAL_IP || 'localhost';
+    
     const io = new SocketIOServer(httpServer, {
         // Ruta exclusiva para Socket.IO
         path: '/ws',
@@ -14,14 +16,16 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
                     'http://localhost:5173',
                     'http://localhost:5174',
                     'http://localhost:3000',
-                    'http://192.168.1.9:3000',
-                    'http://192.168.1.13:3000',
-                    'http://192.168.1.15:3000',
-                    'http://26.197.133.80:3000',
-                    'http://192.168.1.13:3001',
+                    `http://${localIP}:3000`,
                     null // Permitir conexiones sin origen (apps móviles, etc.)
                 ];
-                if (!origin || allowedOrigins.includes(origin)) {
+                
+                // Permitir cualquier IP local (192.168.x.x, 10.x.x.x, 172.16.x.x)
+                if (!origin) {
+                    callback(null, true);
+                } else if (allowedOrigins.includes(origin)) {
+                    callback(null, true);
+                } else if (origin.match(/^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/)) {
                     callback(null, true);
                 } else {
                     callback(new Error('No permitido por CORS'));
@@ -78,19 +82,63 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     // 2. Cuando cambia el estado de un item
     eventBus.onEvent('item:estado_cambiado', (data: any) => {
         console.log('📡 Evento item:estado_cambiado recibido:', data);
+        console.log('📡 mesero_id:', data.mesero_id);
+        console.log('📡 Todos los rooms disponibles:', Array.from(io.sockets.adapter.rooms.keys()));
+
+        // Siempre notificar al área de cocina/bar correspondiente para mantener su vista actualizada
+        const salaArea = data.area === 'cocina' ? 'cocinero' : 'barman';
+        io.to(salaArea).emit('item_estado_cambiado_area', data);
+        console.log(`📡 Notificación enviada al área ${salaArea} para actualización local`);
 
         if (data.estado === 'listo') {
-            io.to('mesero').emit('item_listo', {
+            // Notificación específica para cuando sale a barra
+            io.to(salaArea).emit('item_listo_area', {
                 pedido_id: data.pedidoId,
                 item_id: data.itemId,
                 nombre: data.productoNombre,
                 area: data.area,
                 mesa_numero: data.mesaNumero
             });
-        }
+            console.log(`📡 Notificación de listo enviada al área ${salaArea}`);
 
-        console.log('📡 Emitiendo item_estado_actualizado a todos los clientes');
-        io.emit('item_estado_actualizado', data);
+            // Notificar específicamente al mesero que creó el pedido
+            if (data.mesero_id) {
+                const userRoom = `user_${data.mesero_id}`;
+                console.log(`📡 Intentando notificar al mesero específico: ${userRoom}`);
+                const room = io.sockets.adapter.rooms.get(userRoom);
+                console.log(`📡 Sala ${userRoom} tiene ${room?.size || 0} clientes conectados`);
+                
+                // Listar clientes conectados en esa sala
+                if (room && room.size > 0) {
+                    const socketsInRoom = io.sockets.adapter.rooms.get(userRoom);
+                    console.log(`📡 Clientes en sala ${userRoom}:`, Array.from(socketsInRoom || []));
+                }
+                
+                io.to(userRoom).emit('item_listo', {
+                    pedido_id: data.pedidoId,
+                    item_id: data.itemId,
+                    nombre: data.productoNombre,
+                    area: data.area,
+                    mesa_numero: data.mesaNumero
+                });
+                console.log(`📡 Notificación enviada al mesero específico: ${userRoom}`);
+            } else {
+                console.log(`⚠️ No hay mesero_id en el evento, no se puede notificar al mesero específico`);
+            }
+
+            // Solo emitir item_estado_actualizado a todos cuando el estado es 'listo' (sale a barra)
+            // Esto notifica a administradores y meseros para actualizar la barra de pase
+            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: listo)');
+            io.emit('item_estado_actualizado', data);
+        } else if (data.estado === 'entregado') {
+            // Solo emitir cuando se entrega para actualizar estado de mesa
+            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: entregado)');
+            io.emit('item_estado_actualizado', data);
+        } else {
+            // Para otros estados (en_preparacion, servido), no notificar a administradores/meseros
+            // Solo mantener la cocina/bar actualizada (ya se notificó arriba con item_estado_cambiado_area)
+            console.log(`📡 Estado ${data.estado} no requiere notificación general a administradores/meseros`);
+        }
     });
 
     // 3. Cuando cambia el estado de una mesa
@@ -130,12 +178,19 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         });
 
         // Unirse a una sala según el rol
-        socket.on('unirse_sala', (rol: string) => {
+        socket.on('unirse_sala', (data: { rol: string; userId?: number }) => {
+            const { rol, userId } = data;
+            
+            // Unirse a sala por rol
             socket.join(rol);
-
-            console.log(
-                `  └─ ${socket.id} unido a sala: ${rol}`
-            );
+            
+            // Si hay userId, unirse también a sala específica del usuario
+            if (userId) {
+                socket.join(`user_${userId}`);
+                console.log(`  └─ ${socket.id} unido a sala: ${rol} y user_${userId}`);
+            } else {
+                console.log(`  └─ ${socket.id} unido a sala: ${rol}`);
+            }
         });
 
         // Desconexión

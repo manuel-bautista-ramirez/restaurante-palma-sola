@@ -48,6 +48,12 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       setPedidos(data);
     } catch (err) {
       console.error('Error al cargar comandas KDS:', err);
+      addToast({
+        title: 'Error de conexión',
+        description: 'No se pudieron cargar las comandas. Verifique su conexión.',
+        type: 'warning',
+        duration: 3000,
+      });
     } finally {
       setLoading(false);
     }
@@ -55,10 +61,6 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
 
   useEffect(() => {
     cargarComandas();
-
-    // Unirse a la sala según el área
-    const sala = area === 'cocina' ? 'cocinero' : 'barman';
-    socketService.connect(sala);
 
     const timerInterval = setInterval(() => setCurrentTime(Date.now()), 5000);
     const eventName = area === 'cocina' ? 'comanda_cocina' : 'comanda_bar';
@@ -69,17 +71,18 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     };
 
     const handleItemActualizado = (data: any) => {
-      console.log('📡 Cliente recibió item_estado_actualizado:', data);
+      console.log('📡 Cliente cocina recibió item_estado_cambiado_area:', data);
+      // Cocina siempre recibe notificaciones para mantener su vista actualizada
       cargarComandas();
     };
 
     socketService.on(eventName, handleNuevaComanda);
-    socketService.on('item_estado_actualizado', handleItemActualizado);
+    socketService.on('item_estado_cambiado_area', handleItemActualizado);
 
     return () => {
       clearInterval(timerInterval);
       socketService.off(eventName, handleNuevaComanda);
-      socketService.off('item_estado_actualizado', handleItemActualizado);
+      socketService.off('item_estado_cambiado_area', handleItemActualizado);
     };
   }, [area, cargarComandas, reproducirAlertaSonora]);
 
@@ -118,12 +121,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       }
 
       await api.updateItemEstado(pedidoId, itemId, 'listo');
-      addToast({
-        title: '🔔 ¡Mesero Notificado!',
-        description: 'El mesero fue avisado para pasar a recoger el platillo',
-        type: 'ready',
-        duration: 5000,
-      });
+      // La notificación viene del WebSocket via useSocketToasts
       await cargarComandas();
     } catch (err: any) {
       alert(err.message || 'Error al notificar al mesero');
