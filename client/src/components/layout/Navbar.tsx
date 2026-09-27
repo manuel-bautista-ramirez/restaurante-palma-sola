@@ -115,7 +115,7 @@ export default function Navbar() {
           </Link>
 
           {/* Estado en vivo + Usuario + Logout */}
-          <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 sm:gap-1 px-0.5 sm:px-1 md:px-1.5 py-0.5 sm:py-1 rounded-full bg-emerald-950/60 border border-emerald-600/40 text-emerald-400 text-[8px] sm:text-[9px] md:text-[10px] font-semibold shadow-inner shrink-0" title="Sistema Conectado">
+          <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full border border-emerald-600/40 bg-emerald-950/60 px-1 py-1 text-[9px] font-semibold text-emerald-400 shadow-inner shrink-0 md:flex md:px-1.5 md:text-[10px]" title="Sistema Conectado">
             <span className="relative flex h-1 w-1 sm:h-1.5 sm:w-1.5 self-center">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-1 w-1 sm:h-1.5 sm:w-1.5 bg-emerald-500"></span>
@@ -153,6 +153,17 @@ export default function Navbar() {
                 <span>Salir</span>
               </button>
             )}
+          </div>
+        </div>
+
+        <div className="flex justify-center border-t border-slate-800/60 py-1 md:hidden">
+          <div className="flex items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-950/60 px-2 py-0.5 text-[9px] font-semibold text-emerald-400" title="Sistema conectado" aria-label="Sistema conectado">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+            </span>
+            <Icon icon="solar:wi-fi-bold" className="h-3 w-3" />
+            <span>Conectado</span>
           </div>
         </div>
 

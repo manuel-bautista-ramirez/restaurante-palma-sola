@@ -246,7 +246,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto">
+      <main className="flex-1 w-full min-w-0 mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto">
         {/* Cabecera del KDS */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-4 mb-3 sm:mb-6">
           <div className="flex items-center gap-2 sm:gap-3">
@@ -331,7 +331,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
               </p>
             </div>
           ) : (
-            <div className="flex items-start gap-4 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory">
+            <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
               {comandasEnPreparacion.map((pedido) => {
                 const tiempo = getTiempoTranscurrido(pedido.fecha_creacion);
                 const itemsPorCocinar = (pedido.items || []).filter(
@@ -344,7 +344,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                 return (
                   <div
                     key={pedido.id}
-                    className="w-[min(88vw,420px)] shrink-0 snap-start bg-slate-900/90 border border-slate-800 rounded-3xl shadow-xl flex flex-col overflow-hidden backdrop-blur-md"
+                    className="w-full min-w-0 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-xl flex flex-col overflow-hidden backdrop-blur-md"
                   >
                     <div className="bg-slate-950/80 px-4 py-3 border-b border-slate-800 flex justify-between items-center">
                       <div>
@@ -560,14 +560,14 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
               </p>
             </div>
           ) : (
-            <div className="flex items-start gap-4 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory">
+            <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
               {comandasEnPase.map((pedido) => {
                 const itemsEnPase = (pedido.items || []).filter((i) => i.estado_item === 'listo');
 
                 return (
                   <div
                     key={pedido.id}
-                    className="w-[min(88vw,420px)] shrink-0 snap-start bg-purple-950/20 border-2 border-purple-500/40 rounded-3xl shadow-xl flex flex-col overflow-hidden backdrop-blur-md"
+                    className="w-full min-w-0 bg-purple-950/20 border-2 border-purple-500/40 rounded-3xl shadow-xl flex flex-col overflow-hidden backdrop-blur-md"
                   >
                     <div className="bg-slate-950/80 px-4 py-3 border-b border-purple-500/30 flex justify-between items-center">
                       <div>

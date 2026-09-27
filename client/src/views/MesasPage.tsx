@@ -720,7 +720,7 @@ export default function MesasPage() {
                   </div>
 
                   {/* Botones de Acción Rápida con Iconify */}
-                  <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1.5 mt-auto">
+                  <div className="mt-auto flex min-w-0 flex-col items-stretch gap-1.5 border-t border-slate-800/80 pt-2 sm:flex-row sm:items-center sm:justify-between">
                     {atendidaPorOtro ? (
                       <button
                         disabled
@@ -733,7 +733,7 @@ export default function MesasPage() {
                             duration: 3500,
                           });
                         }}
-                        className="flex-1 py-1.5 px-2 bg-slate-900 text-slate-500 border border-slate-800 rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-not-allowed opacity-80"
+                        className="flex w-full min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-800 bg-slate-900 px-2 py-1.5 text-xs font-bold text-slate-500 opacity-80 cursor-not-allowed sm:w-auto"
                         title={`Mesa bloqueada: ${atencion.meseroNombre} la está atendiendo`}
                       >
                         <Icon icon="solar:lock-keyhole-bold" className="w-3.5 h-3.5 text-amber-400" />
@@ -745,7 +745,7 @@ export default function MesasPage() {
                           e.stopPropagation();
                           router.push(`/comanda/${mesa.id}`);
                         }}
-                        className="flex-1 py-1.5 px-2 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 shadow-sm cursor-pointer"
+                        className="flex w-full min-w-0 flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-600/90 px-2 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-500 cursor-pointer sm:w-auto"
                         title="Tomar comanda"
                       >
                         <Icon icon="solar:pen-new-square-bold" className="w-3.5 h-3.5" />
@@ -773,7 +773,7 @@ export default function MesasPage() {
                           }
                           router.push(`/caja?mesaId=${mesa.id}`);
                         }}
-                        className="py-1.5 px-2.5 bg-yellow-500/90 hover:bg-yellow-400 text-slate-950 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 cursor-pointer shadow-sm"
+                        className="flex w-full min-w-0 items-center justify-center gap-1 rounded-xl bg-yellow-500/90 px-2.5 py-1.5 text-xs font-extrabold text-slate-950 shadow-sm transition hover:bg-yellow-400 cursor-pointer sm:w-auto"
                         title="Ir a Caja para Cobrar"
                       >
                         <Icon icon="solar:bill-list-bold" className="w-3.5 h-3.5" />
