@@ -29,6 +29,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [serverStatus, setServerStatus] = useState<'checking' | 'online' | 'offline'>('checking');
 
   const { setAuth, isAuthenticated, user } = useAuthStore();
   const router = useRouter();
@@ -46,6 +47,18 @@ export default function Login() {
       }
     }
   }, [isAuthenticated, user, router]);
+
+  useEffect(() => {
+    const checkServer = async () => {
+      setServerStatus('checking');
+      const isOnline = await api.checkServerHealth();
+      setServerStatus(isOnline ? 'online' : 'offline');
+    };
+    checkServer();
+    // Revisar cada 10 segundos
+    const interval = setInterval(checkServer, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleQuickSelect = (u: QuickUser) => {
     setUsuario(u.usuario);
@@ -96,11 +109,32 @@ export default function Login() {
             <Icon icon="solar:palm-tree-bold" className="w-7 h-7 text-white" />
           </div>
           <h1 className="text-lg font-black tracking-tight text-blue-950 font-display">
-            Restaurante La Palma Sola 🌴 
+            Restaurante La Palma Sola 🌴
           </h1>
           <p className="text-[10px] text-slate-400 mt-0.5 font-medium">
             Terminal Inteligente POS & KDS Realtime
           </p>
+          {/* Indicador de estado del servidor */}
+          <div className="flex items-center justify-center gap-1.5 mt-2">
+            {serverStatus === 'checking' && (
+              <div className="flex items-center gap-1 text-[9px] text-amber-400">
+                <Icon icon="solar:loader-circle-bold" className="w-3 h-3 animate-spin" />
+                <span>Verificando servidor...</span>
+              </div>
+            )}
+            {serverStatus === 'online' && (
+              <div className="flex items-center gap-1 text-[9px] text-emerald-400">
+                <Icon icon="solar:check-circle-bold" className="w-3 h-3" />
+                <span>Servidor en línea</span>
+              </div>
+            )}
+            {serverStatus === 'offline' && (
+              <div className="flex items-center gap-1 text-[9px] text-rose-400">
+                <Icon icon="solar:danger-circle-bold" className="w-3 h-3" />
+                <span>Servidor desconectado</span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Sección de Autocompletado Rápido con Iconify para Pruebas en Desarrollo */}
@@ -134,6 +168,15 @@ export default function Login() {
             })}
           </div>
         </div>
+
+        {serverStatus === 'offline' && (
+          <div className="mb-3 p-2 bg-amber-950/60 border border-amber-800 text-amber-300 text-[10px] font-semibold rounded-lg flex items-start gap-2">
+            <Icon icon="solar:server-bold" className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+            <div>
+              <p className="font-bold">Servidor no disponible</p>
+            </div>
+          </div>
+        )}
 
         {error && (
           <div className="mb-2 p-1.5 bg-rose-950/60 border border-rose-800 text-rose-300 text-[10px] font-semibold rounded-lg flex items-center gap-1.5">
@@ -187,7 +230,8 @@ export default function Login() {
             <Button
               type="submit"
               isLoading={isLoading}
-              className="w-full py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-md shadow-lg shadow-emerald-600/30 text-xs transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5"
+              disabled={serverStatus === 'offline'}
+              className="w-full py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-md shadow-lg shadow-emerald-600/30 text-xs transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Icon icon="solar:login-2-bold" className="w-3.5 h-3.5" />
               Iniciar Sesión

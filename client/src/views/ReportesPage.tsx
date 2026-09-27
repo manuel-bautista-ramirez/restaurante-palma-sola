@@ -76,7 +76,7 @@ export default function ReportesPage() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-40">
         {/* Header */}
         <div className="mb-3 lg:mb-4">
           <h1 className="text-lg lg:text-xl font-black text-white font-display mb-0.5">Reportes de Ventas</h1>

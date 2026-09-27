@@ -73,7 +73,7 @@ export default function CajaPage() {
   // Función para agrupar items repetidos
   const agruparItemsRepetidos = (items: any[]) => {
     const itemsMap = new Map<string, any>();
-    
+
     for (const item of items) {
       const key = item.producto_nombre;
       if (itemsMap.has(key)) {
@@ -84,7 +84,7 @@ export default function CajaPage() {
         itemsMap.set(key, { ...item });
       }
     }
-    
+
     return Array.from(itemsMap.values());
   };
 
@@ -244,7 +244,7 @@ export default function CajaPage() {
     try {
       // Refresh account state before processing to avoid stale state
       const cuentaActualizada = await api.getCuentaById(cuentaSeleccionada.cuenta_id);
-      
+
       // Check if account is already processed
       if (cuentaActualizada.estado === 'pagada') {
         addToast({
@@ -502,25 +502,25 @@ export default function CajaPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-3 md:px-4 lg:px-6 py-2 sm:py-3 md:py-4 lg:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto">
         {/* Cabecera de Caja */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-              <Icon icon="solar:cash-out-bold" className="w-5 h-5 sm:w-7 sm:h-7" />
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-3 md:gap-4 mb-2 sm:mb-3 md:mb-6">
+          <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <Icon icon="solar:cash-out-bold" className="w-4 h-4 sm:w-5 sm:h-5 md:w-7 md:h-7" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white font-display flex items-center gap-2 flex-wrap">
-                <span>Caja y Liquidación</span>
-                <span className="text-[10px] sm:text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 sm:px-2.5 py-0.5 rounded-full font-extrabold">
+              <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-black tracking-tight text-white font-display flex items-center gap-1 sm:gap-2 flex-wrap">
+                <span>Caja</span>
+                <span className="text-[9px] sm:text-[10px] md:text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 sm:px-2 md:px-2.5 py-0.5 rounded-full font-extrabold">
                   Cuentas: {cuentas.length}
                 </span>
               </h1>
-              <p className="text-[10px] sm:text-xs text-slate-400 font-medium">
-                Cobro de cuentas, pagos mixtos y tickets
+              <p className="text-[9px] sm:text-[10px] md:text-xs text-slate-400 font-medium">
+                Cobro y tickets
               </p>
             </div>
           </div>
@@ -533,7 +533,7 @@ export default function CajaPage() {
             <p className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-slate-400">Consultando terminal de cuentas...</p>
           </div>
         ) : cuentas.length === 0 ? (
-          <div className="h-64 sm:h-96 flex flex-col items-center justify-center text-center p-4 sm:p-8 bg-slate-900/40 border border-slate-800/80 rounded-2xl sm:rounded-3xl backdrop-blur-sm">
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-4 sm:p-8 bg-slate-900/40 border border-slate-800/80 rounded-2xl sm:rounded-3xl backdrop-blur-sm min-h-0">
             <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl bg-slate-800/60 flex items-center justify-center mb-3 sm:mb-4 text-slate-500">
               <Icon icon="solar:bill-list-bold" className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-400/60" /> </div>
             <h3 className="text-base sm:text-xl font-bold text-white font-display">No hay cuentas pendientes</h3>
@@ -602,10 +602,10 @@ export default function CajaPage() {
                     {c.items && c.items.length > 0 && (() => {
                       const entregados = c.items.filter((it: any) => it.estado_item === 'entregado');
                       if (entregados.length === 0) return null;
-                      
+
                       // Agrupar items repetidos
                       const itemsAgrupados = agruparItemsRepetidos(entregados);
-                      
+
                       return (
                         <div className="my-1.5 sm:my-2 p-2 sm:p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-xl sm:rounded-2xl">
                           <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-black uppercase text-slate-400 pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800">

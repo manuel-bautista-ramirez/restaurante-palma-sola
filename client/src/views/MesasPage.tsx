@@ -275,10 +275,10 @@ export default function MesasPage() {
   const platillosListosEnPase = pedidos.flatMap((p) => {
     const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
     if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
-    
+
     // Si el usuario es mesero, solo mostrar items de sus propios pedidos
     if (user?.rol === 'mesero' && p.mesero_id !== user.id) return [];
-    
+
     return (p.items || [])
       .filter((i) => i.estado_item === 'listo')
       .map((i) => ({
@@ -294,10 +294,10 @@ export default function MesasPage() {
   const platillosEnEntrega = pedidos.flatMap((p) => {
     const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
     if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
-    
+
     // Si el usuario es mesero, solo mostrar items de sus propios pedidos
     if (user?.rol === 'mesero' && p.mesero_id !== user.id) return [];
-    
+
     return (p.items || [])
       .filter((i) => i.estado_item === 'en_entrega')
       .map((i) => ({
@@ -356,7 +356,7 @@ export default function MesasPage() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-40">
         {/* BANDEJA DE DESPACHO Y CONTROL DE ENTREGA */}
         {(platillosListosEnPase.length > 0 || platillosEnEntrega.length > 0) && (
           <div className="mb-6 bg-linear-to-r from-purple-950/60 via-slate-900/80 to-emerald-950/60 border-2 border-purple-500/50 rounded-3xl p-4 shadow-2xl backdrop-blur-xl animate-toast-slide-in space-y-3">

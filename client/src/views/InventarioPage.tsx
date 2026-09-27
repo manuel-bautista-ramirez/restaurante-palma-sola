@@ -186,7 +186,7 @@ export default function InventarioPage() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-4 lg:p-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-4 lg:p-6 pb-40">
         {/* Header */}
         <div className="mb-3 lg:mb-4">
           <h1 className="text-lg lg:text-xl font-black text-white font-display mb-0.5">Gestión de Inventario</h1>

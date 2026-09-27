@@ -243,35 +243,35 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto">
         {/* Cabecera del KDS */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-4 mb-3 sm:mb-6">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div
-              className={`w-12 h-12 rounded-2xl border flex items-center justify-center ${isCocina
+              className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl border flex items-center justify-center ${isCocina
                 ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
                 : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400'
                 }`}
             >
-              <Icon icon={isCocina ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} className="w-8 h-8" />
+              <Icon icon={isCocina ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} className="w-6 h-6 sm:w-8 sm:h-8" />
             </div>
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-white font-display flex items-center gap-2">
-                <span>{isCocina ? 'KDS Pantalla de Cocina' : 'BDS Pantalla de Bar'}</span>
+              <h1 className="text-lg sm:text-xl md:text-2xl font-black tracking-tight text-white font-display flex items-center gap-1 sm:gap-2">
+                <span>{isCocina ? 'KDS Cocina' : 'BDS Bar'}</span>
                 <span
-                  className={`text-xs px-2.5 py-0.5 rounded-full font-extrabold border ${isCocina
+                  className={`text-[10px] sm:text-xs px-2 py-0.5 sm:px-2.5 rounded-full font-extrabold border ${isCocina
                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                     : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
                     }`}
                 >
-                  Por preparar: {comandasEnPreparacion.length} • Pendientes a entregar: {totalItemsEnPase}
+                  Prep: {comandasEnPreparacion.length} • Listos: {totalItemsEnPase}
                 </span>
               </h1>
-              <p className="text-xs text-slate-400 font-medium">
-                Despacho en tiempo real, barra de pase y control de entrega
+              <p className="text-[10px] sm:text-xs text-slate-400 font-medium">
+                Despacho en tiempo real
               </p>
             </div>
           </div>
@@ -321,7 +321,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
         ) : tabKds === 'preparacion' ? (
           /* PESTAÑA 1: EN PREPARACIÓN */
           comandasEnPreparacion.length === 0 ? (
-            <div className="h-96 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm">
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm min-h-0">
               <div className="w-16 h-16 rounded-3xl bg-slate-800/60 flex items-center justify-center mb-4 text-slate-500">
                 <Icon icon="solar:check-read-bold" className="w-8 h-8 text-emerald-400/60" />
               </div>
@@ -550,7 +550,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
         ) : (
           /* PESTAÑA 2: EN EL PASE (LISTOS ESPERANDO AL MESERO) */
           comandasEnPase.length === 0 ? (
-            <div className="h-96 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm">
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm min-h-0">
               <div className="w-16 h-16 rounded-3xl bg-slate-800/60 flex items-center justify-center mb-4 text-slate-500">
                 <Icon icon="solar:bell-bing-bold" className="w-8 h-8 text-purple-400/60" />
               </div>

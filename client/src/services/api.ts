@@ -252,6 +252,29 @@ export const api = {
     return headers;
   },
 
+  async checkServerHealth(): Promise<boolean> {
+    try {
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario: '__health_check__', password: '__health_check__' }),
+        signal: AbortSignal.timeout(3000), // Timeout de 3 segundos
+      });
+      // Si responde (aunque sea con error), el servidor está online
+      // Verificar que la respuesta sea JSON válido
+      const text = await response.text();
+      try {
+        JSON.parse(text);
+        return true;
+      } catch {
+        // Si no es JSON, el servidor está mal configurado
+        return false;
+      }
+    } catch (error) {
+      return false;
+    }
+  },
+
   async login(credentials: LoginRequest): Promise<LoginResponse> {
     const response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
@@ -259,7 +282,22 @@ export const api = {
       body: JSON.stringify(credentials),
     });
 
-    const data = await response.json();
+    // Manejar errores de conexión (servidor caído)
+    if (!response) {
+      throw new Error('No se pudo conectar con el servidor. Verifique que el servidor backend esté corriendo en el puerto 3001.');
+    }
+
+    // Intentar parsear JSON, si falla significa que recibimos HTML o texto (error del servidor)
+    let data;
+    try {
+      data = await response.json();
+    } catch (parseError) {
+      if (!response.ok) {
+        throw new Error('El servidor no está disponible. Por favor inicie el servidor backend.');
+      }
+      throw new Error('Error al procesar la respuesta del servidor.');
+    }
+
     if (!response.ok) {
       throw new Error(data.message || data.error || 'Error al iniciar sesión');
     }
