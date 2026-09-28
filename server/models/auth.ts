@@ -40,11 +40,21 @@ export const authModel = {
         );
     },
 
-    async updateUser(id: number, rol: string, activo: boolean) {
-        const result = await db.query<ResultSetHeader>(
-            'UPDATE usuarios SET rol = ?, activo = ? WHERE id = ?',
-            [rol, activo ? 1 : 0, id]
+    async updateUser(id: number, nombre: string, rol: string, activo: boolean, passwordHash?: string) {
+        const result = passwordHash
+            ? await db.query<ResultSetHeader>(
+                'UPDATE usuarios SET nombre = ?, rol = ?, activo = ?, password_hash = ? WHERE id = ?',
+                [nombre, rol, activo ? 1 : 0, passwordHash, id]
+            )
+            : await db.query<ResultSetHeader>(
+                'UPDATE usuarios SET nombre = ?, rol = ?, activo = ? WHERE id = ?',
+                [nombre, rol, activo ? 1 : 0, id]
+            );
+        if (result.affectedRows > 0) return true;
+        const rows = await db.query<RowDataPacket[]>(
+            'SELECT id FROM usuarios WHERE id = ?',
+            [id]
         );
-        return result.affectedRows > 0;
+        return rows.length > 0;
     }
 };

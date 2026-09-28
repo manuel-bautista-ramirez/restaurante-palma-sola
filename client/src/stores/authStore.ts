@@ -8,6 +8,7 @@ interface AuthState {
   isAuthenticated: boolean;
   isInitialized: boolean;
   setAuth: (user: UserInfo, token: string) => void;
+  updateCurrentUser: (user: UserInfo) => void;
   logout: () => void;
   initAuth: () => void;
 }
@@ -66,6 +67,11 @@ export const useAuthStore = create<AuthState>((set) => ({
     localStorage.setItem('user', JSON.stringify(user));
     socketService.connect(user.rol, user.id);
     set({ user, token, isAuthenticated: true, isInitialized: true });
+  },
+
+  updateCurrentUser: (user) => {
+    localStorage.setItem('user', JSON.stringify(user));
+    set({ user });
   },
 
   logout: () => {

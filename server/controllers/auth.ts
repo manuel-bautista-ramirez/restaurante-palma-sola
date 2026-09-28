@@ -117,14 +117,25 @@ export const listUsers = async (_req: Request, res: Response) => {
 export const updateUser = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
-    const { rol, activo } = req.body;
+    const { nombre, rol, activo, password } = req.body;
     const rolesValidos = ['administrador', 'mesero', 'cajero', 'cocinero', 'barman'];
 
-    if (!Number.isInteger(id) || !rolesValidos.includes(rol) || typeof activo !== 'boolean') {
+    if (
+      !Number.isInteger(id) ||
+      typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 100 ||
+      !rolesValidos.includes(rol) ||
+      typeof activo !== 'boolean' ||
+      (password !== undefined && password !== '' && (typeof password !== 'string' || password.length < 8 || password.length > 128))
+    ) {
       return res.status(400).json({ error: 'Datos de usuario inválidos.' });
     }
 
-    const updated = await authModel.updateUser(id, rol, activo);
+    if (req.user?.id === id && (rol !== 'administrador' || !activo)) {
+      return res.status(400).json({ error: 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.' });
+    }
+
+    const passwordHash = password ? await bcrypt.hash(password, 10) : undefined;
+    const updated = await authModel.updateUser(id, nombre.trim(), rol, activo, passwordHash);
     if (!updated) return res.status(404).json({ error: 'Usuario no encontrado.' });
     res.json({ message: 'Usuario actualizado correctamente.' });
   } catch (err) {

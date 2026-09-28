@@ -321,7 +321,7 @@ export const api = {
     if (!response.ok) handleApiError(response, data, 'Error al registrar usuario');
   },
 
-  async updateAdminUser(id: number, changes: { rol: UserInfo['rol']; activo: boolean }): Promise<void> {
+  async updateAdminUser(id: number, changes: { nombre: string; rol: UserInfo['rol']; activo: boolean; password?: string }): Promise<void> {
     const response = await fetch(`${API_URL}/auth/users/${id}`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
