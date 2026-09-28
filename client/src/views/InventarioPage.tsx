@@ -183,18 +183,18 @@ export default function InventarioPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-4 lg:p-6 pb-40">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-2 pb-32 sm:p-4 sm:pb-36 lg:min-h-0 lg:overflow-hidden lg:px-6 lg:pb-24 lg:pt-3">
         {/* Header */}
-        <div className="mb-3 lg:mb-4">
-          <h1 className="text-lg lg:text-xl font-black text-white font-display mb-0.5">Gestión de Inventario</h1>
-          <p className="text-[10px] lg:text-xs text-slate-400">Control de stock y movimientos de productos</p>
+        <div className="mb-2 shrink-0 lg:mb-2">
+          <h1 className="mb-0.5 text-base font-black text-white font-display lg:text-lg">Gestión de Inventario</h1>
+          <p className="text-[9px] text-slate-400 lg:text-[10px]">Control de stock y movimientos de productos</p>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 lg:gap-2 mb-2 lg:mb-3">
+        <div className="mb-2 grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:mb-2 lg:gap-2">
           <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-1.5 lg:p-2">
             <div className="flex items-center gap-1.5 lg:gap-2">
               <div className="w-6 h-6 lg:w-8 lg:h-8 rounded-lg bg-slate-800 flex items-center justify-center">
@@ -242,7 +242,7 @@ export default function InventarioPage() {
         </div>
 
         {/* Toggle between Inventory and Movements */}
-        <div className="flex bg-slate-950/80 p-0.5 rounded-lg border border-slate-800 mb-2 lg:mb-3">
+        <div className="mb-2 flex shrink-0 rounded-lg border border-slate-800 bg-slate-950/80 p-0.5 lg:mb-2">
           <button
             onClick={() => setShowMovimientos(false)}
             className={`flex-1 py-1.5 lg:py-2 px-2 lg:px-3 rounded-lg text-[9px] lg:text-xs font-black flex items-center justify-center gap-1 lg:gap-1.5 transition-all cursor-pointer ${
@@ -269,7 +269,7 @@ export default function InventarioPage() {
 
         {/* Inventory List */}
         {!showMovimientos && (
-          <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2 lg:p-3">
+          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 p-2 lg:min-h-0 lg:flex-1 lg:p-3">
             {loading ? (
               <div className="flex items-center justify-center py-8 lg:py-12">
                 <div className="inline-block animate-spin rounded-full h-6 w-6 lg:h-8 lg:w-8 border-b-2 border-emerald-500"></div>
@@ -280,72 +280,31 @@ export default function InventarioPage() {
                 <p className="text-[10px] lg:text-sm font-bold text-slate-400">No hay productos en inventario</p>
               </div>
             ) : (
-              <div className={`space-y-1.5 lg:space-y-2 ${inventario.length > 5 ? 'max-h-48 lg:max-h-56 overflow-y-auto pr-1 scrollbar-thin' : ''}`}>
-                {inventario.map((item) => {
-                  const estadoConfig = ESTADO_STOCK_CONFIG[item.estado_stock];
-                  return (
-                    <div
-                      key={item.id}
-                      className={`border rounded-lg p-2 lg:p-3 transition-all ${estadoConfig.bg} ${estadoConfig.border}`}
-                    >
-                      <div className="flex items-start justify-between gap-2 lg:gap-3">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1 lg:gap-1.5 mb-1">
-                            <span className="text-[8px] lg:text-[10px] font-bold uppercase px-1.5 lg:px-2 py-0.5 rounded border flex items-center gap-0.5 bg-slate-800/50 text-slate-300 border-slate-700">
-                              <Icon
-                                icon={item.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'}
-                                className="w-2 h-2 lg:w-3 lg:h-3"
-                              />
-                              {item.area}
-                            </span>
-                            <span className="text-[8px] lg:text-[10px] text-slate-500 font-mono font-bold">
-                              {item.codigo}
-                            </span>
-                            <span className={`text-[8px] lg:text-[10px] font-bold px-1.5 lg:px-2 py-0.5 rounded border flex items-center gap-0.5 ${estadoConfig.bg} ${estadoConfig.border} ${estadoConfig.text}`}>
-                              <Icon icon={estadoConfig.icon} className="w-2 h-2 lg:w-3 lg:h-3" />
-                              {estadoConfig.label}
-                            </span>
-                          </div>
-                          <h4 className="font-extrabold text-[10px] lg:text-sm text-white mb-0.5 truncate">{item.producto_nombre}</h4>
-                          <p className="text-[8px] lg:text-xs text-slate-400 mb-1 lg:mb-2">{item.categoria_nombre}</p>
-                          <div className="flex items-center gap-2 lg:gap-3 text-[8px] lg:text-xs">
-                            <span className="text-slate-400">Stock:</span>
-                            <span className="font-black text-xs lg:text-sm text-white font-display">{item.existencia_actual}</span>
-                            <span className="text-slate-500">min: {item.existencia_minima}</span>
-                            <span className="text-emerald-400 font-mono font-bold">${item.precio.toFixed(2)}</span>
-                          </div>
-                        </div>
-                        <div className="flex flex-col gap-1 lg:gap-2 shrink-0">
-                          <button
-                            onClick={() => {
-                              setModalRestock(item);
-                              setCantidad('');
-                              setMotivo('');
-                            }}
-                            className="px-2 lg:px-3 py-1 lg:py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[9px] lg:text-xs rounded-lg flex items-center gap-1 lg:gap-1.5 transition cursor-pointer shadow-lg shadow-emerald-600/20"
-                          >
-                            <Icon icon="solar:add-circle-bold" className="w-3 h-3 lg:w-4 lg:h-4" />
-                            <span className="hidden sm:inline">Restock</span>
-                            <span className="sm:hidden">+</span>
-                          </button>
-                          <button
-                            onClick={() => {
-                              setModalAjuste(item);
-                              setCantidad('');
-                              setMotivo('');
-                              setTipoAjuste('salida_merma');
-                            }}
-                            className="px-2 lg:px-3 py-1 lg:py-2 bg-amber-600 hover:bg-amber-500 text-white font-black text-[9px] lg:text-xs rounded-lg flex items-center gap-1 lg:gap-1.5 transition cursor-pointer shadow-lg shadow-amber-600/20"
-                          >
-                            <Icon icon="solar:settings-bold" className="w-3 h-3 lg:w-4 lg:h-4" />
-                            <span className="hidden sm:inline">Ajustar</span>
-                            <span className="sm:hidden">⚙</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="max-h-[45vh] overflow-auto rounded-lg border border-slate-800 lg:max-h-none lg:min-h-0 lg:flex-1">
+                <table className="w-full min-w-170 text-left text-xs">
+                  <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase text-slate-400">
+                    <tr><th className="px-3 py-2">Producto</th><th className="px-3 py-2">Área</th><th className="px-3 py-2">Existencia</th><th className="px-3 py-2">Mínimo</th><th className="px-3 py-2">Precio</th><th className="px-3 py-2">Estado</th><th className="px-3 py-2 text-right">Acciones</th></tr>
+                  </thead>
+                  <tbody>
+                    {inventario.map((item) => {
+                      const estadoConfig = ESTADO_STOCK_CONFIG[item.estado_stock];
+                      return (
+                        <tr key={item.id} className="border-t border-slate-800 hover:bg-slate-800/30">
+                          <td className="px-3 py-2"><p className="font-bold text-white">{item.producto_nombre}</p><p className="text-[10px] text-slate-500">{item.codigo} · {item.categoria_nombre}</p></td>
+                          <td className="px-3 py-2 capitalize text-slate-300">{item.area}</td>
+                          <td className="px-3 py-2 font-bold text-white">{item.existencia_actual}</td>
+                          <td className="px-3 py-2 text-slate-400">{item.existencia_minima}</td>
+                          <td className="px-3 py-2 font-semibold text-emerald-300">${item.precio.toFixed(2)}</td>
+                          <td className="px-3 py-2"><span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-bold ${estadoConfig.bg} ${estadoConfig.border} ${estadoConfig.text}`}><Icon icon={estadoConfig.icon} />{estadoConfig.label}</span></td>
+                          <td className="px-3 py-2"><div className="flex justify-end gap-1.5">
+                            <button aria-label={`Agregar stock a ${item.producto_nombre}`} title="Restock" onClick={() => { setModalRestock(item); setCantidad(''); setMotivo(''); }} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1.5 text-[10px] font-bold text-white hover:bg-emerald-500"><Icon icon="solar:add-circle-bold" />Restock</button>
+                            <button aria-label={`Ajustar stock de ${item.producto_nombre}`} title="Ajustar" onClick={() => { setModalAjuste(item); setCantidad(''); setMotivo(''); setTipoAjuste('salida_merma'); }} className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2 py-1.5 text-[10px] font-bold text-white hover:bg-amber-500"><Icon icon="solar:settings-bold" />Ajustar</button>
+                          </div></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
@@ -353,53 +312,33 @@ export default function InventarioPage() {
 
         {/* Movimientos List */}
         {showMovimientos && (
-          <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2 lg:p-3">
+          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 p-2 lg:min-h-0 lg:flex-1 lg:p-3">
             {movimientos.length === 0 ? (
               <div className="text-center py-8 lg:py-12 text-slate-500">
                 <Icon icon="solar:clock-circle-bold" className="w-8 h-8 lg:w-12 lg:h-12 mx-auto mb-2 lg:mb-3 opacity-30" />
                 <p className="text-[10px] lg:text-sm font-bold text-slate-400">No hay movimientos registrados</p>
               </div>
             ) : (
-              <div className={`space-y-1.5 lg:space-y-2 ${movimientos.length > 5 ? 'max-h-48 lg:max-h-56 overflow-y-auto pr-1 scrollbar-thin' : ''}`}>
-                {movimientos.map((mov) => {
-                  const tipoConfig = TIPO_MOVIMIENTO_CONFIG[mov.tipo_movimiento];
-                  return (
-                    <div
-                      key={mov.id}
-                      className={`border border-slate-800 rounded-lg p-2 lg:p-3 bg-slate-950/50`}
-                    >
-                      <div className="flex items-start justify-between gap-2 lg:gap-3">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1 lg:gap-1.5 mb-1">
-                            <span className={`text-[8px] lg:text-[10px] font-bold px-1.5 lg:px-2 py-0.5 rounded border flex items-center gap-0.5 ${tipoConfig.bg} ${tipoConfig.text}`}>
-                              <Icon icon={tipoConfig.icon} className="w-2 h-2 lg:w-3 lg:h-3" />
-                              {tipoConfig.label}
-                            </span>
-                            <span className="text-[8px] lg:text-[10px] text-slate-500 font-mono font-bold">
-                              {mov.codigo}
-                            </span>
-                          </div>
-                          <h4 className="font-extrabold text-[10px] lg:text-sm text-white mb-0.5 truncate">{mov.producto_nombre}</h4>
-                          {mov.motivo && (
-                            <p className="text-[8px] lg:text-xs text-slate-400 mb-1 lg:mb-2 truncate">{mov.motivo}</p>
-                          )}
-                          <div className="flex items-center gap-2 lg:gap-3 text-[8px] lg:text-xs">
-                            <span className="text-slate-400">Cantidad:</span>
-                            <span className={`font-black text-xs lg:text-sm font-display ${mov.tipo_movimiento === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {mov.tipo_movimiento === 'entrada' ? '+' : '-'}{mov.cantidad}
-                            </span>
-                            <span className="text-slate-500">
-                              {new Date(mov.fecha).toLocaleString('es-MX', {
-                                dateStyle: 'short',
-                                timeStyle: 'short',
-                              })}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="max-h-[45vh] overflow-auto rounded-lg border border-slate-800 lg:max-h-none lg:min-h-0 lg:flex-1">
+                <table className="w-full min-w-155 text-left text-xs">
+                  <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase text-slate-400">
+                    <tr><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Producto</th><th className="px-3 py-2">Cantidad</th><th className="px-3 py-2">Motivo</th><th className="px-3 py-2">Fecha</th></tr>
+                  </thead>
+                  <tbody>
+                    {movimientos.map((mov) => {
+                      const tipoConfig = TIPO_MOVIMIENTO_CONFIG[mov.tipo_movimiento];
+                      return (
+                        <tr key={mov.id} className="border-t border-slate-800 hover:bg-slate-800/30">
+                          <td className="px-3 py-2"><span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-bold ${tipoConfig.bg} ${tipoConfig.text}`}><Icon icon={tipoConfig.icon} />{tipoConfig.label}</span></td>
+                          <td className="px-3 py-2"><p className="font-bold text-white">{mov.producto_nombre}</p><p className="text-[10px] text-slate-500">{mov.codigo}</p></td>
+                          <td className={`px-3 py-2 font-bold ${mov.tipo_movimiento === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>{mov.tipo_movimiento === 'entrada' ? '+' : '-'}{mov.cantidad}</td>
+                          <td className="max-w-56 truncate px-3 py-2 text-slate-400">{mov.motivo || '—'}</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-slate-400">{new Date(mov.fecha).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

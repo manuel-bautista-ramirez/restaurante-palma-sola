@@ -193,10 +193,10 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-fade-in">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl text-white my-auto">
+    <div className="fixed inset-0 z-70 flex items-center justify-center overflow-y-auto bg-black/85 p-2 backdrop-blur-md animate-fade-in sm:p-4">
+      <div className="my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-3 text-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl sm:p-5">
         {/* Header Modal */}
-        <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-slate-800 mb-4">
+        <div className="mb-3 flex shrink-0 items-center justify-between border-b border-slate-800 pb-3 sm:mb-4 sm:pb-4">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
               <Icon icon="solar:printer-bold" className="w-5 h-5" />
@@ -221,7 +221,7 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
         </div>
 
         {/* Controles de Configuración de Impresora */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 border border-slate-800/80 rounded-2xl p-2.5 mb-4">
+        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-950/70 p-2 sm:mb-4 sm:rounded-2xl sm:p-2.5">
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-bold text-slate-400 pl-1">Formato de Papel:</span>
             <div className="flex bg-slate-900 border border-slate-700/80 rounded-xl p-0.5">
@@ -259,10 +259,10 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
         </div>
 
         {/* Vista Previa del Ticket Térmico en Papel */}
-        <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 sm:p-6 flex justify-center items-center overflow-x-auto max-h-[50vh] sm:max-h-[58vh] overflow-y-auto shadow-inner">
+        <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto rounded-xl border border-slate-800 bg-slate-950/90 p-3 shadow-inner sm:rounded-2xl sm:p-5">
           <div
             className={`bg-white text-black font-mono shadow-2xl p-4 sm:p-6 transition-all duration-300 rounded-xs border-t-4 border-dashed border-slate-300 ${
-              paperWidth === '80mm' ? 'w-[320px] text-xs' : 'w-[240px] text-[10px]'
+              paperWidth === '80mm' ? 'w-[320px] text-xs' : 'w-60 text-[10px]'
             }`}
             style={{
               fontFamily: "'Courier New', Courier, monospace",
@@ -435,7 +435,7 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
         </div>
 
         {/* Acciones del Modal */}
-        <div className="flex gap-2 sm:gap-3 mt-4">
+        <div className="mt-3 flex shrink-0 gap-2 border-t border-slate-800 pt-3 sm:mt-4 sm:gap-3 sm:pt-4">
           <button
             onClick={onClose}
             className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs sm:text-sm transition cursor-pointer"

@@ -95,24 +95,24 @@ export default function VentasPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col font-sans selection:bg-emerald-500 selection:text-black">
+    <div className="flex min-h-screen flex-col bg-slate-950 text-white font-sans selection:bg-emerald-500 selection:text-black lg:h-dvh lg:min-h-0 lg:overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-40 space-y-6">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col space-y-3 p-3 pb-32 sm:p-4 sm:pb-36 lg:min-h-0 lg:overflow-hidden lg:space-y-1.5 lg:px-6 lg:pb-28 lg:pt-2">
         {/* Cabecera y Título */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/60 backdrop-blur-xl border border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-2xl">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-linear-to-br from-emerald-500/20 to-teal-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/10">
-              <Icon icon="solar:bill-check-bold" className="w-7 h-7" />
+        <div className="flex shrink-0 flex-col justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-900/60 p-3 backdrop-blur-xl sm:flex-row sm:items-center lg:gap-2 lg:px-3 lg:py-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 lg:h-7 lg:w-7">
+              <Icon icon="solar:bill-check-bold" className="h-4 w-4" />
             </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black font-display tracking-tight text-white flex items-center gap-2">
+            <div className="min-w-0">
+              <h1 className="flex flex-wrap items-center gap-1.5 text-base font-black font-display text-white lg:text-sm">
                 Historial de Ventas y Tickets
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono font-bold">
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold font-mono text-emerald-400">
                   POS
                 </span>
               </h1>
-              <p className="text-xs sm:text-sm text-slate-400">
+              <p className="text-[10px] text-slate-400 lg:text-[9px]">
                 Consulta los tickets liquidados y reimprime comprobantes para impresora térmica (58mm / 80mm).
               </p>
             </div>
@@ -121,7 +121,7 @@ export default function VentasPage() {
           <button
             onClick={() => cargarVentas()}
             disabled={loading}
-            className="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white text-xs font-bold transition flex items-center gap-2 border border-slate-700/80 cursor-pointer shadow-md"
+            className="flex shrink-0 items-center gap-2 self-start rounded-lg border border-slate-700/80 bg-slate-800 px-2.5 py-1.5 text-[10px] font-bold text-slate-200 shadow-md transition hover:bg-slate-700 hover:text-white active:scale-95 sm:self-auto"
           >
             <Icon icon="solar:refresh-bold" className={`w-4 h-4 text-emerald-400 ${loading ? 'animate-spin' : ''}`} />
             <span>Actualizar</span>
@@ -129,56 +129,56 @@ export default function VentasPage() {
         </div>
 
         {/* Tarjetas de Resumen Estadístico */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg relative overflow-hidden group hover:border-emerald-500/40 transition">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Ventas Totales</span>
-              <Icon icon="solar:dollar-bold" className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
+        <div className="grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-1.5">
+          <div className="group relative overflow-hidden rounded-lg border border-slate-800 bg-slate-900/70 p-2 shadow-lg transition hover:border-emerald-500/40 lg:px-2.5 lg:py-1">
+            <div className="mb-0.5 flex items-center justify-between text-slate-400 lg:mb-0">
+              <span className="text-[9px] font-bold uppercase tracking-wider lg:text-[9px]">Ventas Totales</span>
+              <Icon icon="solar:dollar-bold" className="h-3.5 w-3.5 text-emerald-400 transition-transform group-hover:scale-110" />
             </div>
-            <div className="text-xl sm:text-2xl font-black text-white font-display">
+            <div className="text-sm font-black text-white font-display lg:text-sm">
               ${resumen.totalMonto.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <p className="text-[10px] text-slate-500 mt-1">Ingresos acumulados en el filtro</p>
+            <p className="mt-0.5 text-[8px] text-slate-500 lg:hidden">Ingresos acumulados en el filtro</p>
           </div>
 
-          <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg relative overflow-hidden group hover:border-teal-500/40 transition">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Tickets Emitidos</span>
-              <Icon icon="solar:receipt-bold" className="w-5 h-5 text-teal-400 group-hover:scale-110 transition-transform" />
+          <div className="group relative overflow-hidden rounded-lg border border-slate-800 bg-slate-900/70 p-2 shadow-lg transition hover:border-teal-500/40 lg:px-2.5 lg:py-1">
+            <div className="mb-0.5 flex items-center justify-between text-slate-400 lg:mb-0">
+              <span className="text-[9px] font-bold uppercase tracking-wider lg:text-[9px]">Tickets Emitidos</span>
+              <Icon icon="solar:receipt-bold" className="h-3.5 w-3.5 text-teal-400 transition-transform group-hover:scale-110" />
             </div>
-            <div className="text-xl sm:text-2xl font-black text-white font-display">
+            <div className="text-sm font-black text-white font-display lg:text-sm">
               {resumen.totalVentas} <span className="text-xs font-medium text-slate-400">tickets</span>
             </div>
-            <p className="text-[10px] text-slate-500 mt-1">Cuentas cerradas y cobradas</p>
+            <p className="mt-0.5 text-[8px] text-slate-500 lg:hidden">Cuentas cerradas y cobradas</p>
           </div>
 
-          <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg relative overflow-hidden group hover:border-cyan-500/40 transition">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Ticket Promedio</span>
-              <Icon icon="solar:chart-2-bold" className="w-5 h-5 text-cyan-400 group-hover:scale-110 transition-transform" />
+          <div className="group relative overflow-hidden rounded-lg border border-slate-800 bg-slate-900/70 p-2 shadow-lg transition hover:border-cyan-500/40 lg:px-2.5 lg:py-1">
+            <div className="mb-0.5 flex items-center justify-between text-slate-400 lg:mb-0">
+              <span className="text-[9px] font-bold uppercase tracking-wider lg:text-[9px]">Ticket Promedio</span>
+              <Icon icon="solar:chart-2-bold" className="h-3.5 w-3.5 text-cyan-400 transition-transform group-hover:scale-110" />
             </div>
-            <div className="text-xl sm:text-2xl font-black text-emerald-400 font-display">
+            <div className="text-sm font-black text-emerald-400 font-display lg:text-sm">
               ${resumen.ticketPromedio.toFixed(2)}
             </div>
-            <p className="text-[10px] text-slate-500 mt-1">Consumo promedio por mesa</p>
+            <p className="mt-0.5 text-[8px] text-slate-500 lg:hidden">Consumo promedio por mesa</p>
           </div>
 
-          <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg relative overflow-hidden group hover:border-blue-500/40 transition">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Métodos de Pago</span>
-              <Icon icon="solar:card-transfer-bold" className="w-5 h-5 text-blue-400 group-hover:scale-110 transition-transform" />
+          <div className="group relative overflow-hidden rounded-lg border border-slate-800 bg-slate-900/70 p-2 shadow-lg transition hover:border-blue-500/40 lg:px-2.5 lg:py-1">
+            <div className="mb-0.5 flex items-center justify-between text-slate-400 lg:mb-0">
+              <span className="text-[9px] font-bold uppercase tracking-wider lg:text-[9px]">Métodos de Pago</span>
+              <Icon icon="solar:card-transfer-bold" className="h-3.5 w-3.5 text-blue-400 transition-transform group-hover:scale-110" />
             </div>
-            <div className="space-y-1 text-xs">
+            <div className="grid grid-cols-3 gap-1 text-[8px] lg:mt-1 lg:gap-1.5 lg:text-[9px]">
               <div className="flex justify-between text-slate-300">
-                <span>Efectivo:</span>
+                <span className="text-slate-500">Efe.</span>
                 <span className="font-bold text-white">${resumen.totalEfectivo.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-slate-300">
-                <span>Tarjeta:</span>
+                <span className="text-slate-500">Tarj.</span>
                 <span className="font-bold text-white">${resumen.totalTarjeta.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-slate-300">
-                <span>Transf.:</span>
+                <span className="text-slate-500">Transf.</span>
                 <span className="font-bold text-white">${resumen.totalTransferencia.toFixed(2)}</span>
               </div>
             </div>
@@ -186,10 +186,10 @@ export default function VentasPage() {
         </div>
 
         {/* Barra de Filtros */}
-        <div className="bg-slate-900/70 border border-slate-800/90 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4">
+        <div className="shrink-0 space-y-2 rounded-xl border border-slate-800/90 bg-slate-900/70 p-2.5 shadow-xl lg:space-y-1 lg:px-2.5 lg:py-1.5">
           {/* Botones de Período Rápido */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5 bg-slate-950/80 p-1 rounded-2xl border border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-0.5 rounded-lg border border-slate-800 bg-slate-950/80 p-0.5">
               {(
                 [
                   { id: 'hoy', label: 'Hoy' },
@@ -203,7 +203,7 @@ export default function VentasPage() {
                 <button
                   key={p.id}
                   onClick={() => setPeriodo(p.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-2 py-0.5 rounded-md text-[9px] font-bold transition-all cursor-pointer lg:px-2.5 lg:text-[10px] ${
                     periodo === p.id
                       ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
                       : 'text-slate-400 hover:text-white hover:bg-slate-850'
@@ -216,11 +216,11 @@ export default function VentasPage() {
 
             {/* Selector Método de Pago */}
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-400 hidden sm:inline">Método:</span>
+              <span className="hidden text-[10px] font-semibold text-slate-400 sm:inline">Método:</span>
               <select
                 value={metodoPago}
                 onChange={(e) => setMetodoPago(e.target.value)}
-                className="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-slate-200 font-medium focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="cursor-pointer rounded-lg border border-slate-700/80 bg-slate-950 px-2 py-1 text-[9px] font-medium text-slate-200 focus:border-emerald-500 focus:outline-none lg:text-[10px]"
               >
                 <option value="todos">Todos los métodos</option>
                 <option value="efectivo">Solo Efectivo</option>
@@ -232,14 +232,14 @@ export default function VentasPage() {
 
           {/* Rango de Fechas Personalizado si aplica */}
           {periodo === 'custom' && (
-            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-800">
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400 font-bold">Desde:</span>
                 <input
                   type="date"
                   value={fechaInicio}
                   onChange={(e) => setFechaInicio(e.target.value)}
-                  className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[10px] text-slate-200 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
@@ -249,13 +249,13 @@ export default function VentasPage() {
                   type="date"
                   value={fechaFin}
                   onChange={(e) => setFechaFin(e.target.value)}
-                  className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[10px] text-slate-200 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
               <button
                 onClick={() => cargarVentas()}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow-md cursor-pointer"
+                className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-[10px] font-bold text-white shadow-md transition hover:bg-emerald-500"
               >
                 Filtrar Fechas
               </button>
@@ -264,13 +264,13 @@ export default function VentasPage() {
 
           {/* Buscador de Tickets */}
           <div className="relative">
-            <Icon icon="solar:magnifer-bold" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+            <Icon icon="solar:magnifer-bold" className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               placeholder="Buscar por Folio (#TKT-00001), Mesa (#1), Cajero o Mesero..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-slate-950/90 border border-slate-800 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition shadow-inner"
+              className="w-full rounded-lg border border-slate-800 bg-slate-950/90 py-1 pl-9 pr-4 text-[9px] text-slate-200 shadow-inner transition placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none lg:text-[10px]"
             />
             {search && (
               <button
@@ -285,12 +285,12 @@ export default function VentasPage() {
 
         {/* Listado de Ventas / Tickets */}
         {loading ? (
-          <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-12 text-center shadow-xl">
+          <div className="flex items-center justify-center rounded-xl border border-slate-800 bg-slate-900/60 p-8 text-center shadow-xl lg:min-h-0 lg:flex-1">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-3 border-emerald-500 border-t-transparent mb-3" />
             <p className="text-sm font-bold text-slate-300">Cargando tickets de venta...</p>
           </div>
         ) : ventas.length === 0 ? (
-          <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-12 text-center space-y-3 shadow-xl">
+          <div className="flex flex-col items-center justify-center space-y-2 rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-center shadow-xl lg:min-h-0 lg:flex-1">
             <div className="w-16 h-16 rounded-3xl bg-slate-800/80 border border-slate-700 text-slate-500 mx-auto flex items-center justify-center">
               <Icon icon="solar:bill-cross-bold" className="w-8 h-8" />
             </div>
@@ -302,19 +302,19 @@ export default function VentasPage() {
             </p>
           </div>
         ) : (
-          <div className="bg-slate-900/70 border border-slate-800/90 rounded-3xl shadow-2xl overflow-hidden">
-            <div className="overflow-x-auto">
+          <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-800/90 bg-slate-900/70 shadow-2xl lg:flex-1">
+            <div className="min-h-24 max-h-[45vh] overflow-auto overscroll-contain lg:min-h-0 lg:max-h-none lg:flex-1">
               <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                    <th className="py-3.5 px-4 sm:px-6">Folio / Ticket</th>
-                    <th className="py-3.5 px-4">Mesa</th>
-                    <th className="py-3.5 px-4">Fecha y Hora</th>
-                    <th className="py-3.5 px-4 hidden md:table-cell">Personal</th>
-                    <th className="py-3.5 px-4 hidden lg:table-cell">Consumo</th>
-                    <th className="py-3.5 px-4">Pago</th>
-                    <th className="py-3.5 px-4 text-right">Total</th>
-                    <th className="py-3.5 px-4 sm:px-6 text-center">Acciones</th>
+                <thead className="sticky top-0 z-10 bg-slate-950">
+                  <tr className="border-b border-slate-800 text-[9px] font-bold text-slate-400 uppercase tracking-wider lg:text-[10px]">
+                    <th className="px-3 py-2 lg:px-4 lg:py-1.5">Folio / Ticket</th>
+                    <th className="px-3 py-2 lg:px-4 lg:py-1.5">Mesa</th>
+                    <th className="px-3 py-2 lg:px-4 lg:py-1.5">Fecha y Hora</th>
+                    <th className="hidden px-3 py-2 md:table-cell lg:px-4 lg:py-1.5">Personal</th>
+                    <th className="hidden px-3 py-2 lg:table-cell lg:px-4 lg:py-1.5">Consumo</th>
+                    <th className="px-3 py-2 lg:px-4 lg:py-1.5">Pago</th>
+                    <th className="px-3 py-2 text-right lg:px-4 lg:py-1.5">Total</th>
+                    <th className="px-3 py-2 text-center sm:px-4 lg:py-1.5">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 text-xs">
@@ -328,7 +328,7 @@ export default function VentasPage() {
                         onClick={() => setTicketSeleccionado(venta)}
                       >
                         {/* Folio */}
-                        <td className="py-3.5 px-4 sm:px-6 whitespace-nowrap">
+                        <td className="whitespace-nowrap px-3 py-2 sm:px-4 lg:py-1.5">
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-black text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded-lg text-xs">
                               {venta.folio}
@@ -337,7 +337,7 @@ export default function VentasPage() {
                         </td>
 
                         {/* Mesa */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="whitespace-nowrap px-3 py-2 sm:px-4 lg:py-1.5">
                           <span className="inline-flex items-center gap-1 font-bold text-white bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-700 text-xs">
                             <Icon icon="solar:table-bold" className="w-3.5 h-3.5 text-teal-400" />
                             Mesa #{venta.mesa_numero}
@@ -345,12 +345,12 @@ export default function VentasPage() {
                         </td>
 
                         {/* Fecha */}
-                        <td className="py-3.5 px-4 whitespace-nowrap text-slate-300">
+                        <td className="whitespace-nowrap px-3 py-2 text-slate-300 sm:px-4 lg:py-1.5">
                           {formatearFecha(String(venta.fecha_cierre || venta.fecha_apertura))}
                         </td>
 
                         {/* Personal (Mesero / Cajero) */}
-                        <td className="py-3.5 px-4 hidden md:table-cell whitespace-nowrap">
+                        <td className="hidden whitespace-nowrap px-3 py-2 md:table-cell sm:px-4 lg:py-1.5">
                           <div className="space-y-0.5 text-[11px]">
                             <p className="text-slate-200 font-semibold">
                               <span className="text-slate-500 font-normal">Mesero:</span> {venta.mesero_nombre || 'N/A'}
@@ -362,15 +362,15 @@ export default function VentasPage() {
                         </td>
 
                         {/* Consumo */}
-                        <td className="py-3.5 px-4 hidden lg:table-cell max-w-xs truncate text-slate-400">
-                          <div className="text-[11px]">
+                        <td className="hidden max-w-72 whitespace-normal px-3 py-2 text-slate-400 lg:table-cell lg:px-4 lg:py-1.5">
+                          <div className="max-w-72 wrap-break-word text-[11px] leading-4" title={venta.items.map((it) => `${it.cantidad}x ${it.producto_nombre}`).join(', ')}>
                             <span className="font-bold text-slate-300">{cantProductos} producto(s): </span>
                             {venta.items.map((it) => `${it.cantidad}x ${it.producto_nombre}`).join(', ')}
                           </div>
                         </td>
 
                         {/* Forma de Pago */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="whitespace-nowrap px-3 py-2 sm:px-4 lg:py-1.5">
                           <div className="flex flex-wrap gap-1">
                             {venta.pagos.map((p, idx) => (
                               <span
@@ -390,14 +390,14 @@ export default function VentasPage() {
                         </td>
 
                         {/* Total */}
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <td className="whitespace-nowrap px-3 py-2 text-right sm:px-4 lg:py-1.5">
                           <span className="font-black text-sm sm:text-base text-emerald-400 font-display">
                             ${Number(venta.total).toFixed(2)}
                           </span>
                         </td>
 
                         {/* Acciones */}
-                        <td className="py-3.5 px-4 sm:px-6 whitespace-nowrap text-center" onClick={(e) => e.stopPropagation()}>
+                        <td className="whitespace-nowrap px-3 py-2 text-center sm:px-4 lg:py-1.5" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => setTicketSeleccionado(venta)}

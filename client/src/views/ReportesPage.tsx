@@ -73,18 +73,18 @@ export default function ReportesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-40">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 pb-32 sm:p-4 sm:pb-36 lg:min-h-0 lg:overflow-hidden lg:px-6 lg:pb-24 lg:pt-3">
         {/* Header */}
-        <div className="mb-3 lg:mb-4">
-          <h1 className="text-lg lg:text-xl font-black text-white font-display mb-0.5">Reportes de Ventas</h1>
-          <p className="text-[10px] lg:text-xs text-slate-400">Análisis de ventas por período</p>
+        <div className="mb-2 shrink-0 lg:mb-2">
+          <h1 className="mb-0.5 text-base font-black text-white font-display lg:text-lg">Reportes de Ventas</h1>
+          <p className="text-[9px] text-slate-400 lg:text-[10px]">Análisis de ventas por período</p>
         </div>
 
         {/* Selector de Período */}
-        <div className="flex bg-slate-950/80 p-0.5 rounded-xl border border-slate-800 mb-2 lg:mb-3 overflow-x-auto">
+        <div className="mb-2 flex shrink-0 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/80 p-0.5 lg:mb-2">
           {(Object.keys(PERIODO_CONFIG) as Periodo[]).map((periodo) => {
             const config = PERIODO_CONFIG[periodo];
             const isActive = periodoActivo === periodo;
@@ -109,13 +109,13 @@ export default function ReportesPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-20">
+          <div className="flex items-center justify-center py-20 lg:min-h-0 lg:flex-1">
             <div className="inline-block animate-spin rounded-full h-10 w-10 border-b-2 border-emerald-500"></div>
           </div>
         ) : ventasData ? (
-          <div className="space-y-2">
+                  <div className="space-y-2 lg:grid lg:h-full lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:gap-2 lg:space-y-0">
             {/* Resumen General */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:col-span-2">
               <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-1.5">
                 <div className="flex items-center gap-1.5">
                   <div className="w-5 h-5 rounded bg-emerald-500/20 flex items-center justify-center">
@@ -171,7 +171,7 @@ export default function ReportesPage() {
             </div>
 
             {/* Ventas por Método de Pago */}
-            <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-2 lg:min-h-0">
               <h3 className="font-extrabold text-[10px] text-white mb-1.5 flex items-center gap-1.5">
                 <Icon icon="solar:card-bold" className="w-2.5 h-2.5 text-emerald-400" />
                 Ventas por Método de Pago
@@ -206,7 +206,7 @@ export default function ReportesPage() {
             </div>
 
             {/* Top Productos */}
-            <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-2 lg:flex lg:min-h-0 lg:flex-col">
               <h3 className="font-extrabold text-[10px] text-white mb-1.5 flex items-center gap-1.5">
                 <Icon icon="solar:star-bold" className="w-2.5 h-2.5 text-amber-400" />
                 Top 10 Productos Más Vendidos
@@ -239,7 +239,7 @@ export default function ReportesPage() {
                 </div>
               ) : (
                 // Mostrar como tabla con scroll cuando hay más de 5 elementos
-                <div className="max-h-32 overflow-y-auto pr-1 scrollbar-thin border border-slate-800 rounded">
+                <div className="max-h-32 overflow-y-auto rounded border border-slate-800 pr-1 scrollbar-thin lg:max-h-none lg:min-h-0 lg:flex-1">
                   <table className="w-full">
                     <thead className="bg-slate-950/50 sticky top-0">
                       <tr>
@@ -280,49 +280,42 @@ export default function ReportesPage() {
 
             {/* Detalle de Ventas por Día */}
             {ventasData.datos.length > 0 && (
-              <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+              <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-2 lg:col-span-2 lg:flex lg:min-h-0 lg:flex-col">
                 <h3 className="font-extrabold text-[10px] text-white mb-1.5 flex items-center gap-1.5">
                   <Icon icon="solar:calendar-bold" className="w-2.5 h-2.5 text-purple-400" />
                   Detalle de Ventas por Día
                 </h3>
-                <div className="space-y-1">
-                  {ventasData.datos.map((dia: any) => (
-                    <div key={dia.fecha} className="border border-slate-800 rounded-lg p-1.5">
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-1">
-                          <Icon icon="solar:calendar-bold" className="w-2 h-2 text-purple-400" />
-                          <span className="font-extrabold text-[9px] text-white">{dia.fecha}</span>
-                        </div>
-                        <span className="font-black text-[10px] text-emerald-400 font-display">
-                          ${dia.total_ventas.toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[7px]">
-                        <div>
-                          <span className="text-slate-400">Cuentas:</span>
-                          <span className="font-bold ml-1">{dia.total_cuentas}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">Comandas:</span>
-                          <span className="font-bold ml-1">{dia.total_comandas}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">Platillos:</span>
-                          <span className="font-bold ml-1">{dia.total_platillos}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">Efectivo:</span>
-                          <span className="font-bold ml-1">${dia.ventas_efectivo.toFixed(2)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                <div className="max-h-32 overflow-auto rounded border border-slate-800 lg:max-h-none lg:min-h-0 lg:flex-1">
+                  <table className="w-full text-left text-[8px]">
+                    <thead className="sticky top-0 z-10 bg-slate-950 text-[7px] uppercase text-slate-400">
+                      <tr>
+                        <th className="p-1.5">Fecha</th>
+                        <th className="p-1.5">Ventas</th>
+                        <th className="p-1.5">Cuentas</th>
+                        <th className="p-1.5">Comandas</th>
+                        <th className="p-1.5">Platillos</th>
+                        <th className="p-1.5 text-right">Efectivo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ventasData.datos.map((dia: any) => (
+                        <tr key={dia.fecha} className="border-t border-slate-800">
+                          <td className="p-1.5 font-semibold text-white">{dia.fecha}</td>
+                          <td className="p-1.5 font-bold text-emerald-400">${dia.total_ventas.toFixed(2)}</td>
+                          <td className="p-1.5">{dia.total_cuentas}</td>
+                          <td className="p-1.5">{dia.total_comandas}</td>
+                          <td className="p-1.5">{dia.total_platillos}</td>
+                          <td className="p-1.5 text-right">${dia.ventas_efectivo.toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}
           </div>
         ) : (
-          <div className="text-center py-12 text-slate-500">
+          <div className="py-12 text-center text-slate-500 lg:min-h-0 lg:flex-1">
             <Icon icon="solar:chart-bold" className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-sm font-bold text-slate-400">No hay datos de ventas</p>
           </div>
