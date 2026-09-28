@@ -28,7 +28,7 @@ export default function Navbar() {
       shortLabel: 'Mesas',
       path: '/mesas',
       icon: 'solar:table-bold',
-      roles: ['mesero', 'administrador', 'cajero'],
+      roles: ['mesero', 'administrador'],
     },
     {
       label: 'Cocina KDS',
@@ -70,7 +70,7 @@ export default function Navbar() {
       shortLabel: 'Reportes',
       path: '/reportes',
       icon: 'solar:chart-bold',
-      roles: ['administrador', 'cajero'],
+      roles: ['administrador'],
     },
     {
       label: 'Administración',

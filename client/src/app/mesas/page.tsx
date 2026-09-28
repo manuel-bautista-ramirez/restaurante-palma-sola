@@ -5,7 +5,7 @@ import MesasPage from '@/views/MesasPage';
 
 export default function MesasRoutePage() {
   return (
-    <ProtectedRoute allowedRoles={['mesero', 'administrador', 'cajero']}>
+    <ProtectedRoute allowedRoles={['mesero', 'administrador']}>
       <MesasPage />
     </ProtectedRoute>
   );

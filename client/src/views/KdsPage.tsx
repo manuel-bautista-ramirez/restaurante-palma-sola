@@ -331,7 +331,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
+            <div className="flex items-start gap-4 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory">
               {comandasEnPreparacion.map((pedido) => {
                 const tiempo = getTiempoTranscurrido(pedido.fecha_creacion);
                 const itemsPorCocinar = (pedido.items || []).filter(
@@ -344,7 +344,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                 return (
                   <div
                     key={pedido.id}
-                    className="bg-slate-900/90 border border-slate-800 rounded-3xl shadow-xl flex flex-col overflow-hidden backdrop-blur-md"
+                    className="w-[min(88vw,420px)] shrink-0 snap-start bg-slate-900/90 border border-slate-800 rounded-3xl shadow-xl flex flex-col overflow-hidden backdrop-blur-md"
                   >
                     <div className="bg-slate-950/80 px-4 py-3 border-b border-slate-800 flex justify-between items-center">
                       <div>
@@ -370,7 +370,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                       </div>
                     </div>
 
-                    <div className="p-3.5 space-y-2.5 flex-1">
+                    <div className="flex gap-2.5 overflow-x-auto overscroll-x-contain p-3.5 pb-4 snap-x snap-proximity">
                       {itemsPorCocinar.map((item) => {
                         const esPendiente = item.estado_item === 'pendiente';
                         const esPreparando = item.estado_item === 'en_preparacion';
@@ -405,7 +405,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                               : 'text-slate-400';
 
                         return (
-                          <div key={item.id} className={`rounded-2xl p-3 flex flex-col gap-2 border transition-all duration-300 ${cardClass}`}>
+                          <div key={item.id} className={`w-[min(76vw,340px)] shrink-0 snap-start rounded-2xl p-3 flex flex-col gap-2 border transition-all duration-300 ${cardClass}`}>
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-start gap-2.5">
                                 <span className={`shrink-0 w-12 h-12 rounded-xl border font-black text-xl flex items-center justify-center font-display ${cantBadgeClass}`}>
@@ -560,14 +560,14 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
+            <div className="flex items-start gap-4 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory">
               {comandasEnPase.map((pedido) => {
                 const itemsEnPase = (pedido.items || []).filter((i) => i.estado_item === 'listo');
 
                 return (
                   <div
                     key={pedido.id}
-                    className="bg-purple-950/20 border-2 border-purple-500/40 rounded-3xl shadow-xl flex flex-col overflow-hidden backdrop-blur-md"
+                    className="w-[min(88vw,420px)] shrink-0 snap-start bg-purple-950/20 border-2 border-purple-500/40 rounded-3xl shadow-xl flex flex-col overflow-hidden backdrop-blur-md"
                   >
                     <div className="bg-slate-950/80 px-4 py-3 border-b border-purple-500/30 flex justify-between items-center">
                       <div>
@@ -586,11 +586,11 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                       </span>
                     </div>
 
-                    <div className="p-3.5 space-y-2.5 flex-1">
+                    <div className="flex gap-2.5 overflow-x-auto overscroll-x-contain p-3.5 pb-4 snap-x snap-proximity">
                       {itemsEnPase.map((item) => (
                         <div
                           key={item.id}
-                          className="bg-slate-950/70 border border-purple-500/30 rounded-2xl p-3 flex flex-col gap-2"
+                          className="w-[min(76vw,340px)] shrink-0 snap-start bg-slate-950/70 border border-purple-500/30 rounded-2xl p-3 flex flex-col gap-2"
                         >
                           <div className="flex items-start justify-between">
                             <div className="flex items-start gap-2">
