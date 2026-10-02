@@ -619,4 +619,35 @@ export const api = {
     if (!response.ok) handleApiError(response, data, `Error al cargar venta #${id}`);
     return data;
   },
+
+  // ============================================================
+  // Impresión directa (sin diálogo del navegador)
+  // ============================================================
+
+  async getPrinters(): Promise<{ name: string; isDefault: boolean; status: string }[]> {
+    const response = await fetch(`${API_URL}/print/printers`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al obtener impresoras');
+    return data.data ?? [];
+  },
+
+  async printTicket(
+    ticket: VentaTicket,
+    opts?: { printerName?: string; paperWidth?: 80 | 58 }
+  ): Promise<{ ok: boolean; message: string }> {
+    const response = await fetch(`${API_URL}/print/ticket`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({
+        ticket,
+        printerName: opts?.printerName,
+        paperWidth:  opts?.paperWidth,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al imprimir ticket');
+    return data;
+  },
 };

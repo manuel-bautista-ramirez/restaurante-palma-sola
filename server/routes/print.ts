@@ -1,0 +1,51 @@
+import { Router, Request, Response } from 'express';
+import { verificarToken } from '../middleware/auth';
+import { imprimirTicket, getPrinters, PrintOptions } from '../services/print.service';
+
+const router = Router();
+
+// ============================================================
+// GET /api/print/printers
+// Lista las impresoras disponibles en el sistema Windows
+// ============================================================
+router.get('/printers', verificarToken, async (_req: Request, res: Response) => {
+    try {
+        const printers = await getPrinters();
+        res.json({ ok: true, data: printers });
+    } catch (error: any) {
+        res.status(500).json({ ok: false, message: error?.message ?? 'Error al obtener impresoras' });
+    }
+});
+
+// ============================================================
+// POST /api/print/ticket
+// Imprime un ticket directo a la impresora térmica
+// Body: { ticket: TicketData, printerName?: string, paperWidth?: 80 | 58 }
+// ============================================================
+router.post('/ticket', verificarToken, async (req: Request, res: Response) => {
+    try {
+        const { ticket, printerName, paperWidth } = req.body;
+
+        if (!ticket || !ticket.folio) {
+            res.status(400).json({ ok: false, message: 'Datos del ticket inválidos o incompletos.' });
+            return;
+        }
+
+        const opts: PrintOptions = {};
+        if (printerName) opts.printerName = String(printerName);
+        if (paperWidth)  opts.paperWidth  = Number(paperWidth) === 58 ? 58 : 80;
+
+        const result = await imprimirTicket(ticket, opts);
+
+        if (result.ok) {
+            res.json({ ok: true, message: result.message });
+        } else {
+            res.status(500).json({ ok: false, message: result.message });
+        }
+    } catch (error: any) {
+        console.error('[PrintRoute] Error:', error);
+        res.status(500).json({ ok: false, message: error?.message ?? 'Error interno al imprimir.' });
+    }
+});
+
+export default router;
