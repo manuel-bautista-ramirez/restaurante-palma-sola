@@ -219,7 +219,7 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
         addToast({
           title: 'Error al imprimir',
           description: result.message,
-          type: 'error',
+          type: 'warning',
           duration: 6000,
         });
       }
@@ -227,7 +227,7 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
       addToast({
         title: 'Error de impresión',
         description: error?.message ?? 'No se pudo conectar con la impresora.',
-        type: 'error',
+        type: 'warning',
         duration: 6000,
       });
     } finally {
@@ -425,7 +425,7 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
           <button
             onClick={handlePrint}
             disabled={printing || loadingPrinters}
-            className="flex-1 py-2.5 rounded-xl bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold text-xs sm:text-sm transition shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 cursor-pointer"
+            className="flex-1 py-2.5 rounded-xl bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold text-xs sm:text-sm transition shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2"
           >
             {printing ? (
               <>

@@ -80,6 +80,17 @@ export class PedidosService {
             return err(new NotFoundError(`Ítem #${itemId} no encontrado en el pedido #${pedidoId}.`));
         }
 
+        // Idempotencia: si ya tiene el estado solicitado, responder con éxito
+        if (item.estado_item === nuevoEstado) {
+            return ok({
+                pedidoId,
+                itemId,
+                estado: nuevoEstado,
+                productoNombre: item.producto_nombre,
+                mesaNumero: pedido.mesa_numero
+            });
+        }
+
         const updated = await this.pedidosRepo.updateItemEstado(pedidoId, itemId, nuevoEstado);
         if (!updated) {
             return err(new BadRequestError('No se pudo actualizar el estado del ítem.'));
@@ -159,6 +170,16 @@ export class PedidosService {
 
         if (!item) {
             return err(new NotFoundError(`Ítem #${itemId} no encontrado en el pedido #${pedidoId}.`));
+        }
+
+        // Si ya está entregado (por ejemplo, doble clic o concurrencia), responder con éxito idempotentemente
+        if (item.estado_item === 'entregado') {
+            return ok({
+                pedidoId,
+                itemId,
+                productoNombre: item.producto_nombre,
+                mesaNumero: pedido.mesa_numero
+            });
         }
 
         if (item.estado_item !== 'listo' && item.estado_item !== 'en_entrega') {
