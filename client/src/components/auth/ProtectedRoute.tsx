@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
+import { socketService } from '@/services/socket';
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -11,13 +12,32 @@ interface ProtectedRouteProps {
 
 export default function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const [mounted, setMounted] = useState(false);
-  const { isAuthenticated, user, isInitialized, initAuth } = useAuthStore();
+  const { isAuthenticated, user, isInitialized, initAuth, logout } = useAuthStore();
   const router = useRouter();
 
   useEffect(() => {
     initAuth();
     setMounted(true);
   }, [initAuth]);
+
+  // Escuchar evento de desconexión en tiempo real por WebSockets
+  useEffect(() => {
+    const handleLogoutEvent = (data: { userId?: number; motivo?: string }) => {
+      if (!data?.userId || (user && Number(user.id) === Number(data.userId))) {
+        console.warn('🔒 Sesión cerrada forzosamente por WebSocket:', data);
+        logout();
+        router.replace('/login');
+      }
+    };
+
+    socketService.on('sesion_cerrada', handleLogoutEvent);
+    socketService.on('usuario_inactivo', handleLogoutEvent);
+
+    return () => {
+      socketService.off('sesion_cerrada', handleLogoutEvent);
+      socketService.off('usuario_inactivo', handleLogoutEvent);
+    };
+  }, [user, logout, router]);
 
   useEffect(() => {
     if (!mounted || !isInitialized) return;

@@ -1,7 +1,12 @@
 const getApiUrl = () => {
   if (typeof window !== 'undefined') {
-    // Use relative path to leverage Next.js rewrites proxy
-    // This works for both localhost and network access
+    // Detectar si estamos accediendo desde la red (no localhost)
+    const hostname = window.location.hostname;
+    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      // Si accedemos desde la red, usar la IP del backend directamente
+      return `http://${hostname}:3001/api`;
+    }
+    // Si es localhost, usar el rewrite de Next.js
     return '/api';
   }
   return (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || '/api';
@@ -38,16 +43,54 @@ export interface Mesa {
   estado: 'disponible' | 'ocupada' | 'en_proceso' | 'servido' | 'esperando_pago' | 'pagada';
 }
 
+export interface ModificadoresProducto {
+  permite_doble_guarnicion?: boolean;
+  precio_doble_guarnicion?: number;
+  permite_quitar_ingredientes?: boolean;
+  permite_cambios?: boolean;
+  [key: string]: any;
+}
+
+export interface Categoria {
+  id: number;
+  nombre: string;
+  descripcion?: string | null;
+  activa?: number | boolean;
+}
+
 export interface Producto {
   id: number;
+  categoria_id: number;
+  categoria_nombre?: string;
+  codigo: string;
+  nombre: string;
+  descripcion?: string;
+  precio: number;
+  area: 'cocina' | 'bar';
+  disponible: boolean | number;
+  controla_inventario?: boolean | number;
+  stock?: number;
+  stock_minimo?: number;
+  ingredientes?: string[] | string;
+  guarniciones?: string[] | string;
+  modificadores?: ModificadoresProducto | string;
+  imagen_url?: string;
+}
+
+export interface CreateProductoInput {
   categoria_id: number;
   codigo: string;
   nombre: string;
   descripcion?: string;
   precio: number;
   area: 'cocina' | 'bar';
-  disponible: boolean;
-  imagen_url?: string;
+  disponible?: boolean;
+  controla_inventario?: boolean;
+  stock?: number;
+  stock_minimo?: number;
+  ingredientes?: string[];
+  guarniciones?: string[];
+  modificadores?: ModificadoresProducto;
 }
 
 export interface ItemComandaInput {
@@ -102,6 +145,21 @@ export interface InventarioItem {
   area: 'cocina' | 'bar';
   categoria_nombre: string;
   estado_stock: 'agotado' | 'bajo' | 'disponible';
+}
+
+export interface InsumoAlmacen {
+  id: number;
+  nombre: string;
+  categoria: 'frio' | 'tiempo';
+  unidad_medida: string;
+  stock_actual: number;
+  stock_minimo: number;
+  costo_unitario: number;
+  ubicacion?: string;
+  notas?: string;
+  estado_stock: 'agotado' | 'bajo' | 'disponible';
+  fecha_actualizacion: string;
+  fecha_creacion: string;
 }
 
 export interface MovimientoInventario {
@@ -331,6 +389,16 @@ export const api = {
     if (!response.ok) handleApiError(response, data, 'Error al actualizar usuario');
   },
 
+  async deleteAdminUser(id: number): Promise<{ message: string; softDeleted?: boolean }> {
+    const response = await fetch(`${API_URL}/auth/users/${id}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al eliminar usuario');
+    return data;
+  },
+
   async getAdminHealth(): Promise<{ status: string; uptime: number; environment: string; database: string; websocket: string; timestamp: string }> {
     const response = await fetch(`${API_URL}/admin/health`, { headers: this.getAuthHeaders() });
     const data = await response.json();
@@ -361,12 +429,77 @@ export const api = {
   },
 
   // Productos
-  async getProductos(): Promise<Producto[]> {
-    const response = await fetch(`${API_URL}/productos`, {
+  async getProductos(categoria_id?: number, area?: string): Promise<Producto[]> {
+    const params = new URLSearchParams();
+    if (categoria_id) params.append('categoria_id', categoria_id.toString());
+    if (area) params.append('area', area);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const response = await fetch(`${API_URL}/productos${qs}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al cargar productos');
+    return data;
+  },
+
+  async getProductoById(id: number): Promise<Producto> {
+    const response = await fetch(`${API_URL}/productos/${id}`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al consultar producto');
+    return data;
+  },
+
+  async createProducto(producto: CreateProductoInput): Promise<{ message: string; producto: Producto }> {
+    const response = await fetch(`${API_URL}/productos`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(producto),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al crear producto');
+    return data;
+  },
+
+  async updateProducto(id: number, changes: Partial<CreateProductoInput>): Promise<{ message: string; producto?: Producto }> {
+    const response = await fetch(`${API_URL}/productos/${id}`, {
+      method: 'PUT',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(changes),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al actualizar producto');
+    return data;
+  },
+
+  async deleteProducto(id: number): Promise<{ deleted: boolean; deactivated: boolean; message: string }> {
+    const response = await fetch(`${API_URL}/productos/${id}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al eliminar producto');
+    return data;
+  },
+
+  async getCategorias(): Promise<Categoria[]> {
+    const response = await fetch(`${API_URL}/productos/categorias`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al obtener categorías');
+    return data;
+  },
+
+  async createCategoria(nombre: string, descripcion?: string): Promise<{ message: string; categoria: Categoria }> {
+    const response = await fetch(`${API_URL}/productos/categorias`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ nombre, descripcion }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al crear categoría');
     return data;
   },
 
@@ -539,6 +672,76 @@ export const api = {
     });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al cargar movimientos');
+    return data;
+  },
+
+  // Almacén General (Fríos y Al Tiempo)
+  async getInsumosAlmacen(categoria?: 'frio' | 'tiempo'): Promise<InsumoAlmacen[]> {
+    const url = categoria ? `${API_URL}/inventario/almacen?categoria=${categoria}` : `${API_URL}/inventario/almacen`;
+    const response = await fetch(url, { headers: this.getAuthHeaders() });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar insumos de almacén');
+    return data;
+  },
+
+  async createInsumoAlmacen(item: {
+    nombre: string;
+    categoria: 'frio' | 'tiempo';
+    unidad_medida: string;
+    stock_actual: number;
+    stock_minimo: number;
+    costo_unitario?: number;
+    ubicacion?: string;
+    notas?: string;
+  }): Promise<InsumoAlmacen> {
+    const response = await fetch(`${API_URL}/inventario/almacen`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(item),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al agregar insumo');
+    return data;
+  },
+
+  async updateInsumoAlmacen(id: number, item: {
+    nombre: string;
+    categoria: 'frio' | 'tiempo';
+    unidad_medida: string;
+    stock_actual: number;
+    stock_minimo: number;
+    costo_unitario?: number;
+    ubicacion?: string;
+    notas?: string;
+  }): Promise<InsumoAlmacen> {
+    const response = await fetch(`${API_URL}/inventario/almacen/${id}`, {
+      method: 'PUT',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(item),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al actualizar insumo');
+    return data;
+  },
+
+  async deleteInsumoAlmacen(id: number): Promise<{ message: string }> {
+    const response = await fetch(`${API_URL}/inventario/almacen/${id}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al eliminar insumo');
+    return data;
+  },
+
+  async movimientoInsumoAlmacen(id: number, tipo: 'entrada' | 'salida' | 'merma' | 'ajuste', cantidad: number): Promise<InsumoAlmacen> {
+    const response = await fetch(`${API_URL}/inventario/almacen/${id}/movimiento`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ tipo, cantidad }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al registrar movimiento en almacén');
     return data;
   },
 

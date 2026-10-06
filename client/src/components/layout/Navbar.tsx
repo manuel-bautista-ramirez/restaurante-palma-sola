@@ -74,7 +74,7 @@ export default function Navbar() {
     },
     {
       label: 'Administración',
-      shortLabel: 'Admin',
+      shortLabel: 'Administrador',
       path: '/admin',
       icon: 'solar:settings-bold',
       roles: ['administrador'],

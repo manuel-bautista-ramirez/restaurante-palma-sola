@@ -220,7 +220,7 @@ export default function VentasPage() {
               <select
                 value={metodoPago}
                 onChange={(e) => setMetodoPago(e.target.value)}
-                className="cursor-pointer rounded-lg border border-slate-700/80 bg-slate-950 px-2 py-1 text-[9px] font-medium text-slate-200 focus:border-emerald-500 focus:outline-none lg:text-[10px]"
+                className="cursor-pointer rounded-lg border border-slate-700/80 bg-slate-950 px-2 py-1 text-[9px] font-medium text-slate-200 focus:outline-none lg:text-[10px]"
               >
                 <option value="todos">Todos los métodos</option>
                 <option value="efectivo">Solo Efectivo</option>
@@ -239,7 +239,7 @@ export default function VentasPage() {
                   type="date"
                   value={fechaInicio}
                   onChange={(e) => setFechaInicio(e.target.value)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[10px] text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  className="rounded-lg border bg-slate-950 px-2.5 py-1.5 text-[10px] text-slate-200 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
@@ -249,7 +249,7 @@ export default function VentasPage() {
                   type="date"
                   value={fechaFin}
                   onChange={(e) => setFechaFin(e.target.value)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[10px] text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  className="rounded-lg border bg-slate-950 px-2.5 py-1.5 text-[10px] text-slate-200 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
@@ -270,7 +270,7 @@ export default function VentasPage() {
               placeholder="Buscar por Folio (#TKT-00001), Mesa (#1), Cajero o Mesero..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950/90 py-1 pl-9 pr-4 text-[9px] text-slate-200 shadow-inner transition placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none lg:text-[10px]"
+              className="w-full rounded-lg border border-slate-800 bg-slate-950/90 py-1 pl-9 pr-4 text-[9px] shadow-inner transition placeholder:text-slate-500 focus:outline-none lg:text-[10px]"
             />
             {search && (
               <button

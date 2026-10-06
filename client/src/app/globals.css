@@ -95,3 +95,216 @@ h1, h2, h3, h4, .font-display {
 .animate-fade-in {
   animation: fade-in 0.2s ease-out;
 }
+
+/* ========================================================
+   MEDIA QUERIES RESPONSIVAS: ADAPTACIÓN PARA MODAL PRODUCTO
+   (Desktop, Laptops, Tablets, Móviles)
+   ======================================================== */
+
+/* Utilidad para scroll horizontal ocultando barra nativa */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Bloquear scroll de la página de fondo cuando haya un modal abierto */
+html:has(.modal-form-producto),
+body:has(.modal-form-producto),
+html:has(.modal-comanda-producto),
+body:has(.modal-comanda-producto),
+html:has([role="dialog"]),
+body:has([role="dialog"]),
+html:has(.fixed.inset-0),
+body:has(.fixed.inset-0) {
+  overflow: hidden !important;
+  overscroll-behavior: contain !important;
+}
+
+/* Ocultar el footer fijo de la página cuando haya un modal abierto */
+body:has(.modal-form-producto) footer,
+body:has(.modal-comanda-producto) footer,
+body:has([role="dialog"]) footer,
+body:has(.fixed.inset-0) footer {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Regla base de centrado absoluto para modales (Administración y Comanda) */
+.modal-form-producto,
+.modal-comanda-producto {
+  margin-left: auto !important;
+  margin-right: auto !important;
+  margin-top: auto !important;
+  margin-bottom: auto !important;
+  align-self: center !important;
+  justify-self: center !important;
+}
+
+/* 1. DESKTOP PANTALLAS GRANDES (> 1200px y altura > 800px) */
+@media (min-width: 1200px) and (min-height: 801px) {
+  .modal-form-producto {
+    max-width: 1060px;
+    padding: 1.5rem;
+  }
+  .modal-comanda-producto {
+    max-width: 980px;
+    padding: 1.25rem 1.5rem;
+  }
+}
+
+/* 2. LAPTOPS (pantallas de 1024px - 1440px y altura típica <= 820px, ej: 1366x768) */
+@media (max-height: 820px) {
+  .modal-form-producto {
+    max-width: 980px !important;
+    padding: 0.75rem 1.25rem !important;
+    max-height: 94vh !important;
+  }
+  .modal-comanda-producto {
+    max-width: 940px !important;
+    padding: 0.625rem 1rem !important;
+    max-height: 94vh !important;
+  }
+  .modal-form-producto .modal-header-compact,
+  .modal-comanda-producto .modal-header-compact {
+    padding-bottom: 0.375rem !important;
+    margin-bottom: 0.25rem !important;
+  }
+  .modal-form-producto .form-section-gap,
+  .modal-comanda-producto .form-section-gap {
+    gap: 0.5rem !important;
+  }
+  .modal-form-producto .form-card-compact,
+  .modal-comanda-producto .form-card-compact {
+    padding: 0.4rem 0.65rem !important;
+  }
+  .modal-form-producto .form-input-compact,
+  .modal-comanda-producto .form-input-compact {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+    height: 1.875rem !important;
+    font-size: 0.75rem !important;
+  }
+  .modal-form-producto .form-textarea-compact,
+  .modal-comanda-producto .form-textarea-compact {
+    height: 2.25rem !important;
+    min-height: 2.25rem !important;
+    padding: 0.25rem 0.5rem !important;
+    font-size: 0.75rem !important;
+  }
+  .modal-form-producto .chips-container-compact,
+  .modal-comanda-producto .chips-container-compact {
+    max-height: 3rem !important;
+    min-height: 2rem !important;
+    padding: 0.25rem !important;
+  }
+  .modal-form-producto .suggestions-row-compact,
+  .modal-comanda-producto .suggestions-row-compact {
+    max-height: 1.85rem !important;
+    overflow-x: auto;
+    white-space: nowrap;
+    display: flex;
+    flex-wrap: nowrap !important;
+  }
+  .modal-form-producto .modal-footer-compact,
+  .modal-comanda-producto .modal-footer-compact {
+    padding-top: 0.4rem !important;
+  }
+}
+
+/* Laptops con altura ultra ajustada (pantallas con barra de marcadores/herramientas <= 700px) */
+@media (max-height: 700px) {
+  .modal-form-producto,
+  .modal-comanda-producto {
+    padding: 0.45rem 0.85rem !important;
+    max-height: 98vh !important;
+  }
+  .modal-form-producto .form-card-compact,
+  .modal-comanda-producto .form-card-compact {
+    padding: 0.35rem 0.55rem !important;
+  }
+  .modal-form-producto .chips-container-compact,
+  .modal-comanda-producto .chips-container-compact {
+    max-height: 2.25rem !important;
+    min-height: 1.75rem !important;
+  }
+}
+
+/* 3. TABLETS (768px a 1023px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .modal-form-producto {
+    max-width: 720px;
+    padding: 1.25rem;
+    max-height: 92vh;
+  }
+  .modal-comanda-producto {
+    max-width: 720px;
+    padding: 1rem;
+    max-height: 92vh;
+  }
+}
+
+/* 4. MÓVILES (< 768px) - Formularios redondeados, flotantes y cómodos para pantallas táctiles */
+@media (max-width: 767px) {
+  .modal-form-producto,
+  .modal-comanda-producto {
+    width: min(calc(100vw - 1.5rem), 520px) !important;
+    max-width: 520px !important;
+    max-height: 88vh !important;
+    border-radius: 1.5rem !important; /* Bordes suaves y redondos */
+    padding: 1rem 1.125rem !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7) !important;
+  }
+
+  .modal-form-producto .form-section-gap,
+  .modal-comanda-producto .form-section-gap {
+    gap: 0.65rem !important;
+  }
+
+  .modal-form-producto .form-card-compact,
+  .modal-comanda-producto .form-card-compact {
+    border-radius: 1.125rem !important;
+    padding: 0.65rem 0.85rem !important;
+  }
+
+  .modal-form-producto .form-input-compact,
+  .modal-comanda-producto .form-input-compact {
+    height: 2.35rem !important;
+    border-radius: 0.85rem !important;
+    font-size: 0.875rem !important;
+    padding: 0.35rem 0.75rem !important;
+  }
+
+  .modal-form-producto .form-textarea-compact,
+  .modal-comanda-producto .form-textarea-compact {
+    border-radius: 0.85rem !important;
+    font-size: 0.85rem !important;
+    min-height: 3rem !important;
+    padding: 0.5rem 0.75rem !important;
+  }
+
+  .modal-form-producto .chips-container-compact,
+  .modal-comanda-producto .chips-container-compact {
+    border-radius: 0.85rem !important;
+    max-height: 4.5rem !important;
+    padding: 0.35rem !important;
+  }
+
+  .modal-form-producto .modal-footer-compact,
+  .modal-comanda-producto .modal-footer-compact {
+    padding-top: 0.65rem !important;
+  }
+
+  .modal-form-producto .modal-footer-compact button,
+  .modal-comanda-producto .modal-footer-compact button {
+    border-radius: 0.85rem !important;
+    padding: 0.6rem 1rem !important;
+    font-size: 0.85rem !important;
+  }
+}

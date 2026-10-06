@@ -117,10 +117,53 @@ export async function runSeeder(dbClient: any) {
     ];
 
     for (const p of productos) {
+        let ingr: string[] = [];
+        let guar: string[] = [];
+        let mods: any = { permite_quitar_ingredientes: true, permite_cambios: true };
+
+        if (p.id === 1) { // Guacamole
+            ingr = ['Cebolla morada', 'Cilantro', 'Jitomate', 'Chile serrano', 'Limón'];
+            guar = ['Totopos de maíz azul'];
+        } else if (p.id === 2) { // Ceviche
+            ingr = ['Cebolla morada', 'Pepino', 'Cilantro', 'Aguacate', 'Chile serrano'];
+            guar = ['Galletas saladas', 'Tostadas de maíz'];
+        } else if (p.id === 5) { // Pescado Zarandeado
+            ingr = ['Adobo de achiote', 'Cebolla morada', 'Cilantro', 'Limón'];
+            guar = ['Arroz blanco', 'Frijoles refritos', 'Ensalada fresca', 'Tortillas'];
+            mods.permite_doble_guarnicion = true;
+            mods.precio_doble_guarnicion = 35;
+        } else if (p.id === 6) { // Filete al ajillo
+            ingr = ['Ajo dorado', 'Chile guajillo', 'Mantequilla', 'Perejil'];
+            guar = ['Arroz blanco', 'Ensalada fresca', 'Papas cambray', 'Frijoles'];
+            mods.permite_doble_guarnicion = true;
+            mods.precio_doble_guarnicion = 30;
+        } else if (p.id === 7) { // Tacos Gobernador
+            ingr = ['Cebolla', 'Pimiento morrón', 'Queso fundido', 'Cilantro'];
+            guar = ['Guacamole', 'Frijoles refritos', 'Pico de gallo'];
+            mods.permite_doble_guarnicion = true;
+            mods.precio_doble_guarnicion = 25;
+        } else if (p.id === 8) { // Pulpo a las brasas
+            ingr = ['Aceite de oliva', 'Pimentón dulce', 'Ajo', 'Sal en grano'];
+            guar = ['Papas cambray', 'Ensalada fresca', 'Arroz salvaje'];
+            mods.permite_doble_guarnicion = true;
+            mods.precio_doble_guarnicion = 40;
+        } else if (p.id === 9) { // Hamburguesa
+            ingr = ['Cebolla caramelizada', 'Jitomate', 'Lechuga', 'Queso gouda', 'Tocino crujiente', 'Mayonesa', 'Pepinillos'];
+            guar = ['Papas a la francesa', 'Aros de cebolla', 'Ensalada verde'];
+            mods.permite_doble_guarnicion = true;
+            mods.precio_doble_guarnicion = 35;
+        } else if (p.id === 10) { // Limonada
+            ingr = ['Hielo', 'Azúcar', 'Hierbabuena', 'Semillas de chía', 'Limón'];
+        } else if (p.id === 13) { // Margarita
+            ingr = ['Escarchado de sal', 'Hielo', 'Limón fresco', 'Licor de naranja'];
+        } else if (p.id === 15) { // Mojito
+            ingr = ['Hielo', 'Hierbabuena fresca', 'Azúcar de caña', 'Limón', 'Agua mineral'];
+        }
+
         await dbClient.query(
-            `INSERT INTO productos (id, categoria_id, codigo, nombre, descripcion, precio, area, disponible, controla_inventario)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-            [p.id, p.cat, p.cod, p.nom, p.desc, p.precio, p.area, p.controla]
+            `INSERT INTO productos (id, categoria_id, codigo, nombre, descripcion, precio, area, disponible, controla_inventario, ingredientes, guarniciones, modificadores)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+            [p.id, p.cat, p.cod, p.nom, p.desc, p.precio, p.area, p.controla, JSON.stringify(ingr), JSON.stringify(guar), JSON.stringify(mods)]
         );
 
         // Solo crear registro de inventario si controla_inventario = 1
@@ -131,7 +174,7 @@ export async function runSeeder(dbClient: any) {
             );
         }
     }
-    console.log('  ✅ 18 Productos configurados (solo productos embotellados controlan inventario)');
+    console.log('  ✅ 18 Productos configurados con ingredientes y guarniciones');
 
     // 6. Crear datos de prueba de ventas para reportes
     const now = new Date().toISOString();

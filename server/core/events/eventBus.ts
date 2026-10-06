@@ -24,6 +24,7 @@ export type DomainEvents = {
     'pago:procesado': { cuentaId: number; mesaId: number; total: number; pagos: any[]; cajeroId?: number };
     'pago:confirmado': { cuentaId: number; mesaId: number; total: number; pagos?: any[]; cajeroId?: number };
     'pago:pendiente': { cuentaId: number; mesaId: number; total: number; pagos: any[]; meseroId?: number };
+    'usuario:desactivado': { userId: number; motivo?: string };
 };
 
 class DomainEventBus extends EventEmitter {

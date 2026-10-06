@@ -553,7 +553,7 @@ export default function MesasPage() {
                           <button
                             disabled={grupo.items.some((it) => procesandoItemIds.has(it.id))}
                             onClick={() => handleLlevarTodosMesa(grupo.items, grupo.mesaNumero)}
-                            className="py-1.5 px-3 bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black shadow-md shadow-blue-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                            className="py-1.5 px-3 bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black shadow-md shadow-blue-600/30 flex items-center gap-1.5 transition"
                             title={`Llevar los ${grupo.items.length} platillos de Mesa #${grupo.mesaNumero}`}
                           >
                             <Icon icon="solar:delivery-bold" className="w-4 h-4" />
@@ -567,7 +567,7 @@ export default function MesasPage() {
                         {grupo.items.map((item) => (
                           <div
                             key={`listo-${item.pedidoId}-${item.id}`}
-                            className="w-[280px] sm:w-[320px] shrink-0 bg-slate-950/80 border border-slate-800 hover:border-purple-500/50 rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition shadow-sm"
+                            className="w-70 sm:w-[320px] shrink-0 bg-slate-950/80 border border-slate-800 hover:border-purple-500/50 rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition shadow-sm"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 mb-0.5">
@@ -661,7 +661,7 @@ export default function MesasPage() {
                           <button
                             disabled={grupo.items.some((it) => procesandoItemIds.has(it.id))}
                             onClick={() => handleEntregarTodosMesa(grupo.items, grupo.mesaNumero)}
-                            className="py-1.5 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer"
+                            className="py-1.5 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/30 flex items-center gap-1.5 transition"
                             title={`Marcar todos los platillos de Mesa #${grupo.mesaNumero} como entregados`}
                           >
                             <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
@@ -675,7 +675,7 @@ export default function MesasPage() {
                         {grupo.items.map((item) => (
                           <div
                             key={`entrega-${item.pedidoId}-${item.id}`}
-                            className="w-[280px] sm:w-[320px] shrink-0 bg-slate-950/80 border border-slate-800 hover:border-cyan-500/50 rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition shadow-sm"
+                            className="w-70 sm:w-[320px] shrink-0 bg-slate-950/80 border border-slate-800 hover:border-cyan-500/50 rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition shadow-sm"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 mb-0.5">

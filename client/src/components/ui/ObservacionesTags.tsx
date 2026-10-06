@@ -6,6 +6,8 @@ import { Icon } from '@iconify/react';
 export interface ObservacionesParsed {
   sinItems: string[];
   extraItems: string[];
+  dobleItems: string[];
+  cambioItems: string[];
   notasExtra: string;
   hasCustomizations: boolean;
   raw: string;
@@ -17,42 +19,37 @@ export function parsearObservaciones(obs?: string | null): ObservacionesParsed |
 
   const sinItems: string[] = [];
   const extraItems: string[] = [];
+  const dobleItems: string[] = [];
+  const cambioItems: string[] = [];
 
-  const sinMatch = texto.match(/\[SIN:\s*([^\]]+)\]/i);
-  const extraMatch = texto.match(/\[EXTRA:\s*([^\]]+)\]/i);
+  // Usar global regex para capturar TODOS los tags del mismo tipo
+  const sinMatches = [...texto.matchAll(/\[SIN:\s*([^\]]+)\]/gi)];
+  const extraMatches = [...texto.matchAll(/\[EXTRA:\s*([^\]]+)\]/gi)];
+  const dobleMatches = [...texto.matchAll(/\[DOBLE:\s*([^\]]+)\]/gi)];
+  const cambioMatches = [...texto.matchAll(/\[CAMBIO:\s*([^\]]+)\]/gi)];
 
-  if (sinMatch || extraMatch) {
-    if (sinMatch && sinMatch[1]) {
-      sinMatch[1].split(',').forEach((s) => {
-        const item = s.trim();
-        if (item) sinItems.push(item);
-      });
-    }
-    if (extraMatch && extraMatch[1]) {
-      extraMatch[1].split(',').forEach((s) => {
-        const item = s.trim();
-        if (item) extraItems.push(item);
-      });
-    }
-    const notasExtra = texto
-      .replace(/\[SIN:\s*[^\]]+\]/gi, '')
-      .replace(/\[EXTRA:\s*[^\]]+\]/gi, '')
-      .trim();
+  sinMatches.forEach((m) => { if (m[1]) sinItems.push(m[1].trim()); });
+  extraMatches.forEach((m) => { if (m[1]) extraItems.push(m[1].trim()); });
+  dobleMatches.forEach((m) => { if (m[1]) dobleItems.push(m[1].trim()); });
+  cambioMatches.forEach((m) => { if (m[1]) cambioItems.push(m[1].trim()); });
 
-    return {
-      sinItems,
-      extraItems,
-      notasExtra,
-      hasCustomizations: sinItems.length > 0 || extraItems.length > 0 || Boolean(notasExtra),
-      raw: texto,
-    };
-  }
+  const hasStructured = sinItems.length > 0 || extraItems.length > 0 || dobleItems.length > 0 || cambioItems.length > 0;
+
+  const notasExtra = texto
+    .replace(/\[SIN:\s*[^\]]+\]/gi, '')
+    .replace(/\[EXTRA:\s*[^\]]+\]/gi, '')
+    .replace(/\[DOBLE:\s*[^\]]+\]/gi, '')
+    .replace(/\[CAMBIO:\s*[^\]]+\]/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   return {
-    sinItems: [],
-    extraItems: [],
-    notasExtra: texto,
-    hasCustomizations: true,
+    sinItems,
+    extraItems,
+    dobleItems,
+    cambioItems,
+    notasExtra,
+    hasCustomizations: hasStructured || Boolean(notasExtra),
     raw: texto,
   };
 }
@@ -71,6 +68,32 @@ export function ObservacionesTags({ observaciones, className = '', size = 'xs' }
 
   return (
     <div className={`flex flex-wrap gap-1 items-center ${className}`}>
+      {/* Guarnicion Doble / Porcion Doble */}
+      {parsed.dobleItems.map((item, idx) => (
+        <span
+          key={`doble-${idx}`}
+          className={`inline-flex items-center gap-1 font-extrabold rounded-lg bg-amber-950/70 text-amber-200 border border-amber-500/70 shadow-xs ${
+            isSmall ? 'text-[9px] px-1.5 py-0.5' : 'text-[11px] px-2 py-0.5'
+          }`}
+        >
+          <Icon icon="solar:star-fall-bold" className="shrink-0 text-amber-400" />
+          <span>Doble {item}</span>
+        </span>
+      ))}
+
+      {/* Cambios de guarnicion o ingrediente */}
+      {parsed.cambioItems.map((item, idx) => (
+        <span
+          key={`cambio-${idx}`}
+          className={`inline-flex items-center gap-1 font-extrabold rounded-lg bg-cyan-950/70 text-cyan-200 border border-cyan-500/70 shadow-xs ${
+            isSmall ? 'text-[9px] px-1.5 py-0.5' : 'text-[11px] px-2 py-0.5'
+          }`}
+        >
+          <Icon icon="solar:refresh-square-bold" className="shrink-0 text-cyan-400" />
+          <span>Cambio: {item}</span>
+        </span>
+      ))}
+
       {/* Ingredientes a quitar (Sin...) */}
       {parsed.sinItems.map((item, idx) => (
         <span
@@ -100,7 +123,7 @@ export function ObservacionesTags({ observaciones, className = '', size = 'xs' }
       {/* Notas generales adicionales */}
       {parsed.notasExtra && (
         <span
-          className={`inline-flex items-center gap-1 font-medium rounded-lg bg-amber-950/50 text-amber-300 border border-amber-800/50 shadow-xs ${
+          className={`inline-flex items-center gap-1 font-medium rounded-lg bg-slate-800/80 text-slate-200 border border-slate-700 shadow-xs ${
             isSmall ? 'text-[9px] px-1.5 py-0.5' : 'text-[11px] px-2 py-0.5'
           }`}
         >

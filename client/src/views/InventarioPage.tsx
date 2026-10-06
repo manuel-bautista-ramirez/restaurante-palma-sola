@@ -4,31 +4,31 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import { api, type InventarioItem, type MovimientoInventario } from '@/services/api';
+import { api, type InventarioItem, type InsumoAlmacen, type MovimientoInventario, type Categoria } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
 import { Icon } from '@iconify/react';
 
 const ESTADO_STOCK_CONFIG: Record<
-  InventarioItem['estado_stock'],
+  'agotado' | 'bajo' | 'disponible',
   { label: string; bg: string; border: string; text: string; icon: string }
 > = {
   agotado: {
     label: 'Agotado',
-    bg: 'bg-rose-950/20',
+    bg: 'bg-rose-950/30',
     border: 'border-rose-500/60',
     text: 'text-rose-400',
     icon: 'solar:danger-circle-bold',
   },
   bajo: {
     label: 'Stock Bajo',
-    bg: 'bg-amber-950/20',
+    bg: 'bg-amber-950/30',
     border: 'border-amber-500/60',
     text: 'text-amber-400',
-    icon: 'solar: danger-triangle-bold',
+    icon: 'solar:danger-triangle-bold',
   },
   disponible: {
     label: 'Disponible',
-    bg: 'bg-emerald-950/20',
+    bg: 'bg-emerald-950/30',
     border: 'border-emerald-500/60',
     text: 'text-emerald-400',
     icon: 'solar:check-circle-bold',
@@ -69,72 +69,284 @@ export default function InventarioPage() {
   const router = useRouter();
   const { addToast } = useToastStore();
 
+  // Pestaña principal: 'almacen' (materia prima fríos y al tiempo) | 'menu' (platillos/bebidas) | 'movimientos'
+  const [tabPrincipal, setTabPrincipal] = useState<'almacen' | 'menu' | 'movimientos'>('almacen');
+
+  // --- ESTADO ALMACÉN E INSUMOS ---
+  const [insumos, setInsumos] = useState<InsumoAlmacen[]>([]);
+  const [filtroCategoriaAlmacen, setFiltroCategoriaAlmacen] = useState<'todos' | 'frio' | 'tiempo'>('todos');
+  const [busquedaAlmacen, setBusquedaAlmacen] = useState('');
+  const [loadingAlmacen, setLoadingAlmacen] = useState(true);
+
+  // Modal Crear / Editar Insumo
+  const [modalInsumoAbierto, setModalInsumoAbierto] = useState(false);
+  const [insumoEditando, setInsumoEditando] = useState<InsumoAlmacen | null>(null);
+  const [formInsumo, setFormInsumo] = useState({
+    nombre: '',
+    categoria: 'frio' as 'frio' | 'tiempo',
+    unidad_medida: 'cajas',
+    stock_actual: '',
+    stock_minimo: '',
+    costo_unitario: '',
+    ubicacion: '',
+    notas: '',
+  });
+
+  // Modal Movimiento Rápido en Insumo (+ Entrada / - Salida)
+  const [modalMovimientoInsumo, setModalMovimientoInsumo] = useState<InsumoAlmacen | null>(null);
+  const [movInsumoTipo, setMovInsumoTipo] = useState<'entrada' | 'salida' | 'merma' | 'ajuste'>('entrada');
+  const [movInsumoCantidad, setMovInsumoCantidad] = useState('');
+
+  // --- ESTADO INVENTARIO MENÚ ---
   const [inventario, setInventario] = useState<InventarioItem[]>([]);
   const [movimientos, setMovimientos] = useState<MovimientoInventario[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingMenu, setLoadingMenu] = useState(true);
   const [modalRestock, setModalRestock] = useState<InventarioItem | null>(null);
   const [modalAjuste, setModalAjuste] = useState<InventarioItem | null>(null);
   const [cantidad, setCantidad] = useState('');
   const [motivo, setMotivo] = useState('');
   const [tipoAjuste, setTipoAjuste] = useState<'salida_merma' | 'ajuste'>('salida_merma');
-  const [showMovimientos, setShowMovimientos] = useState(false);
 
-  const cargarInventario = useCallback(async () => {
+  // Modal Crear Bebida Enbotellada
+  const [modalNuevaBebida, setModalNuevaBebida] = useState(false);
+  const [categoriasMenu, setCategoriasMenu] = useState<any[]>([]);
+  const [formBebida, setFormBebida] = useState({
+    nombre: '',
+    codigo: '',
+    categoria_id: 4,
+    precio: '',
+    stock: '',
+    stock_minimo: '10',
+  });
+
+  // Cargar Almacén
+  const cargarAlmacen = useCallback(async () => {
     try {
-      const data = await api.getInventario();
-      setInventario(data);
+      setLoadingAlmacen(true);
+      const data = await api.getInsumosAlmacen();
+      setInsumos(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('Error al cargar inventario:', err);
+      console.error('Error al cargar insumos:', err);
+      setInsumos([]);
       addToast({
         title: 'Error',
-        description: 'No se pudo cargar el inventario',
+        description: 'No se pudo cargar el almacén de insumos.',
         type: 'warning',
         duration: 3000,
       });
     } finally {
-      setLoading(false);
+      setLoadingAlmacen(false);
     }
   }, [addToast]);
 
+  // Cargar Menú
+  const cargarInventario = useCallback(async () => {
+    try {
+      setLoadingMenu(true);
+      const data = await api.getInventario();
+      setInventario(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Error al cargar inventario:', err);
+      setInventario([]);
+    } finally {
+      setLoadingMenu(false);
+    }
+  }, []);
+
+  // Cargar Movimientos
   const cargarMovimientos = useCallback(async () => {
     try {
       const data = await api.getMovimientosInventario();
-      setMovimientos(data);
+      setMovimientos(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Error al cargar movimientos:', err);
+      setMovimientos([]);
+    }
+  }, []);
+
+  // Cargar Categorías del Menú
+  const cargarCategoriasMenu = useCallback(async () => {
+    try {
+      const data = await api.getCategorias();
+      setCategoriasMenu(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Error al cargar categorías:', err);
+      setCategoriasMenu([]);
     }
   }, []);
 
   useEffect(() => {
+    cargarAlmacen();
     cargarInventario();
     cargarMovimientos();
-  }, [cargarInventario, cargarMovimientos]);
+    cargarCategoriasMenu();
+  }, [cargarAlmacen, cargarInventario, cargarMovimientos, cargarCategoriasMenu]);
 
-  const handleRestock = async () => {
-    if (!modalRestock || !cantidad) return;
+  // Bloquear scroll de fondo cuando cualquier modal esté abierto
+  useEffect(() => {
+    const hayModal = modalInsumoAbierto || modalMovimientoInsumo !== null || modalRestock !== null || modalAjuste !== null || modalNuevaBebida;
+    if (hayModal) {
+      const prevBody = document.body.style.overflow;
+      const prevHtml = document.documentElement.style.overflow;
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = prevBody;
+        document.documentElement.style.overflow = prevHtml;
+      };
+    }
+  }, [modalInsumoAbierto, modalMovimientoInsumo, modalRestock, modalAjuste, modalNuevaBebida]);
+
+  // --- ACCIONES ALMACÉN ---
+  const abrirModalNuevoInsumo = (categoriaDefault: 'frio' | 'tiempo' = 'frio') => {
+    setInsumoEditando(null);
+    setFormInsumo({
+      nombre: '',
+      categoria: categoriaDefault,
+      unidad_medida: categoriaDefault === 'frio' ? 'cajas' : 'piezas',
+      stock_actual: '',
+      stock_minimo: '2',
+      costo_unitario: '',
+      ubicacion: categoriaDefault === 'frio' ? 'Congelador Principal' : 'Almacén Secos',
+      notas: '',
+    });
+    setModalInsumoAbierto(true);
+  };
+
+  const abrirModalEditarInsumo = (item: InsumoAlmacen) => {
+    setInsumoEditando(item);
+    setFormInsumo({
+      nombre: item.nombre,
+      categoria: item.categoria,
+      unidad_medida: item.unidad_medida,
+      stock_actual: item.stock_actual.toString(),
+      stock_minimo: item.stock_minimo.toString(),
+      costo_unitario: item.costo_unitario ? item.costo_unitario.toString() : '',
+      ubicacion: item.ubicacion || '',
+      notas: item.notas || '',
+    });
+    setModalInsumoAbierto(true);
+  };
+
+  const handleGuardarInsumo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formInsumo.nombre.trim()) return;
 
     try {
-      await api.restockInventario(
-        modalRestock.producto_id,
-        Number(cantidad),
-        motivo || 'Restock manual'
-      );
+      const payload = {
+        nombre: formInsumo.nombre.trim(),
+        categoria: formInsumo.categoria,
+        unidad_medida: formInsumo.unidad_medida,
+        stock_actual: Number(formInsumo.stock_actual) || 0,
+        stock_minimo: Number(formInsumo.stock_minimo) || 1,
+        costo_unitario: Number(formInsumo.costo_unitario) || 0,
+        ubicacion: formInsumo.ubicacion.trim(),
+        notas: formInsumo.notas.trim(),
+      };
 
+      if (insumoEditando) {
+        await api.updateInsumoAlmacen(insumoEditando.id, payload);
+        addToast({
+          title: 'Insumo Actualizado',
+          description: `"${payload.nombre}" se actualizó correctamente.`,
+          type: 'success',
+          duration: 3000,
+        });
+      } else {
+        await api.createInsumoAlmacen(payload);
+        addToast({
+          title: 'Insumo Agregado',
+          description: `"${payload.nombre}" fue registrado en almacén.`,
+          type: 'success',
+          duration: 3000,
+        });
+      }
+
+      setModalInsumoAbierto(false);
+      cargarAlmacen();
+    } catch (err: any) {
+      console.error('Error al guardar insumo:', err);
+      addToast({
+        title: 'Error al Guardar',
+        description: err.message || 'No se pudo guardar el insumo.',
+        type: 'warning',
+        duration: 3500,
+      });
+    }
+  };
+
+  const handleEliminarInsumo = async (item: InsumoAlmacen) => {
+    if (!confirm(`¿Eliminar permanentemente "${item.nombre}" del almacén?`)) return;
+
+    try {
+      await api.deleteInsumoAlmacen(item.id);
+      addToast({
+        title: 'Insumo Eliminado',
+        description: `"${item.nombre}" fue retirado del almacén.`,
+        type: 'info',
+        duration: 3000,
+      });
+      cargarAlmacen();
+    } catch (err: any) {
+      console.error('Error al eliminar insumo:', err);
+      addToast({
+        title: 'Error',
+        description: err.message || 'No se pudo eliminar el insumo.',
+        type: 'warning',
+        duration: 3500,
+      });
+    }
+  };
+
+  const handleRegistrarMovimientoInsumo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!modalMovimientoInsumo || !movInsumoCantidad) return;
+
+    const cant = Number(movInsumoCantidad);
+    if (isNaN(cant) || cant <= 0) return;
+
+    try {
+      await api.movimientoInsumoAlmacen(modalMovimientoInsumo.id, movInsumoTipo, cant);
+      addToast({
+        title: 'Stock Actualizado',
+        description: `Se registró ${movInsumoTipo} de ${cant} ${modalMovimientoInsumo.unidad_medida} en ${modalMovimientoInsumo.nombre}.`,
+        type: 'success',
+        duration: 3000,
+      });
+      setModalMovimientoInsumo(null);
+      setMovInsumoCantidad('');
+      cargarAlmacen();
+    } catch (err: any) {
+      console.error('Error en movimiento de insumo:', err);
+      addToast({
+        title: 'Error',
+        description: err.message || 'No se pudo actualizar el stock.',
+        type: 'warning',
+        duration: 3500,
+      });
+    }
+  };
+
+  // --- ACCIONES MENÚ ---
+  const handleRestock = async () => {
+    if (!modalRestock || !cantidad) return;
+    try {
+      await api.restockInventario(modalRestock.producto_id, Number(cantidad), motivo || 'Restock manual');
       addToast({
         title: 'Stock Actualizado',
         description: `+${cantidad} unidades agregadas a ${modalRestock.producto_nombre}`,
         type: 'success',
         duration: 3000,
       });
-
       setModalRestock(null);
       setCantidad('');
       setMotivo('');
       cargarInventario();
       cargarMovimientos();
     } catch (err: any) {
+      console.error('Error en restock:', err);
       addToast({
-        title: 'Error',
+        title: 'Error en restock',
         description: err.message || 'No se pudo actualizar el stock',
         type: 'warning',
         duration: 3000,
@@ -144,30 +356,23 @@ export default function InventarioPage() {
 
   const handleAjuste = async () => {
     if (!modalAjuste || !cantidad || !motivo) return;
-
     try {
-      await api.ajusteInventario(
-        modalAjuste.producto_id,
-        tipoAjuste,
-        Number(cantidad),
-        motivo
-      );
-
+      await api.ajusteInventario(modalAjuste.producto_id, tipoAjuste, Number(cantidad), motivo);
       addToast({
         title: 'Ajuste Registrado',
-        description: `${tipoAjuste === 'salida_merma' ? 'Merma' : 'Ajuste'} de ${cantidad} unidades`,
-        type: 'success',
+        description: `${tipoAjuste === 'salida_merma' ? 'Merma' : 'Ajuste'} de ${cantidad} unidades registrado`,
+        type: 'info',
         duration: 3000,
       });
-
       setModalAjuste(null);
       setCantidad('');
       setMotivo('');
       cargarInventario();
       cargarMovimientos();
     } catch (err: any) {
+      console.error('Error en ajuste:', err);
       addToast({
-        title: 'Error',
+        title: 'Error en ajuste',
         description: err.message || 'No se pudo registrar el ajuste',
         type: 'warning',
         duration: 3000,
@@ -175,226 +380,1233 @@ export default function InventarioPage() {
     }
   };
 
+  // Crear nueva bebida enbotellada
+  const handleCrearBebida = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formBebida.nombre.trim() || !formBebida.precio || !formBebida.stock) return;
+
+    try {
+      // Generar código automático si está vacío
+      const codigo = formBebida.codigo.trim() || `BEB-${Math.floor(10 + Math.random() * 89)}`;
+
+      await api.createProducto({
+        categoria_id: Number(formBebida.categoria_id),
+        codigo: codigo.toUpperCase(),
+        nombre: formBebida.nombre.trim(),
+        descripcion: 'Bebida enbotellada con control de inventario',
+        precio: Number(formBebida.precio),
+        area: 'bar',
+        disponible: true,
+        controla_inventario: true,
+        stock: Number(formBebida.stock),
+        stock_minimo: Number(formBebida.stock_minimo),
+        ingredientes: [],
+        guarniciones: [],
+        modificadores: { permite_quitar_ingredientes: false, permite_cambios: false },
+      });
+
+      addToast({
+        title: 'Bebida Agregada',
+        description: `"${formBebida.nombre}" fue registrada en el inventario.`,
+        type: 'success',
+        duration: 3000,
+      });
+
+      setModalNuevaBebida(false);
+      setFormBebida({
+        nombre: '',
+        codigo: '',
+        categoria_id: 4,
+        precio: '',
+        stock: '',
+        stock_minimo: '10',
+      });
+      cargarInventario();
+    } catch (err: any) {
+      addToast({
+        title: 'Error al crear bebida',
+        description: err.message || 'No se pudo crear la bebida',
+        type: 'warning',
+        duration: 3500,
+      });
+    }
+  };
+
+  const abrirModalNuevaBebida = () => {
+    const numRandom = Math.floor(10 + Math.random() * 89);
+    setFormBebida({
+      nombre: '',
+      codigo: `BEB-${numRandom}`,
+      categoria_id: 4,
+      precio: '',
+      stock: '',
+      stock_minimo: '10',
+    });
+    setModalNuevaBebida(true);
+  };
+
+  // Eliminar producto del menú (solo cuando stock es 0)
+  const handleEliminarProducto = async (item: InventarioItem) => {
+    if (item.existencia_actual > 0) {
+      addToast({
+        title: 'No se puede eliminar',
+        description: 'Solo puedes eliminar productos con stock en 0. Primero ajusta el stock a 0.',
+        type: 'warning',
+        duration: 4000,
+      });
+      return;
+    }
+
+    if (!confirm(`¿Eliminar permanentemente "${item.producto_nombre}" del menú?`)) return;
+
+    try {
+      await api.deleteProducto(item.producto_id);
+      addToast({
+        title: 'Producto Eliminado',
+        description: `"${item.producto_nombre}" fue eliminado del menú.`,
+        type: 'info',
+        duration: 3000,
+      });
+      cargarInventario();
+    } catch (err: any) {
+      addToast({
+        title: 'Error al eliminar',
+        description: err.message || 'No se pudo eliminar el producto',
+        type: 'warning',
+        duration: 3500,
+      });
+    }
+  };
+
+  // Filtrado de insumos de almacén
+  const insumosSeguros = Array.isArray(insumos) ? insumos : [];
+  const insumosFiltrados = insumosSeguros.filter((item) => {
+    if (filtroCategoriaAlmacen !== 'todos' && item.categoria !== filtroCategoriaAlmacen) {
+      return false;
+    }
+    if (busquedaAlmacen.trim()) {
+      const q = busquedaAlmacen.toLowerCase().trim();
+      const matchNombre = (item.nombre || '').toLowerCase().includes(q);
+      const matchUbicacion = (item.ubicacion || '').toLowerCase().includes(q);
+      const matchUnidad = (item.unidad_medida || '').toLowerCase().includes(q);
+      return matchNombre || matchUbicacion || matchUnidad;
+    }
+    return true;
+  });
+
+  // Estadísticas del Almacén
+  const statsAlmacen = {
+    total: insumosSeguros.length,
+    frios: insumosSeguros.filter((i) => i.categoria === 'frio').length,
+    tiempo: insumosSeguros.filter((i) => i.categoria === 'tiempo').length,
+    alertaStock: insumosSeguros.filter((i) => i.estado_stock === 'agotado' || i.estado_stock === 'bajo').length,
+  };
+
+  // Estadísticas del Menú
+  const inventarioSeguro = Array.isArray(inventario) ? inventario : [];
+  const movimientosSeguros = Array.isArray(movimientos) ? movimientos : [];
   const stockStats = {
-    total: inventario.length,
-    agotado: inventario.filter((i) => i.estado_stock === 'agotado').length,
-    bajo: inventario.filter((i) => i.estado_stock === 'bajo').length,
-    disponible: inventario.filter((i) => i.estado_stock === 'disponible').length,
+    total: inventarioSeguro.length,
+    agotado: inventarioSeguro.filter((i) => i.estado_stock === 'agotado').length,
+    bajo: inventarioSeguro.filter((i) => i.estado_stock === 'bajo').length,
+    disponible: inventarioSeguro.filter((i) => i.estado_stock === 'disponible').length,
   };
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-2 pb-32 sm:p-4 sm:pb-36 lg:min-h-0 lg:overflow-hidden lg:px-6 lg:pb-24 lg:pt-3">
-        {/* Header */}
-        <div className="mb-2 shrink-0 lg:mb-2">
-          <h1 className="mb-0.5 text-base font-black text-white font-display lg:text-lg">Gestión de Inventario</h1>
-          <p className="text-[9px] text-slate-400 lg:text-[10px]">Control de stock y movimientos de productos</p>
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-2 pb-32 sm:p-3 sm:pb-36 lg:min-h-0 lg:overflow-hidden lg:px-5 lg:pb-20 lg:pt-2">
+        {/* Header Principal — compacto */}
+        <div className="mb-1.5 shrink-0 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="p-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <Icon icon="solar:box-minimalistic-bold-duotone" className="text-base" />
+            </span>
+            <div>
+              <h1 className="text-sm font-black text-white font-display leading-tight">
+                Almacén e Inventario General
+              </h1>
+              <p className="text-[9px] text-slate-500 hidden sm:block">
+                Control de insumos fríos, al tiempo y existencias
+              </p>
+            </div>
+          </div>
+
+          {/* Botones agregar — sólo iconos en mobile */}
+          {tabPrincipal === 'almacen' && (
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => abrirModalNuevoInsumo('frio')}
+                className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+              >
+                <Icon icon="solar:snowflake-bold" className="text-xs" />
+                <span className="hidden sm:inline">+ Frío</span>
+                <span className="sm:hidden">❄️</span>
+              </button>
+              <button
+                onClick={() => abrirModalNuevoInsumo('tiempo')}
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+              >
+                <Icon icon="solar:box-bold" className="text-xs" />
+                <span className="hidden sm:inline">+ Al Tiempo</span>
+                <span className="sm:hidden">📦</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Stats Cards */}
-        <div className="mb-2 grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:mb-2 lg:gap-2">
-          <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-1.5 lg:p-2">
-            <div className="flex items-center gap-1.5 lg:gap-2">
-              <div className="w-6 h-6 lg:w-8 lg:h-8 rounded-lg bg-slate-800 flex items-center justify-center">
-                <Icon icon="solar:box-bold" className="w-3 h-3 lg:w-4 lg:h-4 text-slate-400" />
-              </div>
-              <div>
-                <p className="text-[8px] lg:text-[10px] text-slate-400 font-bold">Total Productos</p>
-                <p className="text-xs lg:text-lg font-black text-white font-display">{stockStats.total}</p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-rose-950/20 border border-rose-500/30 rounded-lg p-1.5 lg:p-2">
-            <div className="flex items-center gap-1.5 lg:gap-2">
-              <div className="w-6 h-6 lg:w-8 lg:h-8 rounded-lg bg-rose-500/20 flex items-center justify-center">
-                <Icon icon="solar:danger-circle-bold" className="w-3 h-3 lg:w-4 lg:h-4 text-rose-400" />
-              </div>
-              <div>
-                <p className="text-[8px] lg:text-[10px] text-rose-300 font-bold">Agotados</p>
-                <p className="text-xs lg:text-lg font-black text-rose-400 font-display">{stockStats.agotado}</p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-amber-950/20 border border-amber-500/30 rounded-lg p-1.5 lg:p-2">
-            <div className="flex items-center gap-1.5 lg:gap-2">
-              <div className="w-6 h-6 lg:w-8 lg:h-8 rounded-lg bg-amber-500/20 flex items-center justify-center">
-                <Icon icon="solar:danger-triangle-bold" className="w-3 h-3 lg:w-4 lg:h-4 text-amber-400" />
-              </div>
-              <div>
-                <p className="text-[8px] lg:text-[10px] text-amber-300 font-bold">Stock Bajo</p>
-                <p className="text-xs lg:text-lg font-black text-amber-400 font-display">{stockStats.bajo}</p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-lg p-1.5 lg:p-2">
-            <div className="flex items-center gap-1.5 lg:gap-2">
-              <div className="w-6 h-6 lg:w-8 lg:h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center">
-                <Icon icon="solar:check-circle-bold" className="w-3 h-3 lg:w-4 lg:h-4 text-emerald-400" />
-              </div>
-              <div>
-                <p className="text-[8px] lg:text-[10px] text-emerald-300 font-bold">Disponibles</p>
-                <p className="text-xs lg:text-lg font-black text-emerald-400 font-display">{stockStats.disponible}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Toggle between Inventory and Movements */}
-        <div className="mb-2 flex shrink-0 rounded-lg border border-slate-800 bg-slate-950/80 p-0.5 lg:mb-2">
+        {/* Tabs de Navegación Principal — más delgados */}
+        <div className="mb-1.5 flex shrink-0 rounded-lg border border-slate-800 bg-slate-900/90 p-0.5 gap-0.5">
           <button
-            onClick={() => setShowMovimientos(false)}
-            className={`flex-1 py-1.5 lg:py-2 px-2 lg:px-3 rounded-lg text-[9px] lg:text-xs font-black flex items-center justify-center gap-1 lg:gap-1.5 transition-all cursor-pointer ${
-              !showMovimientos
+            onClick={() => setTabPrincipal('almacen')}
+            className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              tabPrincipal === 'almacen'
                 ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-900/50'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
             }`}
           >
-            <Icon icon="solar:box-bold" className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
-            <span>Inventario</span>
+            <Icon icon="solar:shop-2-bold" className="text-sm" />
+            <span className="hidden sm:inline">Almacén General</span>
+            <span className="hidden sm:inline px-1 py-0 rounded-full bg-black/30 text-[9px] font-bold">{statsAlmacen.total}</span>
           </button>
+
           <button
-            onClick={() => setShowMovimientos(true)}
-            className={`flex-1 py-1.5 lg:py-2 px-2 lg:px-3 rounded-lg text-[9px] lg:text-xs font-black flex items-center justify-center gap-1 lg:gap-1.5 transition-all cursor-pointer ${
-              showMovimientos
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-900/50'
+            onClick={() => setTabPrincipal('menu')}
+            className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              tabPrincipal === 'menu'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
             }`}
           >
-            <Icon icon="solar:clock-circle-bold" className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
-            <span>Movimientos</span>
+            <Icon icon="solar:chef-hat-bold" className="text-sm" />
+            <span className="hidden sm:inline">Platillos y Bebidas</span>
+            <span className="hidden sm:inline px-1 py-0 rounded-full bg-black/30 text-[9px] font-bold">{stockStats.total}</span>
+          </button>
+
+          <button
+            onClick={() => setTabPrincipal('movimientos')}
+            className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              tabPrincipal === 'movimientos'
+                ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <Icon icon="solar:clock-circle-bold" className="text-sm" />
+            <span className="hidden sm:inline">Movimientos</span>
           </button>
         </div>
 
-        {/* Inventory List */}
-        {!showMovimientos && (
-          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 p-2 lg:min-h-0 lg:flex-1 lg:p-3">
-            {loading ? (
-              <div className="flex items-center justify-center py-8 lg:py-12">
-                <div className="inline-block animate-spin rounded-full h-6 w-6 lg:h-8 lg:w-8 border-b-2 border-emerald-500"></div>
+        {/* ============================================================== */}
+        {/* PESTAÑA 1: ALMACÉN GENERAL DE INSUMOS (FRÍOS Y AL TIEMPO)      */}
+        {/* ============================================================== */}
+        {tabPrincipal === 'almacen' && (
+          <div className="flex flex-col flex-1 min-h-0 space-y-1.5">
+            {/* Stats Chips — una sola fila horizontal súper compacta */}
+            <div className="flex shrink-0 items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1">
+                <Icon icon="solar:box-bold" className="text-slate-400 text-sm" />
+                <span className="text-[10px] text-slate-400 font-bold">Total:</span>
+                <span className="text-xs font-black text-white">{statsAlmacen.total}</span>
               </div>
-            ) : inventario.length === 0 ? (
-              <div className="text-center py-8 lg:py-12 text-slate-500">
-                <Icon icon="solar:box-bold" className="w-8 h-8 lg:w-12 lg:h-12 mx-auto mb-2 lg:mb-3 opacity-30" />
-                <p className="text-[10px] lg:text-sm font-bold text-slate-400">No hay productos en inventario</p>
+              <div className="flex items-center gap-1.5 bg-sky-950/20 border border-sky-500/30 rounded-lg px-2.5 py-1">
+                <Icon icon="solar:snowflake-bold" className="text-sky-400 text-sm" />
+                <span className="text-[10px] text-sky-300 font-bold">Fríos:</span>
+                <span className="text-xs font-black text-sky-400">{statsAlmacen.frios}</span>
               </div>
-            ) : (
-              <div className="max-h-[45vh] overflow-auto rounded-lg border border-slate-800 lg:max-h-none lg:min-h-0 lg:flex-1">
-                <table className="w-full min-w-170 text-left text-xs">
-                  <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase text-slate-400">
-                    <tr><th className="px-3 py-2">Producto</th><th className="px-3 py-2">Área</th><th className="px-3 py-2">Existencia</th><th className="px-3 py-2">Mínimo</th><th className="px-3 py-2">Precio</th><th className="px-3 py-2">Estado</th><th className="px-3 py-2 text-right">Acciones</th></tr>
-                  </thead>
-                  <tbody>
-                    {inventario.map((item) => {
-                      const estadoConfig = ESTADO_STOCK_CONFIG[item.estado_stock];
-                      return (
-                        <tr key={item.id} className="border-t border-slate-800 hover:bg-slate-800/30">
-                          <td className="px-3 py-2"><p className="font-bold text-white">{item.producto_nombre}</p><p className="text-[10px] text-slate-500">{item.codigo} · {item.categoria_nombre}</p></td>
-                          <td className="px-3 py-2 capitalize text-slate-300">{item.area}</td>
-                          <td className="px-3 py-2 font-bold text-white">{item.existencia_actual}</td>
-                          <td className="px-3 py-2 text-slate-400">{item.existencia_minima}</td>
-                          <td className="px-3 py-2 font-semibold text-emerald-300">${item.precio.toFixed(2)}</td>
-                          <td className="px-3 py-2"><span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-bold ${estadoConfig.bg} ${estadoConfig.border} ${estadoConfig.text}`}><Icon icon={estadoConfig.icon} />{estadoConfig.label}</span></td>
-                          <td className="px-3 py-2"><div className="flex justify-end gap-1.5">
-                            <button aria-label={`Agregar stock a ${item.producto_nombre}`} title="Restock" onClick={() => { setModalRestock(item); setCantidad(''); setMotivo(''); }} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1.5 text-[10px] font-bold text-white hover:bg-emerald-500"><Icon icon="solar:add-circle-bold" />Restock</button>
-                            <button aria-label={`Ajustar stock de ${item.producto_nombre}`} title="Ajustar" onClick={() => { setModalAjuste(item); setCantidad(''); setMotivo(''); setTipoAjuste('salida_merma'); }} className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2 py-1.5 text-[10px] font-bold text-white hover:bg-amber-500"><Icon icon="solar:settings-bold" />Ajustar</button>
-                          </div></td>
+              <div className="flex items-center gap-1.5 bg-amber-950/20 border border-amber-500/30 rounded-lg px-2.5 py-1">
+                <Icon icon="solar:box-minimalistic-bold" className="text-amber-400 text-sm" />
+                <span className="text-[10px] text-amber-300 font-bold">Al Tiempo:</span>
+                <span className="text-xs font-black text-amber-400">{statsAlmacen.tiempo}</span>
+              </div>
+              {statsAlmacen.alertaStock > 0 && (
+                <div className="flex items-center gap-1.5 bg-rose-950/20 border border-rose-500/30 rounded-lg px-2.5 py-1">
+                  <Icon icon="solar:danger-triangle-bold" className="text-rose-400 text-sm" />
+                  <span className="text-[10px] text-rose-300 font-bold">Alerta:</span>
+                  <span className="text-xs font-black text-rose-400">{statsAlmacen.alertaStock}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Filtros y Buscador — fila única compacta */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 bg-slate-900/60 border border-slate-800/80 rounded-lg p-0.5">
+                <button
+                  onClick={() => setFiltroCategoriaAlmacen('todos')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                    filtroCategoriaAlmacen === 'todos'
+                      ? 'bg-slate-700 text-white'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                  }`}
+                >
+                  Todos ({statsAlmacen.total})
+                </button>
+                <button
+                  onClick={() => setFiltroCategoriaAlmacen('frio')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
+                    filtroCategoriaAlmacen === 'frio'
+                      ? 'bg-sky-600 text-white'
+                      : 'text-sky-400/80 hover:text-sky-300 hover:bg-sky-950/30'
+                  }`}
+                >
+                  <Icon icon="solar:snowflake-bold" className="text-xs" />
+                  <span>❄️ Fríos ({statsAlmacen.frios})</span>
+                </button>
+                <button
+                  onClick={() => setFiltroCategoriaAlmacen('tiempo')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
+                    filtroCategoriaAlmacen === 'tiempo'
+                      ? 'bg-amber-600 text-white'
+                      : 'text-amber-400/80 hover:text-amber-300 hover:bg-amber-950/30'
+                  }`}
+                >
+                  <Icon icon="solar:box-bold" className="text-xs" />
+                  <span>📦 Al Tiempo ({statsAlmacen.tiempo})</span>
+                </button>
+              </div>
+
+              <div className="relative flex-1 min-w-0">
+                <Icon icon="solar:magnifer-linear" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs" />
+                <input
+                  type="text"
+                  value={busquedaAlmacen}
+                  onChange={(e) => setBusquedaAlmacen(e.target.value)}
+                  placeholder="Buscar insumo..."
+                  className="w-full pl-7 pr-3 py-1 bg-slate-950 border border-slate-700 rounded-lg text-[11px] text-white placeholder-slate-500 outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            {/* Listado de Insumos */}
+            <div className="flex-1 min-h-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 flex flex-col">
+              {loadingAlmacen ? (
+                <div className="flex items-center justify-center py-10">
+                  <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-emerald-500"></div>
+                </div>
+              ) : insumosFiltrados.length === 0 ? (
+                <div className="text-center py-10 text-slate-500 m-auto">
+                  <Icon icon="solar:box-minimalistic-bold-duotone" className="w-8 h-8 mx-auto mb-1.5 opacity-30 text-slate-400" />
+                  <p className="text-xs font-bold text-slate-400">No se encontraron productos en el almacén</p>
+                </div>
+              ) : (
+                <>
+                  {/* Cards para móvil y tablet */}
+                  <div className="lg:hidden overflow-auto flex-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
+                      {insumosFiltrados.map((item) => {
+                        const estado = ESTADO_STOCK_CONFIG[item.estado_stock];
+                        const esFrio = item.categoria === 'frio';
+
+                        return (
+                          <div
+                            key={item.id}
+                            className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2"
+                          >
+                            {/* Header de la card */}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2 flex-1 min-w-0">
+                                <span className={`p-1 rounded-lg shrink-0 text-xs ${
+                                  esFrio ? 'bg-sky-500/15 text-sky-400 border border-sky-500/25' : 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
+                                }`}>
+                                  <Icon icon={esFrio ? 'solar:snowflake-bold' : 'solar:box-bold'} />
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="font-bold text-white text-xs leading-tight truncate">{item.nombre}</p>
+                                  {item.notas && (
+                                    <p className="text-[9px] text-slate-500 line-clamp-1">{item.notas}</p>
+                                  )}
+                                </div>
+                              </div>
+                              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-black border shrink-0 ${estado.bg} ${estado.border} ${estado.text}`}>
+                                <Icon icon={estado.icon} className="text-[9px]" />
+                                {estado.label}
+                              </span>
+                            </div>
+
+                            {/* Info principal */}
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div>
+                                <p className="text-[10px] text-slate-500">Categoría</p>
+                                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                                  esFrio
+                                    ? 'bg-sky-950/40 text-sky-300 border-sky-800/50'
+                                    : 'bg-amber-950/40 text-amber-300 border-amber-800/50'
+                                }`}>
+                                  <Icon icon={esFrio ? 'solar:snowflake-bold' : 'solar:box-bold'} className="text-[9px]" />
+                                  {esFrio ? 'Frío' : 'Al Tiempo'}
+                                </span>
+                              </div>
+                              <div>
+                                <p className="text-[10px] text-slate-500">Ubicación</p>
+                                <p className="font-semibold text-slate-400 text-[10px] truncate">{item.ubicacion || '—'}</p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] text-slate-500">Existencia</p>
+                                <div className="flex items-baseline gap-1">
+                                  <span className="font-black text-white text-sm">{item.stock_actual}</span>
+                                  <span className="text-[9px] text-slate-400 font-semibold uppercase">{item.unidad_medida}</span>
+                                </div>
+                              </div>
+                              <div>
+                                <p className="text-[10px] text-slate-500">Mínimo</p>
+                                <p className="font-semibold text-slate-400">{item.stock_minimo} {item.unidad_medida}</p>
+                              </div>
+                            </div>
+
+                            {/* Acciones */}
+                            <div className="flex gap-1.5 pt-2 border-t border-slate-800">
+                              <button
+                                onClick={() => {
+                                  setModalMovimientoInsumo(item);
+                                  setMovInsumoTipo('entrada');
+                                  setMovInsumoCantidad('');
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 px-2 py-1.5 text-[10px] font-bold text-emerald-300 transition cursor-pointer flex-1 justify-center"
+                              >
+                                <Icon icon="solar:refresh-circle-bold" />
+                                <span>Mover</span>
+                              </button>
+                              <button
+                                onClick={() => abrirModalEditarInsumo(item)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1.5 text-[10px] font-semibold text-slate-300 transition cursor-pointer flex-1 justify-center"
+                              >
+                                <Icon icon="solar:pen-bold" />
+                                <span>Editar</span>
+                              </button>
+                              <button
+                                onClick={() => handleEliminarInsumo(item)}
+                                className="inline-flex items-center rounded-lg bg-rose-950/20 hover:bg-rose-900/40 border border-rose-900/60 p-1.5 text-xs text-rose-400 transition cursor-pointer"
+                              >
+                                <Icon icon="solar:trash-bin-trash-bold" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Tabla para desktop */}
+                  <div className="hidden lg:block overflow-auto flex-1">
+                    <table className="w-full min-w-[700px] text-left text-xs">
+                      <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400 tracking-wider">
+                        <tr>
+                          <th className="px-3 py-2">Insumo / Materia Prima</th>
+                          <th className="px-3 py-2">Categoría</th>
+                          <th className="px-3 py-2">Existencia</th>
+                          <th className="px-3 py-2">Mínimo</th>
+                          <th className="px-3 py-2">Ubicación</th>
+                          <th className="px-3 py-2">Estado</th>
+                          <th className="px-3 py-2 text-right">Acciones</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                      </thead>
+                      <tbody>
+                        {insumosFiltrados.map((item) => {
+                          const estado = ESTADO_STOCK_CONFIG[item.estado_stock];
+                          const esFrio = item.categoria === 'frio';
+
+                          return (
+                            <tr key={item.id} className="border-t border-slate-800/60 hover:bg-slate-800/30 transition">
+                              {/* Nombre */}
+                              <td className="px-3 py-1.5">
+                                <div className="flex items-center gap-2">
+                                  <span className={`p-1 rounded-lg shrink-0 text-xs ${
+                                    esFrio ? 'bg-sky-500/15 text-sky-400 border border-sky-500/25' : 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
+                                  }`}>
+                                    <Icon icon={esFrio ? 'solar:snowflake-bold' : 'solar:box-bold'} />
+                                  </span>
+                                  <div>
+                                    <p className="font-bold text-white text-xs leading-tight">{item.nombre}</p>
+                                    {item.notas && (
+                                      <p className="text-[9px] text-slate-500 line-clamp-1">{item.notas}</p>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+
+                              {/* Categoría */}
+                              <td className="px-3 py-1.5">
+                                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${
+                                  esFrio
+                                    ? 'bg-sky-950/40 text-sky-300 border-sky-800/50'
+                                    : 'bg-amber-950/40 text-amber-300 border-amber-800/50'
+                                }`}>
+                                  <Icon icon={esFrio ? 'solar:snowflake-bold' : 'solar:box-bold'} className="text-[9px]" />
+                                  {esFrio ? 'Frío' : 'Al Tiempo'}
+                                </span>
+                              </td>
+
+                              {/* Stock */}
+                              <td className="px-3 py-1.5">
+                                <div className="flex items-baseline gap-1">
+                                  <span className="font-black text-white text-sm">{item.stock_actual}</span>
+                                  <span className="text-[9px] text-slate-400 font-semibold uppercase">{item.unidad_medida}</span>
+                                </div>
+                              </td>
+
+                              {/* Mínimo */}
+                              <td className="px-3 py-1.5 text-slate-400 text-[11px]">
+                                {item.stock_minimo} {item.unidad_medida}
+                              </td>
+
+                              {/* Ubicación */}
+                              <td className="px-3 py-1.5">
+                                <span className="text-slate-400 text-[10px] flex items-center gap-1">
+                                  <Icon icon="solar:map-point-linear" className="text-slate-500 shrink-0 text-xs" />
+                                  {item.ubicacion || '—'}
+                                </span>
+                              </td>
+
+                              {/* Estado */}
+                              <td className="px-3 py-1.5">
+                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-black border ${estado.bg} ${estado.border} ${estado.text}`}>
+                                  <Icon icon={estado.icon} className="text-[9px]" />
+                                  {estado.label}
+                                </span>
+                              </td>
+
+                              {/* Acciones */}
+                              <td className="px-3 py-1.5 text-right">
+                                <div className="inline-flex items-center justify-end gap-1">
+                                  <button
+                                    onClick={() => {
+                                      setModalMovimientoInsumo(item);
+                                      setMovInsumoTipo('entrada');
+                                      setMovInsumoCantidad('');
+                                    }}
+                                    title="Entrada / Salida"
+                                    className="inline-flex items-center gap-0.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 px-1.5 py-1 text-[10px] font-bold text-emerald-300 transition cursor-pointer"
+                                  >
+                                    <Icon icon="solar:refresh-circle-bold" />
+                                    <span className="hidden sm:inline">Mover</span>
+                                  </button>
+                                  <button
+                                    onClick={() => abrirModalEditarInsumo(item)}
+                                    title="Editar"
+                                    className="inline-flex items-center gap-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-1.5 py-1 text-[10px] font-semibold text-slate-300 transition cursor-pointer"
+                                  >
+                                    <Icon icon="solar:pen-bold" />
+                                    <span className="hidden sm:inline">Editar</span>
+                                  </button>
+                                  <button
+                                    onClick={() => handleEliminarInsumo(item)}
+                                    title="Eliminar"
+                                    className="inline-flex items-center rounded-lg bg-rose-950/20 hover:bg-rose-900/40 border border-rose-900/60 p-1 text-xs text-rose-400 transition cursor-pointer"
+                                  >
+                                    <Icon icon="solar:trash-bin-trash-bold" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         )}
 
-        {/* Movimientos List */}
-        {showMovimientos && (
-          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 p-2 lg:min-h-0 lg:flex-1 lg:p-3">
-            {movimientos.length === 0 ? (
-              <div className="text-center py-8 lg:py-12 text-slate-500">
-                <Icon icon="solar:clock-circle-bold" className="w-8 h-8 lg:w-12 lg:h-12 mx-auto mb-2 lg:mb-3 opacity-30" />
-                <p className="text-[10px] lg:text-sm font-bold text-slate-400">No hay movimientos registrados</p>
+        {/* ============================================================== */}
+        {/* PESTAÑA 2: PRODUCTOS DEL MENÚ (CARTA / POS)                    */}
+        {/* ============================================================== */}
+        {tabPrincipal === 'menu' && (
+          <div className="flex flex-col flex-1 min-h-0 space-y-2">
+            {/* Stats Cards Menú */}
+            <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:gap-2">
+              <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-1.5 lg:p-2">
+                <div className="flex items-center gap-1.5 lg:gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center">
+                    <Icon icon="solar:box-bold" className="text-slate-400 text-sm" />
+                  </div>
+                  <div>
+                    <p className="text-[9px] text-slate-400 font-bold">Total Productos Menú</p>
+                    <p className="text-sm sm:text-base font-black text-white">{stockStats.total}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="bg-rose-950/20 border border-rose-500/30 rounded-xl p-1.5 lg:p-2">
+                <div className="flex items-center gap-1.5 lg:gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-rose-500/20 flex items-center justify-center">
+                    <Icon icon="solar:danger-circle-bold" className="text-rose-400 text-sm" />
+                  </div>
+                  <div>
+                    <p className="text-[9px] text-rose-300 font-bold">Agotados</p>
+                    <p className="text-sm sm:text-base font-black text-rose-400">{stockStats.agotado}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="bg-amber-950/20 border border-amber-500/30 rounded-xl p-1.5 lg:p-2">
+                <div className="flex items-center gap-1.5 lg:gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-amber-500/20 flex items-center justify-center">
+                    <Icon icon="solar:danger-triangle-bold" className="text-amber-400 text-sm" />
+                  </div>
+                  <div>
+                    <p className="text-[9px] text-amber-300 font-bold">Stock Bajo</p>
+                    <p className="text-sm sm:text-base font-black text-amber-400">{stockStats.bajo}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-1.5 lg:p-2">
+                <div className="flex items-center gap-1.5 lg:gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-emerald-500/20 flex items-center justify-center">
+                    <Icon icon="solar:check-circle-bold" className="text-emerald-400 text-sm" />
+                  </div>
+                  <div>
+                    <p className="text-[9px] text-emerald-300 font-bold">Disponibles</p>
+                    <p className="text-sm sm:text-base font-black text-emerald-400">{stockStats.disponible}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Botón Agregar Bebida Enbotellada */}
+            <div className="flex justify-end">
+              <button
+                onClick={abrirModalNuevaBebida}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 px-3 py-2 text-xs font-black text-white shadow-lg shadow-cyan-950/40 transition cursor-pointer"
+              >
+                <Icon icon="solar:cup-hot-bold" className="text-sm" />
+                <span>+ Nueva Bebida Enbotellada</span>
+              </button>
+            </div>
+
+            {/* Listado Menú */}
+            <div className="flex flex-col flex-1 min-h-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 p-2 sm:p-3">
+              {loadingMenu ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+                </div>
+              ) : inventario.length === 0 ? (
+                <div className="text-center py-12 text-slate-500 m-auto">
+                  <Icon icon="solar:box-bold" className="w-12 h-12 mx-auto mb-2 opacity-30" />
+                  <p className="text-xs font-bold text-slate-400">No hay productos en inventario de menú</p>
+                </div>
+              ) : (
+                <>
+                  {/* Cards para móvil y tablet */}
+                  <div className="lg:hidden overflow-auto rounded-xl border border-slate-800 flex-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
+                      {inventario.map((item) => {
+                        const estadoConfig = ESTADO_STOCK_CONFIG[item.estado_stock];
+                        return (
+                          <div
+                            key={item.id}
+                            className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2"
+                          >
+                            {/* Header de la card */}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <p className="font-bold text-white text-sm truncate">{item.producto_nombre}</p>
+                                <p className="text-[10px] text-slate-500">{item.codigo} · {item.categoria_nombre}</p>
+                              </div>
+                              <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[9px] font-bold shrink-0 ${estadoConfig.bg} ${estadoConfig.border} ${estadoConfig.text}`}>
+                                <Icon icon={estadoConfig.icon} />
+                                {estadoConfig.label}
+                              </span>
+                            </div>
+
+                            {/* Info principal */}
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div>
+                                <p className="text-[10px] text-slate-500">Área</p>
+                                <p className="font-semibold text-slate-300 capitalize">{item.area}</p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] text-slate-500">Precio</p>
+                                <p className="font-semibold text-emerald-300">${item.precio.toFixed(2)}</p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] text-slate-500">Existencia</p>
+                                <p className={`font-bold ${item.existencia_actual === 0 ? 'text-rose-400' : 'text-white'}`}>{item.existencia_actual}</p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] text-slate-500">Mínimo</p>
+                                <p className="font-semibold text-slate-400">{item.existencia_minima}</p>
+                              </div>
+                            </div>
+
+                            {/* Acciones */}
+                            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800">
+                              <button
+                                onClick={() => { setModalRestock(item); setCantidad(''); setMotivo(''); }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1.5 text-[10px] font-bold text-white hover:bg-emerald-500 transition cursor-pointer flex-1 justify-center"
+                              >
+                                <Icon icon="solar:add-circle-bold" />
+                                <span>Restock</span>
+                              </button>
+                              <button
+                                onClick={() => { setModalAjuste(item); setCantidad(''); setMotivo(''); setTipoAjuste('salida_merma'); }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 px-2 py-1.5 text-[10px] font-bold text-slate-300 transition cursor-pointer border border-slate-700 flex-1 justify-center"
+                              >
+                                <Icon icon="solar:settings-bold" />
+                                <span>Ajustar</span>
+                              </button>
+                              {item.existencia_actual === 0 && (
+                                <button
+                                  onClick={() => handleEliminarProducto(item)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-rose-950/30 hover:bg-rose-900/50 border border-rose-900/60 px-2 py-1.5 text-[10px] font-bold text-rose-400 transition cursor-pointer"
+                                >
+                                  <Icon icon="solar:trash-bin-trash-bold" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Tabla para desktop */}
+                  <div className="hidden lg:block overflow-auto rounded-xl border border-slate-800 flex-1">
+                    <table className="w-full min-w-170 text-left text-xs">
+                      <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
+                        <tr>
+                          <th className="px-3 py-2">Producto</th>
+                          <th className="px-3 py-2">Área</th>
+                          <th className="px-3 py-2">Existencia</th>
+                          <th className="px-3 py-2">Mínimo</th>
+                          <th className="px-3 py-2">Precio</th>
+                          <th className="px-3 py-2">Estado</th>
+                          <th className="px-3 py-2 text-right">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {inventario.map((item) => {
+                          const estadoConfig = ESTADO_STOCK_CONFIG[item.estado_stock];
+                          return (
+                            <tr key={item.id} className="border-t border-slate-800 hover:bg-slate-800/30 transition">
+                              <td className="px-3 py-2">
+                                <p className="font-bold text-white">{item.producto_nombre}</p>
+                                <p className="text-[10px] text-slate-500">{item.codigo} · {item.categoria_nombre}</p>
+                              </td>
+                              <td className="px-3 py-2 capitalize text-slate-300">{item.area}</td>
+                              <td className="px-3 py-2 font-bold text-white">{item.existencia_actual}</td>
+                              <td className="px-3 py-2 text-slate-400">{item.existencia_minima}</td>
+                              <td className="px-3 py-2 font-semibold text-emerald-300">${item.precio.toFixed(2)}</td>
+                              <td className="px-3 py-2">
+                                <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${estadoConfig.bg} ${estadoConfig.border} ${estadoConfig.text}`}>
+                                  <Icon icon={estadoConfig.icon} />
+                                  {estadoConfig.label}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2">
+                                <div className="flex justify-end gap-1.5">
+                                  <button
+                                    onClick={() => { setModalRestock(item); setCantidad(''); setMotivo(''); }}
+                                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500 transition cursor-pointer"
+                                  >
+                                    <Icon icon="solar:add-circle-bold" />
+                                    <span>Restock</span>
+                                  </button>
+                                  <button
+                                    onClick={() => { setModalAjuste(item); setCantidad(''); setMotivo(''); setTipoAjuste('salida_merma'); }}
+                                    className="inline-flex items-center gap-1 rounded-xl bg-slate-800 hover:bg-slate-700 px-2 py-1 text-[10px] font-bold text-slate-300 transition cursor-pointer border border-slate-700"
+                                  >
+                                    <Icon icon="solar:settings-bold" />
+                                    <span>Ajustar</span>
+                                  </button>
+                                  {item.existencia_actual === 0 && (
+                                    <button
+                                      onClick={() => handleEliminarProducto(item)}
+                                      title="Eliminar producto (solo con stock 0)"
+                                      className="inline-flex items-center gap-1 rounded-xl bg-rose-950/30 hover:bg-rose-900/50 border border-rose-900/60 px-2 py-1 text-[10px] font-bold text-rose-400 transition cursor-pointer"
+                                    >
+                                      <Icon icon="solar:trash-bin-trash-bold" />
+                                      <span>Eliminar</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* PESTAÑA 3: MOVIMIENTOS HISTÓRICOS                              */}
+        {/* ============================================================== */}
+        {tabPrincipal === 'movimientos' && (
+          <div className="flex flex-col flex-1 min-h-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 p-2 sm:p-3">
+            {movimientosSeguros.length === 0 ? (
+              <div className="text-center py-12 text-slate-500 m-auto">
+                <Icon icon="solar:clock-circle-bold" className="w-12 h-12 mx-auto mb-2 opacity-30" />
+                <p className="text-xs font-bold text-slate-400">No hay movimientos registrados</p>
               </div>
             ) : (
-              <div className="max-h-[45vh] overflow-auto rounded-lg border border-slate-800 lg:max-h-none lg:min-h-0 lg:flex-1">
-                <table className="w-full min-w-155 text-left text-xs">
-                  <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase text-slate-400">
-                    <tr><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Producto</th><th className="px-3 py-2">Cantidad</th><th className="px-3 py-2">Motivo</th><th className="px-3 py-2">Fecha</th></tr>
-                  </thead>
-                  <tbody>
-                    {movimientos.map((mov) => {
-                      const tipoConfig = TIPO_MOVIMIENTO_CONFIG[mov.tipo_movimiento];
+              <>
+                {/* Cards para móvil y tablet */}
+                <div className="lg:hidden overflow-auto rounded-xl border border-slate-800 flex-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
+                    {movimientosSeguros.map((m) => {
+                      const tipoConfig = TIPO_MOVIMIENTO_CONFIG[m.tipo_movimiento];
+                      const fecha = new Date(m.fecha);
                       return (
-                        <tr key={mov.id} className="border-t border-slate-800 hover:bg-slate-800/30">
-                          <td className="px-3 py-2"><span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-bold ${tipoConfig.bg} ${tipoConfig.text}`}><Icon icon={tipoConfig.icon} />{tipoConfig.label}</span></td>
-                          <td className="px-3 py-2"><p className="font-bold text-white">{mov.producto_nombre}</p><p className="text-[10px] text-slate-500">{mov.codigo}</p></td>
-                          <td className={`px-3 py-2 font-bold ${mov.tipo_movimiento === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>{mov.tipo_movimiento === 'entrada' ? '+' : '-'}{mov.cantidad}</td>
-                          <td className="max-w-56 truncate px-3 py-2 text-slate-400">{mov.motivo || '—'}</td>
-                          <td className="whitespace-nowrap px-3 py-2 text-slate-400">{new Date(mov.fecha).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</td>
-                        </tr>
+                        <div
+                          key={m.id}
+                          className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2"
+                        >
+                          {/* Header de la card */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="font-bold text-white text-sm truncate">{m.producto_nombre}</p>
+                              <p className="text-[10px] text-slate-500">{m.codigo}</p>
+                            </div>
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${tipoConfig.bg} ${tipoConfig.text}`}>
+                              <Icon icon={tipoConfig.icon} />
+                              {tipoConfig.label}
+                            </span>
+                          </div>
+
+                          {/* Info principal */}
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                              <p className="text-[10px] text-slate-500">Fecha</p>
+                              <p className="font-semibold text-slate-300 text-[10px]">{fecha.toLocaleDateString()}</p>
+                              <p className="text-[9px] text-slate-500">{fecha.toLocaleTimeString()}</p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] text-slate-500">Cantidad</p>
+                              <p className={`font-extrabold text-sm ${m.tipo_movimiento === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                {m.tipo_movimiento === 'entrada' ? '+' : '-'}{m.cantidad}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Motivo */}
+                          {m.motivo && (
+                            <div className="pt-2 border-t border-slate-800">
+                              <p className="text-[10px] text-slate-500">Motivo</p>
+                              <p className="font-semibold text-slate-400 text-[10px]">{m.motivo}</p>
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+                </div>
+
+                {/* Tabla para desktop */}
+                <div className="hidden lg:block overflow-auto rounded-xl border border-slate-800 flex-1">
+                  <table className="w-full min-w-150 text-left text-xs">
+                    <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
+                      <tr>
+                        <th className="px-3 py-2">Fecha</th>
+                        <th className="px-3 py-2">Producto</th>
+                        <th className="px-3 py-2">Tipo</th>
+                        <th className="px-3 py-2">Cantidad</th>
+                        <th className="px-3 py-2">Motivo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {movimientosSeguros.map((m) => {
+                        const tipoConfig = TIPO_MOVIMIENTO_CONFIG[m.tipo_movimiento];
+                        return (
+                          <tr key={m.id} className="border-t border-slate-800 hover:bg-slate-800/30 transition">
+                            <td className="px-3 py-2 text-slate-400 text-[10px]">{new Date(m.fecha).toLocaleString()}</td>
+                            <td className="px-3 py-2 font-bold text-white">{m.producto_nombre} <span className="text-[10px] text-slate-500">({m.codigo})</span></td>
+                            <td className="px-3 py-2">
+                              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${tipoConfig.bg} ${tipoConfig.text}`}>
+                                <Icon icon={tipoConfig.icon} />
+                                {tipoConfig.label}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 font-extrabold text-white">{m.cantidad}</td>
+                            <td className="px-3 py-2 text-slate-400 text-[11px]">{m.motivo || '—'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}
       </main>
 
-      {/* Modal Restock */}
+      {/* ============================================================== */}
+      {/* MODAL CREAR / EDITAR INSUMO DE ALMACÉN                         */}
+      {/* ============================================================== */}
+      {modalInsumoAbierto && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setModalInsumoAbierto(false);
+          }}
+        >
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl text-white flex flex-col">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+              <div className="flex items-center gap-2.5">
+                <span className={`p-2 rounded-2xl text-lg ${
+                  formInsumo.categoria === 'frio' ? 'bg-sky-500/20 text-sky-400 border border-sky-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                }`}>
+                  <Icon icon={formInsumo.categoria === 'frio' ? 'solar:snowflake-bold' : 'solar:box-bold'} />
+                </span>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-white">
+                    {insumoEditando ? 'Modificar Insumo' : 'Registrar Nuevo Insumo'}
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Almacén de materia prima (cajas, kilos, unidades)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalInsumoAbierto(false)}
+                className="rounded-xl p-1 text-slate-400 hover:bg-slate-800 hover:text-white transition"
+              >
+                <Icon icon="solar:close-circle-bold" className="text-2xl" />
+              </button>
+            </div>
+
+            {/* Formulario */}
+            <form onSubmit={handleGuardarInsumo} className="space-y-3">
+              {/* Tipo de Almacenamiento */}
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5">Tipo de Almacenamiento *</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFormInsumo({ ...formInsumo, categoria: 'frio' })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+                      formInsumo.categoria === 'frio'
+                        ? 'bg-sky-600 border-sky-500 text-white shadow-md shadow-sky-950'
+                        : 'bg-slate-950/60 border-slate-700 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Icon icon="solar:snowflake-bold" className="text-base" />
+                    <span>❄️ Frío / Congelador</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFormInsumo({ ...formInsumo, categoria: 'tiempo' })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+                      formInsumo.categoria === 'tiempo'
+                        ? 'bg-amber-600 border-amber-500 text-white shadow-md shadow-amber-950'
+                        : 'bg-slate-950/60 border-slate-700 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Icon icon="solar:box-bold" className="text-base" />
+                    <span>📦 Al Tiempo / Secos</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Nombre del Producto */}
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  Nombre del Insumo / Producto *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formInsumo.nombre}
+                  onChange={(e) => setFormInsumo({ ...formInsumo, nombre: e.target.value })}
+                  placeholder={
+                    formInsumo.categoria === 'frio'
+                      ? 'Ej. Cajas de Camarones 16/20, Kilos de Pescado Robalo, Carne para Ceviche...'
+                      : 'Ej. Cajas de Leche Carnation, Cajas de Mayonesa McCormick, Clamatos 1L...'
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {/* Unidad de Medida, Stock Actual y Mínimo */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Unidad de Medida *</label>
+                  <select
+                    value={formInsumo.unidad_medida}
+                    onChange={(e) => setFormInsumo({ ...formInsumo, unidad_medida: e.target.value })}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 cursor-pointer"
+                  >
+                    <option value="cajas">Cajas</option>
+                    <option value="kilos">Kilos (kg)</option>
+                    <option value="litros">Litros (L)</option>
+                    <option value="piezas">Piezas / Unidades</option>
+                    <option value="paquetes">Paquetes</option>
+                    <option value="botes">Botes / Galones</option>
+                    <option value="latas">Latas</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Stock Actual</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={formInsumo.stock_actual}
+                    onChange={(e) => setFormInsumo({ ...formInsumo, stock_actual: e.target.value })}
+                    placeholder="0"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Alerta Mínima</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="1"
+                    value={formInsumo.stock_minimo}
+                    onChange={(e) => setFormInsumo({ ...formInsumo, stock_minimo: e.target.value })}
+                    placeholder="2"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              {/* Ubicación y Costo Estimado */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Ubicación Física</label>
+                  <input
+                    type="text"
+                    value={formInsumo.ubicacion}
+                    onChange={(e) => setFormInsumo({ ...formInsumo, ubicacion: e.target.value })}
+                    placeholder={formInsumo.categoria === 'frio' ? 'Ej. Congelador 1 - Charola 2' : 'Ej. Almacén Secos - Estante A'}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Costo Unitario Aprox ($ MXN)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={formInsumo.costo_unitario}
+                    onChange={(e) => setFormInsumo({ ...formInsumo, costo_unitario: e.target.value })}
+                    placeholder="0.00"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              {/* Notas */}
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Notas u Observaciones</label>
+                <textarea
+                  rows={2}
+                  value={formInsumo.notas}
+                  onChange={(e) => setFormInsumo({ ...formInsumo, notas: e.target.value })}
+                  placeholder="Proveedor, marca preferida, instrucciones de conservación..."
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 resize-none"
+                />
+              </div>
+
+              {/* Footer Botones */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setModalInsumoAbierto(false)}
+                  className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white transition cursor-pointer shadow-md shadow-emerald-950/50 flex items-center gap-1.5"
+                >
+                  <Icon icon="solar:check-circle-bold" className="text-sm" />
+                  <span>{insumoEditando ? 'Guardar Cambios' : 'Registrar en Almacén'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* MODAL MOVIMIENTO RÁPIDO DE INSUMO (+ Entrada / - Salida)       */}
+      {/* ============================================================== */}
+      {modalMovimientoInsumo && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setModalMovimientoInsumo(null);
+          }}
+        >
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-4 sm:p-5 shadow-2xl text-white">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
+              <div>
+                <h4 className="font-extrabold text-sm text-white">Mover Stock de Insumo</h4>
+                <p className="text-[11px] text-emerald-400 font-bold">{modalMovimientoInsumo.nombre}</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  Stock actual: {modalMovimientoInsumo.stock_actual} {modalMovimientoInsumo.unidad_medida}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalMovimientoInsumo(null)}
+                className="rounded-xl p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                <Icon icon="solar:close-circle-bold" className="text-xl" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRegistrarMovimientoInsumo} className="space-y-3">
+              <div>
+                <label className="text-xs font-bold text-slate-300 mb-1.5 block">Tipo de Movimiento</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setMovInsumoTipo('entrada')}
+                    className={`py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      movInsumoTipo === 'entrada'
+                        ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950'
+                        : 'bg-slate-950 border border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    <Icon icon="solar:arrow-down-bold" />
+                    <span>+ Entrada (Compra)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMovInsumoTipo('salida')}
+                    className={`py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      movInsumoTipo === 'salida'
+                        ? 'bg-sky-600 text-white shadow-md shadow-sky-950'
+                        : 'bg-slate-950 border border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    <Icon icon="solar:arrow-up-bold" />
+                    <span>- Salida (Cocina)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMovInsumoTipo('merma')}
+                    className={`py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      movInsumoTipo === 'merma'
+                        ? 'bg-rose-600 text-white shadow-md shadow-rose-950'
+                        : 'bg-slate-950 border border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    <Icon icon="solar:danger-triangle-bold" />
+                    <span>Merma / Daño</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMovInsumoTipo('ajuste')}
+                    className={`py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      movInsumoTipo === 'ajuste'
+                        ? 'bg-amber-600 text-white shadow-md shadow-amber-950'
+                        : 'bg-slate-950 border border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    <Icon icon="solar:settings-bold" />
+                    <span>Fijar Conteo</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-300 mb-1 block">
+                  {movInsumoTipo === 'ajuste' ? 'Nuevo Total en Almacén' : 'Cantidad a Mover'} ({modalMovimientoInsumo.unidad_medida})
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  required
+                  value={movInsumoCantidad}
+                  onChange={(e) => setMovInsumoCantidad(e.target.value)}
+                  placeholder={`Ej. 5 ${modalMovimientoInsumo.unidad_medida}`}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 font-bold"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setModalMovimientoInsumo(null)}
+                  className="flex-1 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-xs hover:bg-slate-700 transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={!movInsumoCantidad}
+                  className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-black text-xs transition shadow-md shadow-emerald-950 cursor-pointer"
+                >
+                  Aplicar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* MODALES ANTIGUOS MENÚ (Restock y Ajuste de platillos directos) */}
+      {/* ============================================================== */}
       {modalRestock && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 lg:p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-3 lg:p-4 shadow-2xl text-white">
-            <div className="flex items-center gap-2 lg:gap-3 mb-2 lg:mb-3">
-              <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                <Icon icon="solar:add-circle-bold" className="w-4 h-4 lg:w-5 lg:h-5" />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-4 sm:p-5 shadow-2xl text-white">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                <Icon icon="solar:add-circle-bold" className="text-lg" />
               </div>
               <div>
-                <h4 className="font-extrabold text-xs lg:text-sm text-white">Restock: {modalRestock.producto_nombre}</h4>
-                <p className="text-[10px] lg:text-[11px] text-slate-400">Stock actual: {modalRestock.existencia_actual}</p>
+                <h4 className="font-extrabold text-sm text-white">Restock: {modalRestock.producto_nombre}</h4>
+                <p className="text-[10px] text-slate-400">Stock actual: {modalRestock.existencia_actual}</p>
               </div>
             </div>
 
-            <div className="space-y-2 lg:space-y-3 mb-2 lg:mb-3">
+            <div className="space-y-3 mb-3">
               <div>
-                <label className="text-[10px] lg:text-xs font-bold text-slate-400 mb-1 block">Cantidad a agregar</label>
+                <label className="text-xs font-bold text-slate-400 mb-1 block">Cantidad a agregar</label>
                 <input
                   type="number"
                   value={cantidad}
                   onChange={(e) => setCantidad(e.target.value)}
                   min="1"
-                  className="w-full px-3 lg:px-4 py-2 lg:py-3 bg-slate-950 border border-slate-800 rounded-lg text-[10px] lg:text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-medium"
                   placeholder="Cantidad"
-                  autoFocus
                 />
               </div>
               <div>
-                <label className="text-[10px] lg:text-xs font-bold text-slate-400 mb-1 block">Motivo (opcional)</label>
+                <label className="text-xs font-bold text-slate-400 mb-1 block">Motivo (opcional)</label>
                 <input
                   type="text"
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
-                  className="w-full px-3 lg:px-4 py-2 lg:py-3 bg-slate-950 border border-slate-800 rounded-lg text-[10px] lg:text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-medium"
                   placeholder="Ej: Compra mensual, reposición..."
                 />
               </div>
             </div>
 
-            <div className="flex gap-1.5 lg:gap-2">
+            <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => setModalRestock(null)}
-                className="flex-1 py-2 lg:py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px] lg:text-xs transition cursor-pointer"
+                className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
               >
                 Cancelar
               </button>
               <button
+                type="button"
                 onClick={handleRestock}
                 disabled={!cantidad}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold text-xs transition shadow-lg shadow-emerald-600/20 cursor-pointer"
+                className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold text-xs transition shadow-md shadow-emerald-950 cursor-pointer"
               >
                 Agregar Stock
               </button>
@@ -403,39 +1615,40 @@ export default function InventarioPage() {
         </div>
       )}
 
-      {/* Modal Ajuste */}
       {modalAjuste && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 lg:p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-3 lg:p-4 shadow-2xl text-white">
-            <div className="flex items-center gap-2 lg:gap-3 mb-2 lg:mb-3">
-              <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                <Icon icon="solar:settings-bold" className="w-4 h-4 lg:w-5 lg:h-5" />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-4 sm:p-5 shadow-2xl text-white">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                <Icon icon="solar:settings-bold" className="text-lg" />
               </div>
               <div>
-                <h4 className="font-extrabold text-xs lg:text-sm text-white">Ajustar: {modalAjuste.producto_nombre}</h4>
-                <p className="text-[10px] lg:text-[11px] text-slate-400">Stock actual: {modalAjuste.existencia_actual}</p>
+                <h4 className="font-extrabold text-sm text-white">Ajustar: {modalAjuste.producto_nombre}</h4>
+                <p className="text-[10px] text-slate-400">Stock actual: {modalAjuste.existencia_actual}</p>
               </div>
             </div>
 
-            <div className="space-y-2 lg:space-y-3 mb-2 lg:mb-3">
+            <div className="space-y-3 mb-3">
               <div>
-                <label className="text-[10px] lg:text-xs font-bold text-slate-400 mb-1 block">Tipo de ajuste</label>
-                <div className="flex gap-1.5 lg:gap-2">
+                <label className="text-xs font-bold text-slate-400 mb-1 block">Tipo de ajuste</label>
+                <div className="flex gap-1.5">
                   <button
+                    type="button"
                     onClick={() => setTipoAjuste('salida_merma')}
-                    className={`flex-1 py-1.5 lg:py-2 rounded-lg font-bold text-[9px] lg:text-xs transition cursor-pointer ${
+                    className={`flex-1 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer ${
                       tipoAjuste === 'salida_merma'
-                        ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/20'
+                        ? 'bg-rose-600 text-white shadow-md shadow-rose-950'
                         : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                     }`}
                   >
                     Merma
                   </button>
                   <button
+                    type="button"
                     onClick={() => setTipoAjuste('ajuste')}
-                    className={`flex-1 py-1.5 lg:py-2 rounded-lg font-bold text-[9px] lg:text-xs transition cursor-pointer ${
+                    className={`flex-1 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer ${
                       tipoAjuste === 'ajuste'
-                        ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20'
+                        ? 'bg-amber-600 text-white shadow-md shadow-amber-950'
                         : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                     }`}
                   >
@@ -444,43 +1657,174 @@ export default function InventarioPage() {
                 </div>
               </div>
               <div>
-                <label className="text-[10px] lg:text-xs font-bold text-slate-400 mb-1 block">Cantidad</label>
+                <label className="text-xs font-bold text-slate-400 mb-1 block">Cantidad</label>
                 <input
                   type="number"
                   value={cantidad}
                   onChange={(e) => setCantidad(e.target.value)}
                   min="1"
-                  className="w-full px-3 lg:px-4 py-2 lg:py-3 bg-slate-950 border border-slate-800 rounded-lg text-[10px] lg:text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 font-medium"
                   placeholder="Cantidad"
                 />
               </div>
               <div>
-                <label className="text-[10px] lg:text-xs font-bold text-slate-400 mb-1 block">Motivo</label>
+                <label className="text-xs font-bold text-slate-400 mb-1 block">Motivo</label>
                 <input
                   type="text"
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
-                  className="w-full px-3 lg:px-4 py-2 lg:py-3 bg-slate-950 border border-slate-800 rounded-lg text-[10px] lg:text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 font-medium"
                   placeholder="Ej: Producto dañado, error de conteo..."
                 />
               </div>
             </div>
 
-            <div className="flex gap-1.5 lg:gap-2">
+            <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => setModalAjuste(null)}
-                className="flex-1 py-2 lg:py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px] lg:text-xs transition cursor-pointer"
+                className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
               >
                 Cancelar
               </button>
               <button
+                type="button"
                 onClick={handleAjuste}
                 disabled={!cantidad || !motivo}
-                className="flex-1 py-2 lg:py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold text-[10px] lg:text-xs transition shadow-lg shadow-amber-600/20 cursor-pointer"
+                className="flex-1 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-extrabold text-xs transition shadow-md shadow-amber-950 cursor-pointer"
               >
                 Registrar Ajuste
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CREAR NUEVA BEBIDA ENBOTELLADA */}
+      {modalNuevaBebida && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setModalNuevaBebida(false);
+          }}
+        >
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl text-white">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center">
+                  <Icon icon="solar:cup-hot-bold" className="text-lg" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-sm text-white">Nueva Bebida Enbotellada</h4>
+                  <p className="text-[10px] text-slate-400">Agrega al inventario del refrigerador</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setModalNuevaBebida(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
+              >
+                <Icon icon="solar:close-circle-bold" className="text-xl" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCrearBebida} className="space-y-3">
+              <div>
+                <label className="text-xs font-bold text-slate-300 mb-1 block">Nombre de la Bebida *</label>
+                <input
+                  type="text"
+                  required
+                  value={formBebida.nombre}
+                  onChange={(e) => setFormBebida({ ...formBebida, nombre: e.target.value })}
+                  placeholder="Ej. Cerveza Victoria 355ml"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-medium"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs font-bold text-slate-300 mb-1 block">Código</label>
+                  <input
+                    type="text"
+                    value={formBebida.codigo}
+                    onChange={(e) => setFormBebida({ ...formBebida, codigo: e.target.value.toUpperCase() })}
+                    placeholder="BEB-XX"
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-300 mb-1 block">Categoría</label>
+                  <select
+                    value={formBebida.categoria_id}
+                    onChange={(e) => setFormBebida({ ...formBebida, categoria_id: Number(e.target.value) })}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-cyan-500 cursor-pointer"
+                  >
+                    {categoriasMenu.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs font-bold text-slate-300 mb-1 block">Precio ($ MXN) *</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2 text-slate-500 font-bold text-xs">$</span>
+                    <input
+                      type="number"
+                      required
+                      step="0.5"
+                      min="0"
+                      value={formBebida.precio}
+                      onChange={(e) => setFormBebida({ ...formBebida, precio: e.target.value })}
+                      placeholder="0.00"
+                      className="w-full pl-6 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-300 mb-1 block">Stock Actual *</label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={formBebida.stock}
+                    onChange={(e) => setFormBebida({ ...formBebida, stock: e.target.value })}
+                    placeholder="Cantidad"
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-300 mb-1 block">Stock Mínimo (Alerta)</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={formBebida.stock_minimo}
+                  onChange={(e) => setFormBebida({ ...formBebida, stock_minimo: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalNuevaBebida(false)}
+                  className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-xs transition shadow-md shadow-cyan-950 cursor-pointer"
+                >
+                  Agregar Bebida
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

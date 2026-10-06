@@ -11,6 +11,7 @@ import { useTableStore } from '@/stores/tableStore';
 import { useCartStore } from '@/stores/cartStore';
 import { useToastStore } from '@/stores/toastStore';
 import { Icon } from '@iconify/react';
+import ObservacionesTags from '@/components/ui/ObservacionesTags';
 
 const CATEGORIA_INFO: Record<string, { label: string; icon: string }> = {
   todos: { label: 'Todo el Menú', icon: 'solar:layers-minimalistic-bold' },
@@ -41,10 +42,14 @@ export default function ComanderoPage() {
   const [recentlyAddedId, setRecentlyAddedId] = useState<number | null>(null);
   const [bumpCart, setBumpCart] = useState(false);
 
-  // Modal de notas/observaciones
+  // Modal de notas/observaciones y personalización
   const [productoNota, setProductoNota] = useState<Producto | null>(null);
   const [notaTexto, setNotaTexto] = useState('');
   const [editandoItem, setEditandoItem] = useState<number | null>(null);
+  const [cambioDe, setCambioDe] = useState('');
+  const [cambioA, setCambioA] = useState('');
+  const [cambioIngDe, setCambioIngDe] = useState('');
+  const [cambioIngA, setCambioIngA] = useState('');
 
   // Usuario actual y estado de mesas atendidas
   const { user } = useAuthStore();
@@ -161,6 +166,20 @@ export default function ComanderoPage() {
     };
   }, [mesaId, user, setMesaId, cargarPedidoActivo, addToast, setMesasAtendidas]);
 
+  // Bloquear scroll de la página de fondo cuando el modal de personalización esté abierto
+  useEffect(() => {
+    if (productoNota) {
+      const prevBodyOverflow = document.body.style.overflow;
+      const prevHtmlOverflow = document.documentElement.style.overflow;
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = prevBodyOverflow;
+        document.documentElement.style.overflow = prevHtmlOverflow;
+      };
+    }
+  }, [productoNota]);
+
   const categoriasDisponibles = ['todos', ...new Set(productos.map((p) => p.categoria_id.toString()))];
 
   const productosFiltrados = productos.filter((p) => {
@@ -241,6 +260,41 @@ export default function ComanderoPage() {
     setProductoNota(producto);
     setNotaTexto(notaActual || '');
     setEditandoItem(productoId);
+    setCambioDe('');
+    setCambioA('');
+    setCambioIngDe('');
+    setCambioIngA('');
+  };
+
+  const toggleSinIngrediente = (ingrediente: string) => {
+    const tag = `[SIN: ${ingrediente}]`;
+    setNotaTexto((prev) => {
+      if (prev.includes(tag)) {
+        return prev.replace(tag, '').replace(/\s+/g, ' ').trim();
+      }
+      return (prev ? `${prev} ` : '') + tag;
+    });
+  };
+
+  const toggleDobleGuarnicion = (guarnicion: string) => {
+    const tag = `[DOBLE: ${guarnicion}]`;
+    setNotaTexto((prev) => {
+      if (prev.includes(tag)) {
+        return prev.replace(tag, '').replace(/\s+/g, ' ').trim();
+      }
+      return (prev ? `${prev} ` : '') + tag;
+    });
+  };
+
+  const agregarCambio = (deItem: string, aItem: string) => {
+    if (!deItem || !aItem || deItem === aItem) return;
+    const tag = `[CAMBIO: ${deItem} por ${aItem}]`;
+    setNotaTexto((prev) => {
+      if (prev.includes(tag)) return prev;
+      return (prev ? `${prev} ` : '') + tag;
+    });
+    setCambioDe('');
+    setCambioA('');
   };
 
   const agregarNotaRapida = (nota: string) => {
@@ -749,9 +803,8 @@ export default function ComanderoPage() {
                         </div>
 
                         {item.observaciones && (
-                          <div className="p-1.5 bg-amber-950/30 border border-amber-900/50 rounded-lg text-[10px] text-amber-300 font-medium flex items-center gap-1.5">
-                            <Icon icon="solar:notes-bold" className="w-3 h-3 shrink-0 text-amber-400" />
-                            <span className="truncate">{item.observaciones}</span>
+                          <div className="pt-1">
+                            <ObservacionesTags observaciones={item.observaciones} size="xs" />
                           </div>
                         )}
 
@@ -903,9 +956,9 @@ export default function ComanderoPage() {
                           </div>
 
                           {item.observaciones && (
-                            <p className="text-[10px] text-amber-300 mt-1 truncate font-medium pl-8">
-                              Nota: {item.observaciones}
-                            </p>
+                            <div className="pl-8 pt-1">
+                              <ObservacionesTags observaciones={item.observaciones} size="xs" />
+                            </div>
                           )}
 
                           <div className="flex items-center gap-2 mt-1 pl-8">
@@ -1006,111 +1059,329 @@ export default function ComanderoPage() {
         </div>
       </div>
 
-      {/* Modal de Notas Especiales con Iconify */}
-      {productoNota && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-white">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                <Icon icon="solar:notes-bold" className="w-5 h-5" />
+      {/* Modal de Personalización de Platillo / Bebida */}
+      {productoNota && (() => {
+        const ingrProducto: string[] = Array.isArray(productoNota.ingredientes)
+          ? productoNota.ingredientes
+          : typeof productoNota.ingredientes === 'string'
+          ? JSON.parse(productoNota.ingredientes || '[]')
+          : [];
+
+        const guarProducto: string[] = Array.isArray(productoNota.guarniciones)
+          ? productoNota.guarniciones
+          : typeof productoNota.guarniciones === 'string'
+          ? JSON.parse(productoNota.guarniciones || '[]')
+          : [];
+
+        const modsProducto: any =
+          typeof productoNota.modificadores === 'object' && productoNota.modificadores !== null
+            ? productoNota.modificadores
+            : typeof productoNota.modificadores === 'string'
+            ? JSON.parse(productoNota.modificadores || '{}')
+            : {};
+
+        const esCocina = productoNota.area === 'cocina';
+
+        return (
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) {
+                setProductoNota(null);
+                setNotaTexto('');
+                setEditandoItem(null);
+              }
+            }}
+          >
+            <div className="modal-comanda-producto m-auto bg-slate-900 border border-slate-800 rounded-2xl md:rounded-3xl w-full shadow-2xl text-white flex flex-col">
+              {/* Header */}
+              <div className="modal-header-compact flex items-center justify-between pb-2.5 border-b border-slate-800 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-8 h-8 md:w-9 md:h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
+                    esCocina ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30' : 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30'
+                  }`}>
+                    <Icon icon={esCocina ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="font-black text-sm md:text-base text-white leading-tight">{productoNota.nombre}</h4>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                        Personalizar ({esCocina ? 'Cocina' : 'Bar'})
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-400">Excluye ingredientes, agrega guarnición doble o añade notas especiales.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductoNota(null);
+                    setNotaTexto('');
+                    setEditandoItem(null);
+                  }}
+                  className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
+                >
+                  <Icon icon="solar:close-circle-bold" className="text-xl" />
+                </button>
               </div>
-              <div>
-                <h4 className="font-extrabold text-sm text-white">{productoNota.nombre}</h4>
-                <p className="text-[11px] text-slate-400">Instrucción para cocina o bar</p>
+
+              {/* Contenedor Horizontal: 2 Columnas */}
+              <div className="form-section-gap grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1 min-h-0 overflow-y-auto pr-1 py-1">
+                {/* COLUMNA 1: INGREDIENTES & INSTRUCCIONES RÁPIDAS */}
+                <div className="space-y-2 flex flex-col justify-between">
+                  {/* SECCIÓN 1: QUITAR INGREDIENTES */}
+                  {ingrProducto.length > 0 && modsProducto.permite_quitar_ingredientes !== false && (
+                    <div className="form-card-compact p-2.5 rounded-xl bg-rose-950/20 border border-rose-900/30 space-y-1.5">
+                      <p className="text-[11px] font-black text-rose-300 flex items-center gap-1.5">
+                        <Icon icon="solar:forbidden-circle-bold" className="text-sm" />
+                        Quitar Ingredientes (toca para excluir):
+                      </p>
+                      <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+                        {ingrProducto.map((ing) => {
+                          const yaSin = notaTexto.includes(`[SIN: ${ing}]`);
+                          return (
+                            <button
+                              key={ing}
+                              type="button"
+                              onClick={() => toggleSinIngrediente(ing)}
+                              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
+                                yaSin
+                                  ? 'bg-rose-600 text-white shadow-xs scale-95'
+                                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700'
+                              }`}
+                            >
+                              <Icon icon={yaSin ? 'solar:close-circle-bold' : 'solar:check-circle-bold'} className="text-[10px]" />
+                              <span>{yaSin ? `Sin ${ing}` : ing}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Cambiar un ingrediente base por otro */}
+                      {modsProducto.permite_cambios !== false && ingrProducto.length > 1 && (
+                        <div className="pt-1.5 border-t border-rose-900/40 space-y-1">
+                          <p className="text-[10px] text-cyan-300 font-bold flex items-center gap-1">
+                            <Icon icon="solar:refresh-square-bold" className="text-xs" />
+                            Cambiar un ingrediente por otro:
+                          </p>
+                          <div className="flex items-center gap-1">
+                            <select
+                              value={cambioIngDe}
+                              onChange={(e) => setCambioIngDe(e.target.value)}
+                              className="form-input-compact flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-xs text-white outline-none"
+                            >
+                              <option value="">Quitar...</option>
+                              {ingrProducto.map((g) => (
+                                <option key={`de-ing-${g}`} value={g}>{g}</option>
+                              ))}
+                            </select>
+                            <span className="text-slate-500 text-xs font-bold">➔</span>
+                            <input
+                              type="text"
+                              value={cambioIngA}
+                              onChange={(e) => setCambioIngA(e.target.value)}
+                              placeholder="Por..."
+                              className="form-input-compact flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-xs text-white outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => { agregarCambio(cambioIngDe, cambioIngA); setCambioIngDe(''); setCambioIngA(''); }}
+                              disabled={!cambioIngDe || !cambioIngA.trim() || cambioIngDe === cambioIngA}
+                              className="px-2.5 py-1 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white rounded-lg text-xs font-bold transition cursor-pointer shrink-0"
+                            >
+                              Cambiar
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Instrucciones rápidas estándar */}
+                  <div className="form-card-compact p-2 rounded-xl bg-slate-950/40 border border-slate-800 space-y-1">
+                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Instrucciones rápidas:</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
+                      {(esCocina ? [
+                        'Poco picante',
+                        'Muy picante',
+                        'Salsa aparte',
+                        'Término medio',
+                        'Bien cocido',
+                        'Sin sal añadida',
+                        'Extra limón',
+                        'Para llevar',
+                      ] : [
+                        'Poco hielo',
+                        'Sin hielo',
+                        'Bien frío',
+                        'Escarchado sal',
+                        'Escarchado tajín',
+                        'Sin azúcar',
+                        'Agua mineral',
+                        'Con popote',
+                      ]).map((txt) => (
+                        <button
+                          key={txt}
+                          type="button"
+                          onClick={() => agregarNotaRapida(txt)}
+                          className="px-1.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-md text-[10px] font-bold text-slate-300 hover:text-white transition text-center truncate cursor-pointer"
+                        >
+                          {txt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* COLUMNA 2: GUARNICIONES, MODIFICADORES & NOTAS */}
+                <div className="space-y-2 flex flex-col justify-between">
+                  {/* SECCIÓN 2: GUARNICIÓN DOBLE Y OPCIONES */}
+                  {guarProducto.length > 0 && (
+                    <div className="form-card-compact p-2.5 rounded-xl bg-amber-950/20 border border-amber-900/30 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-black text-amber-300 flex items-center gap-1.5">
+                          <Icon icon="solar:plate-bold" className="text-sm" />
+                          Guarniciones disponibles:
+                        </p>
+                        {modsProducto.permite_doble_guarnicion && (
+                          <span className="text-[9px] text-amber-400 font-bold bg-amber-950/60 px-1.5 py-0.2 rounded border border-amber-800/40">
+                            ⭐ Doble {modsProducto.precio_doble_guarnicion ? `(+$${modsProducto.precio_doble_guarnicion})` : '(Gratis)'}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Lista de guarniciones base */}
+                      <div className="flex flex-wrap gap-1">
+                        {guarProducto.map((g) => (
+                          <span key={g} className="text-[10px] bg-amber-950/40 border border-amber-800/40 text-amber-300 px-1.5 py-0.2 rounded-md font-semibold">{g}</span>
+                        ))}
+                      </div>
+
+                      {/* Guarnición doble toggle */}
+                      {modsProducto.permite_doble_guarnicion && (
+                        <div className="space-y-1 pt-1 border-t border-amber-950/60">
+                          <p className="text-[10px] text-slate-400 font-bold">Pedir guarnición doble (extra):</p>
+                          <div className="flex flex-wrap gap-1">
+                            {guarProducto.map((guar) => {
+                              const yaDoble = notaTexto.includes(`[DOBLE: ${guar}]`);
+                              return (
+                                <button
+                                  key={`doble-${guar}`}
+                                  type="button"
+                                  onClick={() => toggleDobleGuarnicion(guar)}
+                                  className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
+                                    yaDoble
+                                      ? 'bg-amber-600 text-white shadow-xs'
+                                      : 'bg-slate-800 text-amber-300 hover:bg-slate-700 border border-slate-700'
+                                  }`}
+                                >
+                                  <Icon icon="solar:star-fall-bold" className="text-xs" />
+                                  <span>{yaDoble ? `⭐ Doble ${guar}` : `+ Doble ${guar}`}</span>
+                                  {yaDoble && modsProducto.precio_doble_guarnicion > 0 && (
+                                    <span className="text-amber-200 font-mono text-[10px]">+${modsProducto.precio_doble_guarnicion}</span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Cambiar una guarnición por otra */}
+                      {modsProducto.permite_cambios !== false && guarProducto.length >= 1 && (
+                        <div className="pt-1.5 border-t border-amber-950/60 space-y-1">
+                          <p className="text-[10px] text-cyan-300 font-bold flex items-center gap-1">
+                            <Icon icon="solar:refresh-square-bold" className="text-xs" />
+                            Cambiar una guarnición por otra:
+                          </p>
+                          <div className="flex items-center gap-1">
+                            <select
+                              value={cambioDe}
+                              onChange={(e) => setCambioDe(e.target.value)}
+                              className="form-input-compact flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-xs text-white outline-none"
+                            >
+                              <option value="">De...</option>
+                              {guarProducto.map((g) => (
+                                <option key={`de-${g}`} value={g}>{g}</option>
+                              ))}
+                            </select>
+                            <span className="text-slate-500 text-xs font-bold">➔</span>
+                            <input
+                              type="text"
+                              value={cambioA}
+                              onChange={(e) => setCambioA(e.target.value)}
+                              placeholder="Por..."
+                              className="form-input-compact flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-xs text-white outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => { agregarCambio(cambioDe, cambioA); setCambioDe(''); setCambioA(''); }}
+                              disabled={!cambioDe || !cambioA.trim() || cambioDe === cambioA}
+                              className="px-2.5 py-1 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white rounded-lg text-xs font-bold transition cursor-pointer shrink-0"
+                            >
+                              Cambiar
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Vista previa en vivo con ObservacionesTags */}
+                  {notaTexto && (
+                    <div className="p-1.5 bg-slate-950 rounded-xl border border-slate-800">
+                      <p className="text-[9px] text-slate-500 font-bold uppercase tracking-wider mb-0.5">Vista previa en cocina/ticket:</p>
+                      <ObservacionesTags observaciones={notaTexto} size="sm" />
+                    </div>
+                  )}
+
+                  {/* Textarea de texto libre */}
+                  <div>
+                    <label className="block text-[10px] text-slate-400 font-bold mb-0.5">Instrucciones o notas adicionales:</label>
+                    <textarea
+                      rows={1}
+                      value={notaTexto}
+                      onChange={(e) => setNotaTexto(e.target.value)}
+                      placeholder="Instrucciones adicionales o personalizadas..."
+                      className="form-textarea-compact w-full p-2 bg-slate-950 border border-slate-800 rounded-xl text-xs placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500 resize-none font-medium"
+                    />
+                  </div>
+                </div>
               </div>
-            </div>
 
-            {/* Botones de acceso rápido */}
-            <div className="grid grid-cols-2 gap-2 mb-3">
-              <button
-                onClick={() => agregarNotaRapida('Sin cebolla')}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
-              >
-                <Icon icon="solar:ban-circle-bold" className="w-3.5 h-3.5 text-rose-400" />
-                Sin cebolla
-              </button>
-              <button
-                onClick={() => agregarNotaRapida('Sin chile')}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
-              >
-                <Icon icon="solar:ban-circle-bold" className="w-3.5 h-3.5 text-rose-400" />
-                Sin chile
-              </button>
-              <button
-                onClick={() => agregarNotaRapida('Poco picante')}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
-              >
-                <Icon icon="solar:fire-bold" className="w-3.5 h-3.5 text-amber-400" />
-                Poco picante
-              </button>
-              <button
-                onClick={() => agregarNotaRapida('Muy picante')}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
-              >
-                <Icon icon="solar:fire-bold" className="w-3.5 h-3.5 text-red-400" />
-                Muy picante
-              </button>
-              <button
-                onClick={() => agregarNotaRapida('Salsa aparte')}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
-              >
-                <Icon icon="solar:cup-bold" className="w-3.5 h-3.5 text-cyan-400" />
-                Salsa aparte
-              </button>
-              <button
-                onClick={() => agregarNotaRapida('Término medio')}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
-              >
-                <Icon icon="solar:timer-bold" className="w-3.5 h-3.5 text-emerald-400" />
-                Término medio
-              </button>
-              <button
-                onClick={() => agregarNotaRapida('Bien cocido')}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
-              >
-                <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5 text-emerald-400" />
-                Bien cocido
-              </button>
-              <button
-                onClick={() => agregarNotaRapida('Poco hielo')}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5"
-              >
-                <Icon icon="solar:cup-hot-bold" className="w-3.5 h-3.5 text-blue-400" />
-                Poco hielo
-              </button>
-            </div>
-
-            <textarea
-              value={notaTexto}
-              onChange={(e) => setNotaTexto(e.target.value)}
-              placeholder="Ej: Cambiar guarnición por papas, sin limón, extra salsa..."
-              className="w-full h-24 p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none font-medium mb-4"
-              autoFocus
-            />
-
-            <div className="flex gap-2">
-              <button
-                onClick={() => {
-                  setProductoNota(null);
-                  setNotaTexto('');
-                  setEditandoItem(null);
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleAgregarConNota}
-                className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs transition shadow-lg shadow-amber-600/20 cursor-pointer"
-              >
-                {editandoItem !== null ? 'Actualizar Nota' : 'Agregar a Comanda'}
-              </button>
+              {/* Botones de Acción (Footer fijo y centrado) */}
+              <div className="modal-footer-compact flex items-center justify-between gap-2.5 pt-2 border-t border-slate-800 shrink-0 mt-auto">
+                <span className="text-[10px] text-slate-500 hidden sm:inline">
+                  Las notas y modificaciones se imprimirán en el ticket y pantalla de cocina/bar.
+                </span>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProductoNota(null);
+                      setNotaTexto('');
+                      setEditandoItem(null);
+                    }}
+                    className="rounded-lg border border-slate-700 px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAgregarConNota}
+                    className="rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs px-4 py-1.5 transition shadow-md shadow-amber-600/20 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Icon icon="solar:check-circle-bold" className="text-sm" />
+                    <span>{editandoItem !== null ? 'Actualizar Nota' : 'Agregar con Personalización'}</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
-      <Footer />
+      {!productoNota && <Footer />}
     </div>
   );
 }

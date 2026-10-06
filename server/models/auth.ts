@@ -56,5 +56,25 @@ export const authModel = {
             [id]
         );
         return rows.length > 0;
+    },
+
+    async deleteUser(id: number) {
+        try {
+            const result: any = await db.query(
+                'DELETE FROM usuarios WHERE id = ?',
+                [id]
+            );
+            return { success: (result?.affectedRows ?? 0) > 0, softDeleted: false };
+        } catch (err: any) {
+            // Si tiene registros históricos asociados (pedidos, pagos, etc.), desactivar cuenta
+            if (err.code === 'SQLITE_CONSTRAINT' || err.code === 'ER_ROW_IS_REFERENCED_2' || err.message?.includes('FOREIGN KEY') || err.message?.includes('constraint')) {
+                const result: any = await db.query(
+                    'UPDATE usuarios SET activo = 0 WHERE id = ?',
+                    [id]
+                );
+                return { success: (result?.affectedRows ?? 0) > 0, softDeleted: true };
+            }
+            throw err;
+        }
     }
 };

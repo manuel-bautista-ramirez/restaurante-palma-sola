@@ -175,6 +175,13 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         io.emit('pago_pendiente', data);
     });
 
+    // 7. Cuando un usuario es desactivado o eliminado por el administrador
+    eventBus.onEvent('usuario:desactivado', (data: { userId: number; motivo?: string }) => {
+        console.log(`🔒 Cerrando sesión forzosa por WebSockets para usuario ${data.userId}: ${data.motivo}`);
+        io.to(`user_${data.userId}`).emit('sesion_cerrada', data);
+        io.emit('usuario_inactivo', data);
+    });
+
     // ==========================================
     // ==========================================
     // CONTROL DE MESAS ATENDIDAS EN TIEMPO REAL

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { authModel } from '../models/auth.js';
+import { eventBus } from '../core/events/eventBus.js';
 import * as dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -137,9 +138,57 @@ export const updateUser = async (req: Request, res: Response) => {
     const passwordHash = password ? await bcrypt.hash(password, 10) : undefined;
     const updated = await authModel.updateUser(id, nombre.trim(), rol, activo, passwordHash);
     if (!updated) return res.status(404).json({ error: 'Usuario no encontrado.' });
+
+    // Si el usuario fue marcado como inactivo, cerrar forzosamente su sesión en tiempo real
+    if (!activo) {
+      console.log(`🔒 Notificando desconexión forzosa para usuario inactivo ID: ${id}`);
+      eventBus.emitEvent('usuario:desactivado', {
+        userId: id,
+        motivo: 'Tu cuenta ha sido desactivada por el administrador.'
+      });
+    }
+
     res.json({ message: 'Usuario actualizado correctamente.' });
   } catch (err) {
     console.error('Error al actualizar usuario:', err);
     res.status(500).json({ error: 'Error al actualizar usuario.' });
+  }
+};
+
+export const deleteUser = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: 'ID de usuario inválido.' });
+    }
+
+    if (req.user?.id === id) {
+      return res.status(400).json({ error: 'No puedes eliminar tu propia cuenta de administrador.' });
+    }
+
+    const result = await authModel.deleteUser(id);
+    if (!result.success) {
+      return res.status(404).json({ error: 'Usuario no encontrado.' });
+    }
+
+    // Emitir evento WebSocket para sacar inmediatamente al usuario al login
+    console.log(`🔒 Notificando desconexión forzosa para usuario eliminado ID: ${id}`);
+    eventBus.emitEvent('usuario:desactivado', {
+      userId: id,
+      motivo: 'Tu cuenta ha sido eliminada por el administrador.'
+    });
+
+    if (result.softDeleted) {
+      return res.json({
+        message: 'El usuario cuenta con registros históricos asociados (pedidos o ventas). Ha sido desactivado del sistema en lugar de eliminarse por completo para preservar el historial.',
+        softDeleted: true
+      });
+    }
+
+    res.json({ message: 'Usuario eliminado correctamente.', softDeleted: false });
+  } catch (err) {
+    console.error('Error al eliminar usuario:', err);
+    res.status(500).json({ error: 'Error al eliminar usuario.' });
   }
 };

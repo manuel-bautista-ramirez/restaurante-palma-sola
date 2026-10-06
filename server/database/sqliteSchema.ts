@@ -57,6 +57,9 @@ export const initSqliteSchema = (db: Database.Database): void => {
             area TEXT CHECK(area IN ('cocina', 'bar', 'barra', 'general')) DEFAULT 'cocina',
             disponible INTEGER DEFAULT 1,
             controla_inventario INTEGER DEFAULT 0,
+            ingredientes TEXT DEFAULT '[]',
+            guarniciones TEXT DEFAULT '[]',
+            modificadores TEXT DEFAULT '{}',
             fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (categoria_id) REFERENCES categorias(id) ON DELETE RESTRICT
         );
@@ -91,6 +94,24 @@ export const initSqliteSchema = (db: Database.Database): void => {
             FOREIGN KEY (inventario_id) REFERENCES inventario(id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS idx_movimientos_inventario ON movimientos_inventario(inventario_id);
+
+        -- ============================================
+        -- TABLA: insumos_almacen (Materia prima, fríos y al tiempo)
+        -- ============================================
+        CREATE TABLE IF NOT EXISTS insumos_almacen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL,
+            categoria TEXT CHECK(categoria IN ('frio', 'tiempo')) NOT NULL DEFAULT 'frio',
+            unidad_medida TEXT NOT NULL DEFAULT 'unidades',
+            stock_actual REAL NOT NULL DEFAULT 0,
+            stock_minimo REAL NOT NULL DEFAULT 1,
+            costo_unitario REAL DEFAULT 0,
+            ubicacion TEXT,
+            notas TEXT,
+            fecha_actualizacion DATETIME DEFAULT CURRENT_TIMESTAMP,
+            fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_insumos_almacen_categoria ON insumos_almacen(categoria);
 
         -- ============================================
         -- TABLA: pedidos
@@ -363,5 +384,61 @@ export const initSqliteSchema = (db: Database.Database): void => {
         if (!prodErr.message.includes('duplicate column')) {
             console.error('Error al agregar controla_inventario:', prodErr.message);
         }
+    }
+
+    // Migración: agregar columnas ingredientes, guarniciones y modificadores a productos
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='productos'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql) {
+            if (!tableInfo.sql.includes('ingredientes')) {
+                console.log('🔄 Agregando columna ingredientes a productos...');
+                db.exec("ALTER TABLE productos ADD COLUMN ingredientes TEXT DEFAULT '[]'");
+                console.log('✅ Columna ingredientes agregada exitosamente.');
+            }
+            if (!tableInfo.sql.includes('guarniciones')) {
+                console.log('🔄 Agregando columna guarniciones a productos...');
+                db.exec("ALTER TABLE productos ADD COLUMN guarniciones TEXT DEFAULT '[]'");
+                console.log('✅ Columna guarniciones agregada exitosamente.');
+            }
+            if (!tableInfo.sql.includes('modificadores')) {
+                console.log('🔄 Agregando columna modificadores a productos...');
+                db.exec("ALTER TABLE productos ADD COLUMN modificadores TEXT DEFAULT '{}'");
+                console.log('✅ Columna modificadores agregada exitosamente.');
+            }
+        }
+    } catch (colsErr: any) {
+        if (!colsErr.message.includes('duplicate column')) {
+            console.error('Error al agregar columnas de personalización a productos:', colsErr.message);
+        }
+    }
+
+    // Inicializar insumos_almacen con productos fríos y al tiempo si está vacía
+    try {
+        const countRow = db.prepare("SELECT COUNT(*) as count FROM insumos_almacen").get() as { count: number } | undefined;
+        if (countRow && countRow.count === 0) {
+            console.log('📦 Inicializando insumos base de almacén (fríos y al tiempo)...');
+            const insertStmt = db.prepare(`
+                INSERT INTO insumos_almacen (nombre, categoria, unidad_medida, stock_actual, stock_minimo, costo_unitario, ubicacion, notas)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `);
+            const insumosIniciales: [string, string, string, number, number, number, string, string][] = [
+                // Fríos / Congelados
+                ['Cajas de Camarones 16/20 (5kg)', 'frio', 'cajas', 12, 3, 850, 'Congelador Principal - Charola 1', 'Camarón azul grande para platillos premium y ceviches'],
+                ['Kilos de Pescado Sierra / Robalo', 'frio', 'kilos', 24.5, 5, 140, 'Refrigerador Pescadería', 'Filete fresco para ceviches y zarandeados'],
+                ['Carne para Ceviches / Mariscos mixtos', 'frio', 'kilos', 15.0, 4, 180, 'Cámara Fría 2', 'Picado y limpio para ceviche tradicional'],
+                ['Pulpo Congelado (Caja 10kg)', 'frio', 'cajas', 6, 2, 1200, 'Congelador 2', 'Precocido para tacos y cócteles'],
+                // Al tiempo / Secos / Abarrotes
+                ['Cajas de Leche Evaporada Carnation (24 pzas)', 'tiempo', 'cajas', 8, 2, 420, 'Almacén Secos - Estante A', 'Para salsas cremosas y postres'],
+                ['Cajas de Mayonesa McCormick (4 galones)', 'tiempo', 'cajas', 5, 1, 550, 'Almacén Secos - Estante B', 'Base para aderezos y mariscos'],
+                ['Clamato Original 1 Litro', 'tiempo', 'piezas', 36, 12, 45, 'Anaquel Barra / Bodega', 'Para micheladas y cócteles'],
+                ['Salsa Huichol / Habanero (Caja 24 pzas)', 'tiempo', 'cajas', 10, 2, 360, 'Almacén Secos - Estante C', 'Salsa de mesa']
+            ];
+            for (const item of insumosIniciales) {
+                insertStmt.run(...item);
+            }
+            console.log('✅ Insumos base de almacén registrados.');
+        }
+    } catch (insErr: any) {
+        console.error('Error al inicializar insumos de almacén:', insErr.message);
     }
 };

@@ -2,12 +2,13 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
-  allowedDevOrigins: [process.env.DEV_IP || 'localhost', '127.0.0.1'], // IP dinámica desde variable de entorno
+  allowedDevOrigins: ['localhost', '127.0.0.1', '0.0.0.0', ...(process.env.DEV_IP ? [process.env.DEV_IP] : [])], // Permitir acceso desde cualquier IP en desarrollo
   async rewrites() {
+    const devIP = process.env.DEV_IP || 'localhost';
     return [
       {
         source: '/api/:path*',
-        destination: 'http://localhost:3001/api/:path*',
+        destination: `http://${devIP}:3001/api/:path*`,
       },
     ];
   },

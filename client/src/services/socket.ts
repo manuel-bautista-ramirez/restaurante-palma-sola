@@ -47,6 +47,29 @@ class SocketService {
       this.socket.on('welcome', (data: any) => {
         console.log('🔌 Mensaje de bienvenida recibido:', data);
       });
+
+      // Escuchar cierre de sesión forzosa (usuario desactivado o eliminado por el administrador)
+      this.socket.on('sesion_cerrada', (data: any) => {
+        console.warn('🔒 Sesión cerrada forzosamente por WebSocket:', data);
+        this.forceLogout(data?.motivo);
+      });
+
+      this.socket.on('usuario_inactivo', (data: any) => {
+        console.warn('🔒 Evento usuario_inactivo recibido:', data);
+        if (typeof window !== 'undefined') {
+          try {
+            const userStr = localStorage.getItem('user');
+            if (userStr) {
+              const u = JSON.parse(userStr);
+              if (data.userId && Number(u.id) === Number(data.userId)) {
+                this.forceLogout(data?.motivo);
+              }
+            }
+          } catch (e) {
+            // ignore
+          }
+        }
+      });
     }
 
     // Siempre actualizar rol y userId si se proporcionan
@@ -91,6 +114,21 @@ class SocketService {
 
   emit(event: string, data?: any) {
     this.socket?.emit(event, data);
+  }
+
+  private forceLogout(motivo?: string) {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        sessionStorage.clear();
+      } catch (e) {
+        // ignore
+      }
+      this.disconnect();
+      console.warn('🔒 Redirigiendo a /login por desconexión forzosa:', motivo);
+      window.location.replace('/login');
+    }
   }
 
   disconnect() {
