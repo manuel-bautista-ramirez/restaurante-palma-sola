@@ -516,7 +516,7 @@ export default function InventarioPage() {
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-2 pb-32 sm:p-3 sm:pb-36 lg:min-h-0 lg:overflow-hidden lg:px-5 lg:pb-20 lg:pt-2">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-2 pb-2 sm:p-3 sm:pb-3 lg:min-h-0 lg:overflow-hidden lg:px-5 lg:pb-20 lg:pt-2">
         {/* Header Principal — compacto */}
         <div className="mb-1.5 shrink-0 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
@@ -601,7 +601,7 @@ export default function InventarioPage() {
         {/* PESTAÑA 1: ALMACÉN GENERAL DE INSUMOS (FRÍOS Y AL TIEMPO)      */}
         {/* ============================================================== */}
         {tabPrincipal === 'almacen' && (
-          <div className="flex flex-col flex-1 min-h-0 space-y-1.5">
+          <div className="flex flex-col flex-1 space-y-1.5">
             {/* Stats Chips — una sola fila horizontal súper compacta */}
             <div className="flex shrink-0 items-center gap-1.5 flex-wrap">
               <div className="flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1">
@@ -787,7 +787,7 @@ export default function InventarioPage() {
                   </div>
 
                   {/* Tabla para desktop */}
-                  <div className="hidden lg:block overflow-auto flex-1">
+                  <div className="hidden lg:block overflow-auto flex-1 rounded-xl border border-slate-800 bg-slate-900/90">
                     <table className="w-full min-w-[700px] text-left text-xs">
                       <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400 tracking-wider">
                         <tr>
@@ -987,7 +987,7 @@ export default function InventarioPage() {
               ) : (
                 <>
                   {/* Cards para móvil y tablet */}
-                  <div className="lg:hidden overflow-auto rounded-xl border border-slate-800 flex-1">
+                  <div className="lg:hidden overflow-auto flex-1">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
                       {inventario.map((item) => {
                         const estadoConfig = ESTADO_STOCK_CONFIG[item.estado_stock];
@@ -1060,8 +1060,8 @@ export default function InventarioPage() {
                   </div>
 
                   {/* Tabla para desktop */}
-                  <div className="hidden lg:block overflow-auto rounded-xl border border-slate-800 flex-1">
-                    <table className="w-full min-w-170 text-left text-xs">
+                  <div className="hidden lg:block overflow-auto flex-1 rounded-xl border border-slate-800 bg-slate-900/90">
+                    <table className="w-full min-w-[800px] text-left text-xs">
                       <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                         <tr>
                           <th className="px-3 py-2">Producto</th>
@@ -1145,7 +1145,7 @@ export default function InventarioPage() {
             ) : (
               <>
                 {/* Cards para móvil y tablet */}
-                <div className="lg:hidden overflow-auto rounded-xl border border-slate-800 flex-1">
+                <div className="lg:hidden rounded-xl border border-slate-800 bg-slate-900/90">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
                     {movimientosSeguros.map((m) => {
                       const tipoConfig = TIPO_MOVIMIENTO_CONFIG[m.tipo_movimiento];
@@ -1196,8 +1196,8 @@ export default function InventarioPage() {
                 </div>
 
                 {/* Tabla para desktop */}
-                <div className="hidden lg:block overflow-auto rounded-xl border border-slate-800 flex-1">
-                  <table className="w-full min-w-150 text-left text-xs">
+                <div className="hidden lg:block rounded-xl border border-slate-800 bg-slate-900/90">
+                  <table className="w-full min-w-[700px] text-left text-xs">
                     <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                       <tr>
                         <th className="px-3 py-2">Fecha</th>

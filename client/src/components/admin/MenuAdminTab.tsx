@@ -378,7 +378,7 @@ export default function MenuAdminTab() {
   const totalBar = productos.filter((p) => p.area === 'bar').length;
 
   return (
-    <div className="flex flex-col h-full space-y-1">
+    <div className="flex flex-col h-full space-y-1 min-h-0">
       {/* Notificaciones */}
       {(message || error) && (
         <div
@@ -522,8 +522,9 @@ export default function MenuAdminTab() {
       ) : (
         <>
           {/* Cards para móvil y tablet */}
-          <div className="lg:hidden flex-1 overflow-auto pr-1">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="lg:hidden flex-1 min-h-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 flex flex-col">
+            <div className="overflow-auto flex-1 pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {productosFiltrados.map((prod) => {
             const ingr: string[] = Array.isArray(prod.ingredientes)
               ? prod.ingredientes
@@ -706,21 +707,22 @@ export default function MenuAdminTab() {
               </div>
             );
           })}
+              </div>
             </div>
           </div>
 
           {/* Tabla para desktop */}
-          <div className="hidden lg:block flex-1 overflow-auto pr-1">
-            <table className="w-full text-left text-xs">
+          <div className="hidden lg:block overflow-auto flex-1 rounded-xl border border-slate-800 bg-slate-900/90">
+            <table className="w-full min-w-[800px] text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                 <tr>
-                  <th className="px-3 py-2">Producto</th>
-                  <th className="px-3 py-2">Código</th>
-                  <th className="px-3 py-2">Categoría</th>
-                  <th className="px-3 py-2">Área</th>
-                  <th className="px-3 py-2">Precio</th>
-                  <th className="px-3 py-2">Estado</th>
-                  <th className="px-3 py-2 text-right">Acciones</th>
+                  <th className="px-2 py-1.5">Producto</th>
+                  <th className="px-2 py-1.5">Código</th>
+                  <th className="px-2 py-1.5">Categoría</th>
+                  <th className="px-2 py-1.5">Área</th>
+                  <th className="px-2 py-1.5">Precio</th>
+                  <th className="px-2 py-1.5">Estado</th>
+                  <th className="px-2 py-1.5 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -748,29 +750,29 @@ export default function MenuAdminTab() {
 
                   return (
                     <tr key={prod.id} className="border-t border-slate-800 hover:bg-slate-800/30 transition">
-                      <td className="px-3 py-2">
-                        <p className="font-bold text-white text-xs">{prod.nombre}</p>
+                      <td className="px-2 py-1.5">
+                        <p className="font-bold text-white text-[11px]">{prod.nombre}</p>
                         {prod.descripcion && (
-                          <p className="text-[10px] text-slate-500 line-clamp-1">{prod.descripcion}</p>
+                          <p className="text-[9px] text-slate-500 line-clamp-1">{prod.descripcion}</p>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-[10px] font-mono text-slate-400">{prod.codigo}</td>
-                      <td className="px-3 py-2 text-[10px] text-slate-400">{prod.categoria_nombre}</td>
-                      <td className="px-3 py-2">
-                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                      <td className="px-2 py-1.5 text-[9px] font-mono text-slate-400">{prod.codigo}</td>
+                      <td className="px-2 py-1.5 text-[9px] text-slate-400">{prod.categoria_nombre}</td>
+                      <td className="px-2 py-1.5">
+                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold ${
                           esCocina
                             ? 'bg-amber-950/40 text-amber-300 border border-amber-800/40'
                             : 'bg-cyan-950/40 text-cyan-300 border border-cyan-800/40'
                         }`}>
-                          <Icon icon={esCocina ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} className="text-[9px]" />
+                          <Icon icon={esCocina ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} className="text-[8px]" />
                           {esCocina ? 'Cocina' : 'Bar'}
                         </span>
                       </td>
-                      <td className="px-3 py-2 font-semibold text-emerald-300 text-xs">${prod.precio.toFixed(2)}</td>
-                      <td className="px-3 py-2">
+                      <td className="px-2 py-1.5 font-semibold text-emerald-300 text-[11px]">${prod.precio.toFixed(2)}</td>
+                      <td className="px-2 py-1.5">
                         <button
                           onClick={() => handleToggleDisponible(prod)}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold transition cursor-pointer ${
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold transition cursor-pointer ${
                             prod.disponible
                               ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900'
                               : 'bg-rose-950 text-rose-300 border border-rose-700/60 hover:bg-rose-900'
@@ -780,13 +782,13 @@ export default function MenuAdminTab() {
                           {prod.disponible ? 'Activo' : 'Agotado'}
                         </button>
                       </td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-2 py-1.5 text-right">
                         <div className="inline-flex items-center justify-end gap-1">
                           <button
                             onClick={() => abrirModalEditar(prod)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
+                            className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
                           >
-                            <Icon icon="solar:pen-bold" className="text-xs" />
+                            <Icon icon="solar:pen-bold" className="text-[9px]" />
                             <span>Editar</span>
                           </button>
                         </div>

@@ -36,6 +36,7 @@ function AdminPageContent() {
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [editUserForm, setEditUserForm] = useState({ nombre: '', rol: 'mesero' as UserInfo['rol'], activo: true, password: '' });
   const [newUser, setNewUser] = useState({ nombre: '', usuario: '', password: '', rol: 'mesero' as UserInfo['rol'] });
+  const [creatingUser, setCreatingUser] = useState(false);
   const [restaurant, setRestaurant] = useState({ nombre: 'Restaurante La Palma Sola', telefono: '', direccion: '', horario: '10:00 - 22:00' });
 
   const loadUsers = async () => {
@@ -70,6 +71,11 @@ function AdminPageContent() {
   const startEditingUser = (user: AdminUser) => {
     setEditingUser(user);
     setEditUserForm({ nombre: user.nombre, rol: user.rol, activo: Boolean(user.activo), password: '' });
+  };
+
+  const startCreatingUser = () => {
+    setNewUser({ nombre: '', usuario: '', password: '', rol: 'mesero' });
+    setCreatingUser(true);
   };
 
   const saveEditedUser = async (event: React.FormEvent) => {
@@ -124,8 +130,8 @@ function AdminPageContent() {
   return (
     <div className="flex h-screen flex-col bg-slate-950 text-white overflow-hidden">
       <Navbar />
-      <main className="flex-1 px-4 pt-3 pb-8 sm:px-6 sm:pb-10 lg:px-8 lg:pb-12 overflow-hidden">
-        <div className="mx-auto max-w-7xl h-full flex flex-col">
+      <main className="flex-1 px-4 pt-3 pb-12 sm:px-6 sm:pb-14 lg:px-8 lg:pb-16 overflow-hidden">
+        <div className="mx-auto max-w-7xl h-full flex flex-col overflow-hidden">
           <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between shrink-0">
             <div>
               <p className="text-[10px] uppercase font-bold tracking-[0.16em] text-emerald-400">Centro de control</p>
@@ -165,63 +171,75 @@ function AdminPageContent() {
 
           {/* TAB 1: PLATILLOS Y BEBIDAS */}
           {tab === 'menu' && (
-            <section className="flex-1 overflow-hidden pt-2">
+            <section className="flex-1 flex flex-col min-h-0 pt-2">
               <MenuAdminTab />
             </section>
           )}
 
           {/* TAB 2: USUARIOS */}
           {tab === 'usuarios' && (
-            <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1fr_360px]">
-              <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+            <section className="flex flex-col flex-1 min-h-0 pt-2 space-y-1.5">
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 shrink-0">
                 <div className="flex flex-col gap-2 border-b border-slate-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex-1 sm:flex-none">
                     <h2 className="text-base font-bold">Personal registrado</h2>
                     <p className="text-xs text-slate-400">{users.length} cuentas · busca por nombre, usuario o rol</p>
                   </div>
-                  <label className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-400 w-full sm:w-64 mt-2 sm:mt-0">
-                    <Icon icon="solar:magnifer-linear" />
-                    <input
-                      aria-label="Buscar personal"
-                      value={userSearch}
-                      onChange={(event) => setUserSearch(event.target.value)}
-                      placeholder="Buscar personal"
-                      className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500"
-                    />
-                  </label>
+                  <div className="flex items-center gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+                    <label className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-400 flex-1 sm:w-64">
+                      <Icon icon="solar:magnifer-linear" />
+                      <input
+                        aria-label="Buscar personal"
+                        value={userSearch}
+                        onChange={(event) => setUserSearch(event.target.value)}
+                        placeholder="Buscar personal"
+                        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500"
+                      />
+                    </label>
+                    <button
+                      onClick={startCreatingUser}
+                      className="flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-emerald-950/40 transition cursor-pointer"
+                    >
+                      <Icon icon="solar:user-plus-bold" className="text-sm" />
+                      <span>Crear</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-950 text-[10px] uppercase text-slate-500">
+              </div>
+
+              {/* Tabla para desktop */}
+              <div className="hidden lg:block overflow-auto flex-1 rounded-xl border border-slate-800 bg-slate-900/90">
+                <table className="w-full min-w-[600px] text-left text-xs">
+                    <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                       <tr>
-                        <th className="px-4 py-3">Persona</th>
-                        <th className="px-4 py-3">Rol</th>
-                        <th className="px-4 py-3">Estado</th>
-                        <th className="px-4 py-3 text-right">Acción</th>
+                        <th className="px-2 py-1.5">Persona</th>
+                        <th className="px-2 py-1.5">Rol</th>
+                        <th className="px-2 py-1.5">Estado</th>
+                        <th className="px-2 py-1.5 text-right">Acción</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredUsers.map((user) => (
                         <tr key={user.id} className="border-t border-slate-800 hover:bg-slate-800/30">
-                          <td className="px-4 py-3">
-                            <strong>{user.nombre}</strong>
-                            <span className="block text-xs text-slate-500">@{user.usuario}</span>
+                          <td className="px-2 py-1.5">
+                            <strong className="text-[11px]">{user.nombre}</strong>
+                            <span className="block text-[9px] text-slate-500">@{user.usuario}</span>
                           </td>
-                          <td className="px-4 py-3 capitalize text-slate-300">{user.rol}</td>
-                          <td className="px-4 py-3">
-                            <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${user.activo ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}`}>
+                          <td className="px-2 py-1.5 capitalize text-slate-300 text-[11px]">{user.rol}</td>
+                          <td className="px-2 py-1.5">
+                            <span className={`rounded-full px-1.5 py-0.5 text-[8px] font-bold ${user.activo ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}`}>
                               {user.activo ? 'Activo' : 'Inactivo'}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right">
-                            <div className="inline-flex items-center justify-end gap-1.5">
+                          <td className="px-2 py-1.5 text-right">
+                            <div className="inline-flex items-center justify-end gap-1">
                               <button
                                 onClick={() => startEditingUser(user)}
                                 aria-label={`Editar ${user.nombre}`}
                                 title="Editar usuario"
-                                className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800/60 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 hover:bg-slate-800 transition cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
                               >
-                                <Icon icon="solar:pen-bold" />
+                                <Icon icon="solar:pen-bold" className="text-[10px]" />
                                 <span>Editar</span>
                               </button>
                               <button
@@ -229,13 +247,13 @@ function AdminPageContent() {
                                 aria-label={`Eliminar ${user.nombre}`}
                                 title={currentUser?.id === user.id ? 'No puedes eliminar tu propia cuenta' : 'Eliminar usuario'}
                                 disabled={currentUser?.id === user.id}
-                                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition cursor-pointer ${
                                   currentUser?.id === user.id
                                     ? 'opacity-30 border-slate-800 text-slate-600 cursor-not-allowed'
-                                    : 'border-rose-900/60 bg-rose-950/30 text-rose-400 hover:bg-rose-900/50 hover:text-rose-200 hover:border-rose-700'
+                                    : 'border-rose-900/60 bg-rose-950/30 text-rose-400 hover:bg-rose-900/50 hover:text-rose-200'
                                 }`}
                               >
-                                <Icon icon="solar:trash-bin-trash-bold" />
+                                <Icon icon="solar:trash-bin-trash-bold" className="text-[10px]" />
                                 <span>Eliminar</span>
                               </button>
                             </div>
@@ -244,45 +262,121 @@ function AdminPageContent() {
                       ))}
                       {filteredUsers.length === 0 && (
                         <tr>
-                          <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500">
+                          <td colSpan={4} className="px-2 py-8 text-center text-xs text-slate-500">
                             No hay usuarios que coincidan con la búsqueda.
                           </td>
                         </tr>
                       )}
                     </tbody>
                   </table>
-                </div>
               </div>
 
-              <form onSubmit={createUser} className="grid content-start grid-cols-1 gap-2.5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 lg:grid-cols-2">
-                <h2 className="col-span-full text-base font-bold">Crear usuario</h2>
-                {[['nombre', 'Nombre completo'], ['usuario', 'Usuario'], ['password', 'Contraseña']].map(([field, label]) => (
-                  <label key={field} className="block min-w-0 text-xs text-slate-400">
-                    {label}
-                    <input
-                      required
-                      type={field === 'password' ? 'password' : 'text'}
-                      value={newUser[field as keyof typeof newUser]}
-                      onChange={(event) => setNewUser({ ...newUser, [field]: event.target.value })}
-                      className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
-                    />
-                  </label>
-                ))}
-                <label className="block min-w-0 text-xs text-slate-400">
-                  Rol
-                  <select
-                    value={newUser.rol}
-                    onChange={(event) => setNewUser({ ...newUser, rol: event.target.value as UserInfo['rol'] })}
-                    className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
-                  >
-                    {roles.map((role) => <option key={role}>{role}</option>)}
-                  </select>
-                </label>
-                <button className="col-span-full w-full rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold hover:bg-emerald-500 transition cursor-pointer shadow-lg shadow-emerald-950/40">
-                  Crear cuenta
-                </button>
-              </form>
+              {/* Cards para móvil y tablet */}
+              <div className="lg:hidden flex-1 min-h-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 flex flex-col">
+                <div className="overflow-auto flex-1 pr-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
+                  {filteredUsers.map((user) => (
+                    <div
+                      key={user.id}
+                      className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0">
+                            <Icon icon="solar:user-bold" className="text-slate-300 text-sm" />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-xs font-bold text-white truncate">{user.nombre}</h3>
+                            <p className="text-[10px] text-slate-500 truncate">@{user.usuario}</p>
+                          </div>
+                        </div>
+                        <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold shrink-0 ${user.activo ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}`}>
+                          {user.activo ? 'Activo' : 'Inactivo'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1 text-[10px] text-slate-400">
+                          <Icon icon="solar:shield-check-bold" className="text-emerald-400 text-xs" />
+                          <span className="capitalize">{user.rol}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => startEditingUser(user)}
+                            className="flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-800/60 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition cursor-pointer"
+                          >
+                            <Icon icon="solar:pen-bold" className="text-[10px]" />
+                            <span>Editar</span>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteUser(user)}
+                            disabled={currentUser?.id === user.id}
+                            className={`flex items-center gap-0.5 rounded-lg border px-1.5 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
+                              currentUser?.id === user.id
+                                ? 'opacity-30 border-slate-800 text-slate-600 cursor-not-allowed'
+                                : 'border-rose-900/60 bg-rose-950/30 text-rose-400 hover:bg-rose-900/50 hover:text-rose-200'
+                            }`}
+                          >
+                            <Icon icon="solar:trash-bin-trash-bold" className="text-[10px]" />
+                            <span>Eliminar</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {filteredUsers.length === 0 && (
+                    <div className="col-span-full rounded-xl border border-dashed border-slate-800 p-8 text-center text-slate-400">
+                      <Icon icon="solar:users-group-rounded-bold" className="text-3xl mx-auto mb-2 text-slate-600" />
+                      <p className="text-sm font-bold text-slate-300">No hay usuarios</p>
+                      <p className="text-xs text-slate-500">No se encontraron usuarios que coincidan con la búsqueda.</p>
+                    </div>
+                  )}
+                </div>
+                </div>
+              </div>
             </section>
+          )}
+
+          {/* Modal Crear Usuario */}
+          {creatingUser && (
+            <ModalPortal>
+              <div
+                className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+                onMouseDown={(event) => { if (event.target === event.currentTarget) setCreatingUser(false); }}
+              >
+                <form onSubmit={createUser} className="w-full max-w-lg space-y-4 rounded-3xl border border-slate-700 bg-slate-900 p-5 sm:p-6 shadow-2xl text-white" role="dialog" aria-modal="true" aria-labelledby="create-user-title">
+                  <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">Nuevo Usuario</p>
+                      <h2 id="create-user-title" className="mt-1 text-lg sm:text-xl font-black">Crear cuenta</h2>
+                    </div>
+                    <button type="button" onClick={() => setCreatingUser(false)} aria-label="Cerrar" className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                      <Icon icon="solar:close-circle-bold" className="text-xl" />
+                    </button>
+                  </div>
+                  {error && <div role="alert" className="rounded-xl border border-rose-800 bg-rose-950/50 px-3 py-2 text-xs text-rose-300 font-semibold">{error}</div>}
+                  {[['nombre', 'Nombre completo'], ['usuario', 'Usuario'], ['password', 'Contraseña']].map(([field, label]) => (
+                    <label key={field} className="block text-xs font-semibold text-slate-300">
+                      {label}
+                      <input required minLength={field === 'password' ? 8 : 2} maxLength={100} value={newUser[field as keyof typeof newUser]} onChange={(event) => setNewUser({ ...newUser, [field]: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500" />
+                    </label>
+                  ))}
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Rol
+                    <select value={newUser.rol} onChange={(event) => setNewUser({ ...newUser, rol: event.target.value as UserInfo['rol'] })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500">
+                      {roles.map((role) => <option key={role} value={role}>{role}</option>)}
+                    </select>
+                  </label>
+                  <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-4">
+                    <button type="button" onClick={() => setCreatingUser(false)} className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer">
+                      Cancelar
+                    </button>
+                    <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition cursor-pointer shadow-md shadow-emerald-950/50">
+                      Crear cuenta
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </ModalPortal>
           )}
 
           {editingUser && (
@@ -348,74 +442,121 @@ function AdminPageContent() {
 
           {/* TAB 3: PERMISOS */}
           {tab === 'permisos' && (
-            <section className="max-w-4xl overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
-              <div className="border-b border-slate-800 px-4 py-3">
-                <h2 className="text-base font-bold">Matriz de permisos</h2>
-                <p className="text-xs text-slate-400">Los permisos se aplican en las rutas protegidas del servidor.</p>
+            <section className="flex-1 flex flex-col overflow-hidden pt-2">
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 shrink-0">
+                <div className="border-b border-slate-800 px-4 py-3">
+                  <h2 className="text-base font-bold">Matriz de permisos</h2>
+                  <p className="text-xs text-slate-400">Los permisos se aplican en las rutas protegidas del servidor.</p>
+                </div>
               </div>
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-950/60 text-[10px] uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-2">Módulo</th>
-                    <th className="px-4 py-2">Roles autorizados</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <div className="flex-1 overflow-auto rounded-xl border border-slate-800 bg-slate-900/90 mt-2">
+                {/* Cards para móvil y tablet */}
+                <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
                   {permissionRows.map(([module, allowed]) => (
-                    <tr key={module} className="border-t border-slate-800">
-                      <td className="px-4 py-2 font-semibold">{module}</td>
-                      <td className="px-4 py-2 text-slate-400">{allowed}</td>
-                    </tr>
+                    <div key={module} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                      <div className="flex items-start gap-2 mb-2">
+                        <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                          <Icon icon="solar:shield-check-bold" className="text-emerald-400 text-sm" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-xs font-bold text-white">{module}</h3>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {allowed.split(', ').map((role) => (
+                          <span key={role} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800/60 border border-slate-700 text-[10px] font-medium text-slate-300">
+                            <span className="w-1 h-1 rounded-full bg-emerald-400" />
+                            {role}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
+                </div>
+
+                {/* Tabla para desktop */}
+                <div className="hidden lg:block">
+                  <table className="w-full min-w-[500px] text-left text-xs">
+                    <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
+                      <tr>
+                        <th className="px-3 py-2">Módulo</th>
+                        <th className="px-3 py-2">Roles autorizados</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {permissionRows.map(([module, allowed]) => (
+                        <tr key={module} className="border-t border-slate-800 hover:bg-slate-800/30">
+                          <td className="px-3 py-2 font-semibold">{module}</td>
+                          <td className="px-3 py-2 text-slate-400">{allowed}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </section>
           )}
 
           {/* TAB 4: SISTEMA */}
           {tab === 'sistema' && (
-            <section className="grid content-start gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {[
-                ['API', health?.status || 'Consultando...', 'solar:server-square-bold'],
-                ['Base de datos', health?.database || 'Consultando...', 'solar:database-bold'],
-                ['WebSocket', health?.websocket || 'Consultando...', 'solar:bolt-bold'],
-                ['Entorno', health?.environment || 'Consultando...', 'solar:code-bold'],
-              ].map(([label, value, icon]) => (
-                <div key={label} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-                  <Icon icon={icon} className="mb-2 text-xl text-emerald-400" />
-                  <p className="text-xs text-slate-500">{label}</p>
-                  <p className="mt-1 text-sm font-bold capitalize">{value}</p>
+            <section className="flex-1 flex flex-col overflow-hidden pt-2">
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 shrink-0 mb-2">
+                <div className="border-b border-slate-800 px-4 py-3">
+                  <h2 className="text-base font-bold">Monitoreo del sistema</h2>
+                  <p className="text-xs text-slate-400">Estado de los componentes del servidor.</p>
                 </div>
-              ))}
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-900/90">
+                <div className="grid content-start gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 p-4">
+                  {[
+                    ['API', health?.status || 'Consultando...', 'solar:server-square-bold'],
+                    ['Base de datos', health?.database || 'Consultando...', 'solar:database-bold'],
+                    ['WebSocket', health?.websocket || 'Consultando...', 'solar:bolt-bold'],
+                    ['Entorno', health?.environment || 'Consultando...', 'solar:code-bold'],
+                  ].map(([label, value, icon]) => (
+                    <div key={label} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                      <Icon icon={icon} className="mb-2 text-xl text-emerald-400" />
+                      <p className="text-[10px] text-slate-500">{label}</p>
+                      <p className="mt-1.5 text-xs font-bold capitalize">{value}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </section>
           )}
 
           {/* TAB 5: RESTAURANTE */}
           {tab === 'restaurante' && (
-            <form onSubmit={saveSettings} className="grid max-w-3xl content-start grid-cols-1 gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <h2 className="text-base font-bold">Configuración del restaurante</h2>
-                <p className="text-xs text-slate-400">Estos datos se guardan localmente en este navegador.</p>
+            <section className="flex-1 flex flex-col pt-2">
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 shrink-0 mb-2">
+                <div className="border-b border-slate-800 px-4 py-3">
+                  <h2 className="text-base font-bold">Configuración del restaurante</h2>
+                  <p className="text-xs text-slate-400">Estos datos se guardan localmente en este navegador.</p>
+                </div>
               </div>
-              {[
-                ['nombre', 'Nombre comercial'],
-                ['telefono', 'Teléfono'],
-                ['direccion', 'Dirección'],
-                ['horario', 'Horario de atención'],
-              ].map(([field, label]) => (
-                <label key={field} className="block min-w-0 text-xs text-slate-400">
-                  {label}
-                  <input
-                    value={restaurant[field as keyof typeof restaurant]}
-                    onChange={(event) => setRestaurant({ ...restaurant, [field]: event.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                  />
-                </label>
-              ))}
-              <button className="sm:col-span-2 justify-self-start rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold hover:bg-emerald-500 transition cursor-pointer">
-                Guardar configuración
-              </button>
-            </form>
+              <div className="rounded-xl border border-slate-800 bg-slate-900/90">
+                <form onSubmit={saveSettings} className="grid max-w-3xl content-start grid-cols-1 gap-3 p-4 sm:grid-cols-2">
+                  {[
+                    ['nombre', 'Nombre comercial'],
+                    ['telefono', 'Teléfono'],
+                    ['direccion', 'Dirección'],
+                    ['horario', 'Horario de atención'],
+                  ].map(([field, label]) => (
+                    <label key={field} className="block min-w-0 text-[10px] text-slate-400">
+                      {label}
+                      <input
+                        value={restaurant[field as keyof typeof restaurant]}
+                        onChange={(event) => setRestaurant({ ...restaurant, [field]: event.target.value })}
+                        className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                      />
+                    </label>
+                  ))}
+                  <button className="sm:col-span-2 justify-self-start rounded-lg bg-emerald-600 px-5 py-2.5 text-xs font-bold hover:bg-emerald-500 transition cursor-pointer">
+                    Guardar configuración
+                  </button>
+                </form>
+              </div>
+            </section>
           )}
         </div>
       </main>

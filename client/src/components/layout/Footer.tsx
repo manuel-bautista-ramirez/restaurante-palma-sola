@@ -56,7 +56,7 @@ export default function Footer() {
   }
 
   return (
-    <footer className="fixed bottom-0 left-0 right-0 bg-slate-900/90 backdrop-blur-xl border-t border-slate-800/80 text-slate-400 py-0.5 sm:py-1 transition-all z-20">
+    <footer className="lg:fixed bottom-0 left-0 right-0 bg-slate-900/90 backdrop-blur-xl border-t border-slate-800/80 text-slate-400 py-0.5 sm:py-1 transition-all z-20">
       <div className="w-full max-w-7xl mx-auto px-1.5 sm:px-2 lg:px-6">
         <div className="flex flex-col md:flex-row items-center justify-center gap-0.5 sm:gap-1 md:gap-3">
 

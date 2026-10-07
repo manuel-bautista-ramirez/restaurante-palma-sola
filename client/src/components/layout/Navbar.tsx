@@ -6,20 +6,98 @@ import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { Icon } from '@iconify/react';
+import { api } from '@/services/api';
+
+type ConnectionStatus = 'connected' | 'unstable' | 'disconnected';
 
 export default function Navbar() {
   const [mounted, setMounted] = useState(false);
   const { user, logout } = useAuthStore();
   const pathname = usePathname();
   const router = useRouter();
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connected');
+  const [consecutiveFailures, setConsecutiveFailures] = useState(0);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    const checkConnection = async () => {
+      try {
+        const isOnline = await api.checkServerHealth();
+        if (isOnline) {
+          setConnectionStatus('connected');
+          setConsecutiveFailures(0);
+        } else {
+          setConsecutiveFailures(prev => {
+            if (prev >= 2) {
+              setConnectionStatus('unstable');
+            }
+            if (prev >= 5) {
+              setConnectionStatus('disconnected');
+            }
+            return prev + 1;
+          });
+        }
+      } catch (error) {
+        setConsecutiveFailures(prev => {
+          if (prev >= 2) {
+            setConnectionStatus('unstable');
+          }
+          if (prev >= 5) {
+            setConnectionStatus('disconnected');
+          }
+          return prev + 1;
+        });
+      }
+    };
+
+    // Verificar conexión al montar
+    checkConnection();
+
+    // Verificar conexión cada 5 segundos
+    const interval = setInterval(checkConnection, 5000);
+
+    return () => clearInterval(interval);
+  }, []);
+
   const handleLogout = () => {
     logout();
     router.push('/login');
+  };
+
+  const getConnectionColor = () => {
+    switch (connectionStatus) {
+      case 'connected':
+        return 'border-emerald-600/40 bg-emerald-950/60 text-emerald-400';
+      case 'unstable':
+        return 'border-amber-600/40 bg-amber-950/60 text-amber-400';
+      case 'disconnected':
+        return 'border-rose-600/40 bg-rose-950/60 text-rose-400';
+    }
+  };
+
+  const getConnectionIcon = () => {
+    switch (connectionStatus) {
+      case 'connected':
+        return 'solar:wi-fi-bold';
+      case 'unstable':
+        return 'solar:danger-circle-bold';
+      case 'disconnected':
+        return 'solar:close-circle-bold';
+    }
+  };
+
+  const getConnectionTitle = () => {
+    switch (connectionStatus) {
+      case 'connected':
+        return 'Sistema Conectado';
+      case 'unstable':
+        return 'Conexión Inestable';
+      case 'disconnected':
+        return 'Sin Conexión';
+    }
   };
 
   const navItems = [
@@ -115,12 +193,19 @@ export default function Navbar() {
           </Link>
 
           {/* Estado en vivo + Usuario + Logout */}
-          <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full border border-emerald-600/40 bg-emerald-950/60 px-1 py-1 text-[9px] font-semibold text-emerald-400 shadow-inner shrink-0 md:flex md:px-1.5 md:text-[10px]" title="Sistema Conectado">
-            <span className="relative flex h-1 w-1 sm:h-1.5 sm:w-1.5 self-center">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-1 w-1 sm:h-1.5 sm:w-1.5 bg-emerald-500"></span>
-            </span>
-            <Icon icon="solar:wi-fi-bold" className="block w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400 shrink-0 self-center" />
+          <div className={`absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full border px-1 py-1 text-[9px] font-semibold shadow-inner shrink-0 md:flex md:px-1.5 md:text-[10px] ${getConnectionColor()}`} title={getConnectionTitle()}>
+            {connectionStatus === 'connected' && (
+              <span className="relative flex h-1 w-1 sm:h-1.5 sm:w-1.5 self-center">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-1 w-1 sm:h-1.5 sm:w-1.5 bg-emerald-500"></span>
+              </span>
+            )}
+            {connectionStatus === 'unstable' && (
+              <span className="relative flex h-1 w-1 sm:h-1.5 sm:w-1.5 self-center">
+                <Icon icon="solar:danger-circle-bold" className="text-amber-400" />
+              </span>
+            )}
+            <Icon icon={getConnectionIcon()} className={`block w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0 self-center ${connectionStatus === 'connected' ? 'text-emerald-400' : connectionStatus === 'unstable' ? 'text-amber-400' : 'text-rose-400'}`} />
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 lg:gap-3 shrink-0">
@@ -157,13 +242,18 @@ export default function Navbar() {
         </div>
 
         <div className="flex justify-center border-t border-slate-800/60 py-1 md:hidden">
-          <div className="flex items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-950/60 px-2 py-0.5 text-[9px] font-semibold text-emerald-400" title="Sistema conectado" aria-label="Sistema conectado">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-            </span>
-            <Icon icon="solar:wi-fi-bold" className="h-3 w-3" />
-            <span>Conectado</span>
+          <div className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold ${getConnectionColor()}`} title={getConnectionTitle()} aria-label={getConnectionTitle()}>
+            {connectionStatus === 'connected' && (
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              </span>
+            )}
+            {connectionStatus === 'unstable' && (
+              <Icon icon="solar:danger-circle-bold" className="text-amber-400" />
+            )}
+            <Icon icon={getConnectionIcon()} className={`h-3 w-3 ${connectionStatus === 'connected' ? 'text-emerald-400' : connectionStatus === 'unstable' ? 'text-amber-400' : 'text-rose-400'}`} />
+            <span className="hidden sm:inline">{connectionStatus === 'connected' ? 'Conectado' : connectionStatus === 'unstable' ? 'Inestable' : 'Sin conexión'}</span>
           </div>
         </div>
 
