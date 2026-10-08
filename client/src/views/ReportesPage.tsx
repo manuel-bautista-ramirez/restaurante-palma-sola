@@ -73,10 +73,10 @@ export default function ReportesPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
+    <div className="flex h-screen flex-col bg-slate-950 text-slate-100 overflow-hidden">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 pb-32 sm:p-4 sm:pb-36 lg:min-h-0 lg:overflow-hidden lg:px-6 lg:pb-24 lg:pt-3">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 pb-32 sm:p-4 sm:pb-36 lg:px-6 lg:pb-24 lg:pt-3 overflow-y-auto">
         {/* Header */}
         <div className="mb-2 shrink-0 lg:mb-2">
           <h1 className="mb-0.5 text-base font-black text-white font-display lg:text-lg">Reportes de Ventas</h1>

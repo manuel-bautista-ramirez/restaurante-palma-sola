@@ -164,11 +164,11 @@ export default function Navbar() {
     : [];
 
   return (
-    <header className="bg-slate-900/95 backdrop-blur-xl border-b border-slate-800 text-white shadow-xl sticky top-0 z-50 transition-all">
-      <div className="max-w-[1600px] w-full mx-auto px-2 sm:px-4 lg:px-6">
-        <div className="relative flex justify-between items-center h-14 sm:h-16 gap-2 lg:gap-3">
+    <header className="bg-slate-900/95 backdrop-blur-xl border-b border-slate-800 text-white shadow-xl sticky top-0 z-50 transition-all overflow-x-hidden">
+      <div className="max-w-[1600px] w-full mx-auto px-3 sm:px-4 lg:px-6 overflow-x-hidden">
+        <div className="relative flex justify-between items-center h-14 sm:h-16 gap-2 lg:gap-3 overflow-x-hidden">
           {/* Logo y Nombre */}
-          <Link href="/mesas" className="-ml-1 flex items-center gap-0.5 sm:-ml-2 sm:gap-1 lg:gap-2 group shrink-0">
+          <Link href="/mesas" className="flex items-center gap-0.5 sm:gap-1 lg:gap-2 group shrink-0 overflow-x-hidden">
             <div className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 xl:w-8 xl:h-8 rounded-xl overflow-hidden bg-slate-800 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0">
               <Image
                 src="/wallpapers/logo.jpg"
@@ -183,11 +183,11 @@ export default function Navbar() {
               <span className="hidden xl:inline font-extrabold text-[9px] sm:text-[10px] lg:text-[11px] xl:text-xs tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
                 RESTAURANT PALMA SOLA
               </span>
-              <span className="hidden sm:inline xl:hidden font-extrabold text-[8px] sm:text-[9px] lg:text-[10px] tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
+              <span className="hidden sm:inline xl:hidden font-extrabold text-[8px] sm:text-[9px] lg:text-[10px] tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap overflow-hidden">
                  RESTAURANT PALMA SOLA
               </span>
-              <span className="inline sm:hidden font-extrabold text-[6px] sm:text-[7px] tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
-                 RESTAURANT PALMA SOLA
+              <span className="inline sm:hidden font-extrabold text-[6px] sm:text-[7px] tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap overflow-hidden">
+                 RPS
               </span>
             </div>
           </Link>
@@ -211,7 +211,7 @@ export default function Navbar() {
           <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 lg:gap-3 shrink-0">
             {/* Perfil */}
             {mounted && user && (
-              <div className="relative -left-6 flex items-center gap-0.5 sm:gap-1 pl-0.5 sm:pl-1 md:pl-1.5 lg:pl-2.5 border-slate-800 shrink-0 md:-left-8">
+              <div className="relative flex items-center gap-0.5 sm:gap-1 pl-0.5 sm:pl-1 md:pl-1.5 lg:pl-2.5 border-slate-800 shrink-0">
                 <div className="flex items-center gap-0.5 sm:gap-1 md:gap-2">
                   <div className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0">
                     <Icon icon="solar:user-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-3.5 md:h-3.5 text-slate-300 shrink-0" />
@@ -280,14 +280,14 @@ export default function Navbar() {
         </nav>
 
         {/* Barra de Navegación Móvil Inferior */}
-        <div className="md:hidden flex items-center justify-around py-1.5 sm:py-2 border-t border-slate-800/80 gap-1">
+        <div className="md:hidden flex items-center justify-start py-1.5 sm:py-2 border-t border-slate-800/80 gap-1 overflow-x-auto overflow-y-hidden w-full no-scrollbar">
           {visibleItems.map((item) => {
             const isActive = pathname?.startsWith(item.path);
             return (
               <Link
                 key={item.path}
                 href={item.path}
-                className={`flex flex-col items-center gap-0.5 sm:gap-1 py-0.5 sm:py-1 px-1.5 sm:px-2 rounded-lg text-[8px] sm:text-[9px] md:text-[10px] font-bold transition-all shrink min-w-0 ${
+                className={`flex flex-col items-center gap-0.5 sm:gap-1 py-0.5 sm:py-1 px-2 sm:px-2.5 rounded-lg text-[8px] sm:text-[9px] md:text-[10px] font-bold transition-all shrink-0 min-w-fit ${
                   isActive
                     ? 'text-emerald-400 font-extrabold'
                     : 'text-slate-400 hover:text-slate-200'

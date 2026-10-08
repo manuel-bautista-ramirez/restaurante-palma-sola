@@ -557,10 +557,10 @@ export default function ComanderoPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-40 flex flex-col lg:flex-row gap-6">
+      <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-40 flex flex-col lg:flex-row gap-6 overflow-y-auto">
         {/* Catálogo de Productos */}
         <div className="flex-1 flex flex-col min-w-0">
           {otraAtencion && (

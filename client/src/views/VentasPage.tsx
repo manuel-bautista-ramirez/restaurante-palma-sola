@@ -95,10 +95,10 @@ export default function VentasPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-white font-sans selection:bg-emerald-500 selection:text-black lg:h-dvh lg:min-h-0 lg:overflow-hidden">
+    <div className="flex h-screen flex-col bg-slate-950 text-white font-sans selection:bg-emerald-500 selection:text-black overflow-hidden">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col space-y-3 p-3 pb-32 sm:p-4 sm:pb-36 lg:min-h-0 lg:overflow-hidden lg:space-y-1.5 lg:px-6 lg:pb-28 lg:pt-2">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col space-y-3 p-3 pb-32 sm:p-4 sm:pb-36 lg:space-y-1.5 lg:px-6 lg:pb-28 lg:pt-2 overflow-y-auto">
         {/* Cabecera y Título */}
         <div className="flex shrink-0 flex-col justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-900/60 p-3 backdrop-blur-xl sm:flex-row sm:items-center lg:gap-2 lg:px-3 lg:py-1.5">
           <div className="flex min-w-0 items-center gap-2">

@@ -513,10 +513,10 @@ export default function InventarioPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
+    <div className="flex h-screen flex-col bg-slate-950 text-slate-100 overflow-hidden">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-2 pb-2 sm:p-3 sm:pb-3 lg:min-h-0 lg:overflow-hidden lg:px-5 lg:pb-20 lg:pt-2">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-2 pb-2 sm:p-3 sm:pb-3 lg:px-5 lg:pb-20 lg:pt-2 overflow-y-auto">
         {/* Header Principal — compacto */}
         <div className="mb-1.5 shrink-0 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">

@@ -518,10 +518,10 @@ export default function MesasPage() {
   // ---------------------------
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-40">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 pb-28 overflow-hidden flex flex-col">
         {/* BANDEJA DE DESPACHO Y CONTROL DE ENTREGA */}
         {(platillosListosEnPase.length > 0 || platillosEnEntrega.length > 0) && (
           <div className="mb-6 bg-linear-to-r from-purple-950/60 via-slate-900/80 to-emerald-950/60 border-2 border-purple-500/50 rounded-3xl p-4 shadow-2xl backdrop-blur-xl animate-toast-slide-in space-y-4">
@@ -734,7 +734,7 @@ export default function MesasPage() {
         )}
 
         {/* Encabezado y Filtros */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4 shrink-0">
           <div>
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -796,7 +796,7 @@ export default function MesasPage() {
             <p className="mt-4 text-sm font-semibold text-slate-400">Cargando plano de salón...</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 auto-rows-min">
             {mesasFiltradas.map((mesa) => {
               const estadoMesa = getEstadoEfectivoMesa(mesa);
               const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
@@ -868,13 +868,9 @@ export default function MesasPage() {
                         <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
                           Mesa
                         </span>
-                        <p className="text-3xl font-black text-white leading-none mt-0.5 font-display">
+                        <p className="text-2xl font-black text-white leading-none mt-0.5 font-display">
                           #{mesa.numero}
                         </p>
-                      </div>
-                      <div className="flex items-center gap-1 text-slate-300 text-xs font-bold bg-slate-900/80 border border-slate-800 px-2 py-1 rounded-xl">
-                        <Icon icon="solar:users-group-rounded-bold" className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{mesa.capacidad}</span>
                       </div>
                     </div>
 
