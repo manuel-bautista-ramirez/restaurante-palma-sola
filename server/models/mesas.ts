@@ -12,18 +12,54 @@ export const mesasModel = {
         return rows.length > 0 ? rows[0] : null;
     },
 
-    async create(numero: number, capacidad: number) {
+    async create(numero: number, capacidad: number, zona?: string) {
         const result = await db.query<ResultSetHeader>(
-            'INSERT INTO mesas (numero, capacidad) VALUES (?, ?)',
-            [numero, capacidad]
+            'INSERT INTO mesas (numero, capacidad, zona) VALUES (?, ?, ?)',
+            [numero, capacidad, zona || null]
         );
         return result.insertId;
     },
 
-    async updateEstado(id: number, estado: string) {
+    async update(id: number, numero?: number, capacidad?: number, zona?: string) {
+        const updates: string[] = [];
+        const values: any[] = [];
+
+        if (numero !== undefined) {
+            updates.push('numero = ?');
+            values.push(numero);
+        }
+        if (capacidad !== undefined) {
+            updates.push('capacidad = ?');
+            values.push(capacidad);
+        }
+        if (zona !== undefined) {
+            updates.push('zona = ?');
+            values.push(zona || null);
+        }
+
+        if (updates.length === 0) return false;
+
+        values.push(id);
         const result = await db.query<ResultSetHeader>(
-            'UPDATE mesas SET estado = ? WHERE id = ?',
-            [estado, id]
+            `UPDATE mesas SET ${updates.join(', ')} WHERE id = ?`,
+            values
+        );
+        return result.affectedRows > 0;
+    },
+
+    async updateEstado(id: number, estado: string, clienteReserva?: string) {
+        const updates: string[] = ['estado = ?'];
+        const values: any[] = [estado];
+        
+        if (clienteReserva !== undefined) {
+            updates.push('cliente_reserva = ?');
+            values.push(clienteReserva || null);
+        }
+        
+        values.push(id);
+        const result = await db.query<ResultSetHeader>(
+            `UPDATE mesas SET ${updates.join(', ')} WHERE id = ?`,
+            values
         );
         return result.affectedRows > 0;
     },

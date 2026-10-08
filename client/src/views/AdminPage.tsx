@@ -8,9 +8,10 @@ import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { api, type AdminUser, type UserInfo } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import MenuAdminTab from '@/components/admin/MenuAdminTab';
+import MesasAdminTab from '@/components/admin/MesasAdminTab';
 import ModalPortal from '@/components/ui/ModalPortal';
 
-type Tab = 'menu' | 'usuarios' | 'permisos' | 'sistema' | 'restaurante';
+type Tab = 'menu' | 'usuarios' | 'mesas' | 'permisos' | 'sistema' | 'restaurante';
 type Health = Awaited<ReturnType<typeof api.getAdminHealth>>;
 
 const roles: UserInfo['rol'][] = ['administrador', 'mesero', 'cajero', 'cocinero', 'barman'];
@@ -50,8 +51,21 @@ function AdminPageContent() {
   useEffect(() => {
     void loadUsers();
     void loadHealth();
-    const stored = localStorage.getItem('restaurant-settings');
-    if (stored) setRestaurant(JSON.parse(stored));
+    // Cargar configuración desde la base de datos
+    const loadConfiguracion = async () => {
+      try {
+        const config = await api.getConfiguracion();
+        setRestaurant({
+          nombre: config.nombre_comercial,
+          telefono: config.telefono || '',
+          direccion: config.direccion || '',
+          horario: config.horario_atencion
+        });
+      } catch (err) {
+        console.error('Error al cargar configuración:', err);
+      }
+    };
+    void loadConfiguracion();
   }, []);
 
   const run = async (action: () => Promise<void>, success: string) => {
@@ -121,10 +135,20 @@ function AdminPageContent() {
     `${user.nombre} ${user.usuario} ${user.rol}`.toLocaleLowerCase().includes(userSearch.trim().toLocaleLowerCase())
   );
 
-  const saveSettings = (event: React.FormEvent) => {
+  const saveSettings = async (event: React.FormEvent) => {
     event.preventDefault();
-    localStorage.setItem('restaurant-settings', JSON.stringify(restaurant));
-    setMessage('Configuración guardada en este navegador.');
+    try {
+      const res = await api.updateConfiguracion({
+        nombre_comercial: restaurant.nombre,
+        telefono: restaurant.telefono,
+        direccion: restaurant.direccion,
+        horario_atencion: restaurant.horario
+      });
+      setMessage('Configuración guardada en la base de datos.');
+      setTimeout(() => setMessage(''), 3000);
+    } catch (err: any) {
+      setError(err?.message || 'Error al guardar configuración');
+    }
   };
 
   return (
@@ -149,9 +173,10 @@ function AdminPageContent() {
           <nav className="sticky top-0 z-10 flex gap-1 border-b border-slate-800 pb-1 bg-slate-950/95 backdrop-blur-sm shrink-0">
             {([
               ['menu', 'Platillos y Bebidas', 'solar:chef-hat-bold'],
+              ['mesas', 'Mesas', 'solar:server-square-bold'],
               ['usuarios', 'Personal y Cuentas', 'solar:users-group-rounded-bold'],
               ['permisos', 'Roles y permisos', 'solar:shield-keyhole-bold'],
-              ['sistema', 'Monitoreo', 'solar:server-square-bold'],
+              ['sistema', 'Monitoreo', 'solar:chart-bold'],
               ['restaurante', 'Datos Restaurante', 'solar:shop-2-bold'],
             ] as const).map(([value, label, icon]) => (
               <button
@@ -176,14 +201,26 @@ function AdminPageContent() {
             </section>
           )}
 
-          {/* TAB 2: USUARIOS */}
+          {/* TAB 2: MESAS */}
+          {tab === 'mesas' && (
+            <section className="flex-1 flex flex-col min-h-0 pt-2">
+              <MesasAdminTab />
+            </section>
+          )}
+
+          {/* TAB 3: USUARIOS */}
           {tab === 'usuarios' && (
             <section className="flex flex-col flex-1 min-h-0 pt-2 space-y-1.5">
               <div className="rounded-2xl border border-slate-800 bg-slate-900/70 shrink-0">
                 <div className="flex flex-col gap-2 border-b border-slate-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex-1 sm:flex-none">
-                    <h2 className="text-base font-bold">Personal registrado</h2>
-                    <p className="text-xs text-slate-400">{users.length} cuentas · busca por nombre, usuario o rol</p>
+                  <div className="flex-1 sm:flex-none flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-md bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
+                      <Icon icon="solar:users-group-rounded-bold" className="text-sm" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold">Personal registrado</h2>
+                      <p className="text-xs text-slate-400">{users.length} cuentas · busca por nombre, usuario o rol</p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 w-full sm:w-auto mt-2 sm:mt-0">
                     <label className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-400 flex-1 sm:w-64">
@@ -444,9 +481,14 @@ function AdminPageContent() {
           {tab === 'permisos' && (
             <section className="flex-1 flex flex-col overflow-hidden pt-2">
               <div className="rounded-2xl border border-slate-800 bg-slate-900/70 shrink-0">
-                <div className="border-b border-slate-800 px-4 py-3">
-                  <h2 className="text-base font-bold">Matriz de permisos</h2>
-                  <p className="text-xs text-slate-400">Los permisos se aplican en las rutas protegidas del servidor.</p>
+                <div className="border-b border-slate-800 px-4 py-3 flex items-center gap-2">
+                  <div className="w-6 h-6 rounded-md bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
+                    <Icon icon="solar:shield-keyhole-bold" className="text-sm" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold">Matriz de permisos</h2>
+                    <p className="text-xs text-slate-400">Los permisos se aplican en las rutas protegidas del servidor.</p>
+                  </div>
                 </div>
               </div>
               <div className="flex-1 overflow-auto rounded-xl border border-slate-800 bg-slate-900/90 mt-2">
@@ -501,9 +543,14 @@ function AdminPageContent() {
           {tab === 'sistema' && (
             <section className="flex-1 flex flex-col overflow-hidden pt-2">
               <div className="rounded-2xl border border-slate-800 bg-slate-900/70 shrink-0 mb-2">
-                <div className="border-b border-slate-800 px-4 py-3">
-                  <h2 className="text-base font-bold">Monitoreo del sistema</h2>
-                  <p className="text-xs text-slate-400">Estado de los componentes del servidor.</p>
+                <div className="border-b border-slate-800 px-4 py-3 flex items-center gap-2">
+                  <div className="w-6 h-6 rounded-md bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
+                    <Icon icon="solar:chart-bold" className="text-sm" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold">Monitoreo del sistema</h2>
+                    <p className="text-xs text-slate-400">Estado de los componentes del servidor.</p>
+                  </div>
                 </div>
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-900/90">
@@ -527,34 +574,56 @@ function AdminPageContent() {
 
           {/* TAB 5: RESTAURANTE */}
           {tab === 'restaurante' && (
-            <section className="flex-1 flex flex-col pt-2">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 shrink-0 mb-2">
-                <div className="border-b border-slate-800 px-4 py-3">
-                  <h2 className="text-base font-bold">Configuración del restaurante</h2>
-                  <p className="text-xs text-slate-400">Estos datos se guardan localmente en este navegador.</p>
+            <section className="flex-1 flex items-center justify-center pt-2">
+              <div className="w-full max-w-4xl">
+                <div className="rounded-2xl border border-slate-800 bg-slate-900/70 shrink-0 mb-2">
+                  <div className="border-b border-slate-800 px-4 py-3 flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-md bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
+                      <Icon icon="solar:shop-2-bold" className="text-sm" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold">Configuración del restaurante</h2>
+                      <p className="text-xs text-slate-400">Estos datos se aplican a los tickets impresos.</p>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/90">
-                <form onSubmit={saveSettings} className="grid max-w-3xl content-start grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-                  {[
-                    ['nombre', 'Nombre comercial'],
-                    ['telefono', 'Teléfono'],
-                    ['direccion', 'Dirección'],
-                    ['horario', 'Horario de atención'],
-                  ].map(([field, label]) => (
-                    <label key={field} className="block min-w-0 text-[10px] text-slate-400">
-                      {label}
-                      <input
-                        value={restaurant[field as keyof typeof restaurant]}
-                        onChange={(event) => setRestaurant({ ...restaurant, [field]: event.target.value })}
-                        className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-                      />
-                    </label>
-                  ))}
-                  <button className="sm:col-span-2 justify-self-start rounded-lg bg-emerald-600 px-5 py-2.5 text-xs font-bold hover:bg-emerald-500 transition cursor-pointer">
-                    Guardar configuración
-                  </button>
-                </form>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* Formulario de configuración */}
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/90">
+                    <form onSubmit={saveSettings} className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+                      {[
+                        ['nombre', 'Nombre comercial'],
+                        ['telefono', 'Teléfono'],
+                        ['direccion', 'Dirección'],
+                        ['horario', 'Horario de atención'],
+                      ].map(([field, label]) => (
+                        <label key={field} className="block min-w-0 text-[10px] text-slate-400">
+                          {label}
+                          <input
+                            value={restaurant[field as keyof typeof restaurant]}
+                            onChange={(event) => setRestaurant({ ...restaurant, [field]: event.target.value })}
+                            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                          />
+                        </label>
+                      ))}
+                      <button className="sm:col-span-2 w-full rounded-lg bg-emerald-600 px-5 py-2 text-xs font-bold hover:bg-emerald-500 transition cursor-pointer">
+                        Guardar configuración
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Vista previa del ticket */}
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/90 p-4 flex items-center justify-center">
+                    <div className="bg-white text-black font-mono text-xs leading-tight p-3 shadow-lg border-t-4 border-dashed border-gray-300" style={{ width: '280px' }}>
+                      <div className="text-center font-bold text-sm mb-1">{restaurant.nombre || 'Restaurante La Palma Sola'}</div>
+                      {restaurant.direccion && <div className="text-center text-xs mb-1">{restaurant.direccion}</div>}
+                      {restaurant.telefono && <div className="text-center text-xs mb-1">Tel: {restaurant.telefono}</div>}
+                      {restaurant.horario && <div className="text-center text-xs mb-2">Horario: {restaurant.horario}</div>}
+                      <div className="border-t border-b border-black py-1 mb-2 text-center font-bold text-xs">VISTA PREVIA DEL TICKET</div>
+                      <div className="text-center text-xs text-gray-600">Esta es una vista previa de cómo aparecerá la configuración en los tickets.</div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </section>
           )}

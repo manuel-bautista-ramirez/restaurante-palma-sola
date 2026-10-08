@@ -182,6 +182,12 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         io.emit('usuario_inactivo', data);
     });
 
+    // 8. Cuando se actualiza un producto (suspende/activa)
+    eventBus.onEvent('producto:actualizado', (data: any) => {
+        console.log('📡 Evento producto:actualizado recibido:', data);
+        io.emit('producto_actualizado', data);
+    });
+
     // ==========================================
     // ==========================================
     // CONTROL DE MESAS ATENDIDAS EN TIEMPO REAL

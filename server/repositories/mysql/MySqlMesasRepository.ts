@@ -17,18 +17,54 @@ export class MySqlMesasRepository implements IMesasRepository {
         return rows.length > 0 ? (rows[0] as MesaEntity) : null;
     }
 
-    async create(numero: number, capacidad: number): Promise<number> {
+    async create(numero: number, capacidad: number, zona?: string): Promise<number> {
         const [result] = await db.query(
-            'INSERT INTO mesas (numero, capacidad, estado) VALUES (?, ?, ?)',
-            [numero, capacidad, 'disponible']
+            'INSERT INTO mesas (numero, capacidad, zona, estado) VALUES (?, ?, ?, ?)',
+            [numero, capacidad, zona || null, 'disponible']
         );
         return result.insertId;
     }
 
-    async updateEstado(id: number, estado: string): Promise<boolean> {
+    async update(id: number, numero?: number, capacidad?: number, zona?: string): Promise<boolean> {
+        const updates: string[] = [];
+        const values: any[] = [];
+
+        if (numero !== undefined) {
+            updates.push('numero = ?');
+            values.push(numero);
+        }
+        if (capacidad !== undefined) {
+            updates.push('capacidad = ?');
+            values.push(capacidad);
+        }
+        if (zona !== undefined) {
+            updates.push('zona = ?');
+            values.push(zona || null);
+        }
+
+        if (updates.length === 0) return false;
+
+        values.push(id);
         const [result] = await db.query(
-            'UPDATE mesas SET estado = ? WHERE id = ?',
-            [estado, id]
+            `UPDATE mesas SET ${updates.join(', ')} WHERE id = ?`,
+            values
+        );
+        return result.affectedRows > 0;
+    }
+
+    async updateEstado(id: number, estado: string, clienteReserva?: string): Promise<boolean> {
+        const updates: string[] = ['estado = ?'];
+        const values: any[] = [estado];
+        
+        if (clienteReserva !== undefined) {
+            updates.push('cliente_reserva = ?');
+            values.push(clienteReserva || null);
+        }
+        
+        values.push(id);
+        const [result] = await db.query(
+            `UPDATE mesas SET ${updates.join(', ')} WHERE id = ?`,
+            values
         );
         return result.affectedRows > 0;
     }

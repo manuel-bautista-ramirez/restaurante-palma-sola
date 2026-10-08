@@ -40,7 +40,9 @@ export interface Mesa {
   id: number;
   numero: number;
   capacidad: number;
-  estado: 'disponible' | 'ocupada' | 'en_proceso' | 'servido' | 'esperando_pago' | 'pagada';
+  zona: string | null;
+  estado: 'disponible' | 'ocupada' | 'en_proceso' | 'servido' | 'esperando_pago' | 'pagada' | 'reservada' | 'fuera_de_servicio';
+  cliente_reserva: string | null;
 }
 
 export interface ModificadoresProducto {
@@ -312,22 +314,11 @@ export const api = {
 
   async checkServerHealth(): Promise<boolean> {
     try {
-      const response = await fetch(`${API_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usuario: '__health_check__', password: '__health_check__' }),
+      const response = await fetch(`${API_URL}/health`, {
+        method: 'GET',
         signal: AbortSignal.timeout(3000), // Timeout de 3 segundos
       });
-      // Si responde (aunque sea con error), el servidor está online
-      // Verificar que la respuesta sea JSON válido
-      const text = await response.text();
-      try {
-        JSON.parse(text);
-        return true;
-      } catch {
-        // Si no es JSON, el servidor está mal configurado
-        return false;
-      }
+      return response.ok;
     } catch (error) {
       return false;
     }
@@ -416,16 +407,49 @@ export const api = {
     return data;
   },
 
-  async updateEstadoMesa(id: number, estado: Mesa['estado']): Promise<void> {
+  async updateEstadoMesa(id: number, estado: Mesa['estado'], clienteReserva?: string): Promise<void> {
     const response = await fetch(`${API_URL}/mesas/${id}/estado`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
-      body: JSON.stringify({ estado }),
+      body: JSON.stringify({ estado, cliente_reserva: clienteReserva }),
     });
     if (!response.ok) {
       const data = await response.json();
       handleApiError(response, data, 'Error al actualizar estado de la mesa');
     }
+  },
+
+  async createMesa(mesa: { numero: number; zona?: string }): Promise<{ message: string; mesa: Mesa }> {
+    const response = await fetch(`${API_URL}/mesas`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(mesa),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al crear mesa');
+    return data;
+  },
+
+  async updateMesa(id: number, mesa: { numero?: number; zona?: string }): Promise<void> {
+    const response = await fetch(`${API_URL}/mesas/${id}`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(mesa),
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      handleApiError(response, data, 'Error al actualizar mesa');
+    }
+  },
+
+  async deleteMesa(id: number): Promise<{ message: string }> {
+    const response = await fetch(`${API_URL}/mesas/${id}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al eliminar mesa');
+    return data;
   },
 
   // Productos
@@ -851,6 +875,27 @@ export const api = {
     });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al imprimir ticket');
+    return data;
+  },
+
+  // Configuración del Restaurante
+  async getConfiguracion(): Promise<{ id: number; nombre_comercial: string; telefono: string | null; direccion: string | null; horario_atencion: string; actualizado_en: string }> {
+    const response = await fetch(`${API_URL}/configuracion`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar configuración');
+    return data;
+  },
+
+  async updateConfiguracion(config: { nombre_comercial?: string; telefono?: string; direccion?: string; horario_atencion?: string }): Promise<{ message: string; config: any }> {
+    const response = await fetch(`${API_URL}/configuracion`, {
+      method: 'PUT',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(config),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al actualizar configuración');
     return data;
   },
 };

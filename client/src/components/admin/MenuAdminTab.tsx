@@ -73,6 +73,10 @@ export default function MenuAdminTab() {
   const [nuevaCatNombre, setNuevaCatNombre] = useState('');
   const [nuevaCatDesc, setNuevaCatDesc] = useState('');
 
+  // Modal Confirmar Eliminación
+  const [modalEliminarAbierto, setModalEliminarAbierto] = useState(false);
+  const [productoEliminar, setProductoEliminar] = useState<Producto | null>(null);
+
   // Formulario Producto
   const [formData, setFormData] = useState({
     categoria_id: 1,
@@ -237,12 +241,19 @@ export default function MenuAdminTab() {
     }
   };
 
-  const handleEliminarProducto = async (prod: Producto) => {
-    if (!confirm(`¿Eliminar o retirar "${prod.nombre}" del menú?`)) return;
+  const handleEliminarProducto = (prod: Producto) => {
+    setProductoEliminar(prod);
+    setModalEliminarAbierto(true);
+  };
+
+  const confirmarEliminarProducto = async () => {
+    if (!productoEliminar) return;
     try {
-      const res = await api.deleteProducto(prod.id);
+      const res = await api.deleteProducto(productoEliminar.id);
       setMessage(res.message);
       await cargarDatos();
+      setModalEliminarAbierto(false);
+      setProductoEliminar(null);
       setTimeout(() => setMessage(''), 4000);
     } catch (err: any) {
       setError(err?.message || 'Error al eliminar el producto');
@@ -690,6 +701,17 @@ export default function MenuAdminTab() {
                 {/* Acciones de la Card */}
                 <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
                   <button
+                    onClick={() => handleToggleDisponible(prod)}
+                    title={prod.disponible ? 'Suspender platillo (falta de ingredientes)' : 'Activar platillo'}
+                    className={`p-1.5 rounded-lg transition cursor-pointer ${
+                      prod.disponible
+                        ? 'text-slate-500 hover:text-amber-400 hover:bg-amber-950/40'
+                        : 'text-amber-400 hover:text-emerald-400 hover:bg-emerald-950/40'
+                    }`}
+                  >
+                    <Icon icon={prod.disponible ? 'solar:pause-circle-bold' : 'solar:play-circle-bold'} className="text-base" />
+                  </button>
+                  <button
                     onClick={() => handleEliminarProducto(prod)}
                     title="Eliminar o retirar del menú"
                     className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-950/40 transition cursor-pointer"
@@ -784,6 +806,14 @@ export default function MenuAdminTab() {
                       </td>
                       <td className="px-2 py-1.5 text-right">
                         <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            onClick={() => handleEliminarProducto(prod)}
+                            title="Eliminar o retirar del menú"
+                            className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer"
+                          >
+                            <Icon icon="solar:trash-bin-trash-bold" className="text-[9px]" />
+                            <span>Eliminar</span>
+                          </button>
                           <button
                             onClick={() => abrirModalEditar(prod)}
                             className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
@@ -1352,6 +1382,52 @@ export default function MenuAdminTab() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Confirmar Eliminación */}
+      {modalEliminarAbierto && productoEliminar && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setModalEliminarAbierto(false);
+          }}
+        >
+          <div className="bg-slate-900 border border-rose-900/50 rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl text-white">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
+              <h4 className="text-sm font-black text-white flex items-center gap-2">
+                <Icon icon="solar:danger-triangle-bold" className="text-rose-400 text-lg" />
+                Confirmar Eliminación
+              </h4>
+              <button onClick={() => setModalEliminarAbierto(false)} className="rounded-xl p-1 text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                <Icon icon="solar:close-circle-bold" className="text-xl" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-xs text-slate-300">
+                ¿Estás seguro de que deseas eliminar permanentemente el producto <strong className="text-rose-300">"{productoEliminar.nombre}"</strong>?
+              </p>
+              <p className="text-[10px] text-slate-400">
+                Esta acción no se puede deshacer. El producto será eliminado del sistema.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                onClick={() => setModalEliminarAbierto(false)}
+                className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={confirmarEliminarProducto}
+                className="rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-bold text-white transition cursor-pointer shadow-md shadow-rose-950/50"
+              >
+                Eliminar Permanentemente
+              </button>
+            </div>
           </div>
         </div>
       )}

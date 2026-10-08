@@ -74,6 +74,31 @@ export default function ComanderoPage() {
     try {
       const mesas = await api.getMesas();
       const mesaActual = mesas.find((m) => m.id === Number(mesaId));
+      
+      // Verificar si la mesa está fuera de servicio o reservada (solo para meseros)
+      if (mesaActual && user?.rol !== 'administrador') {
+        if (mesaActual.estado === 'fuera_de_servicio') {
+          addToast({
+            title: `Mesa #${mesaActual.numero} Fuera de Servicio`,
+            description: 'Esta mesa no está disponible para atender comandas. Contacte al administrador.',
+            type: 'warning',
+            duration: 3500,
+          });
+          router.push('/mesas');
+          return;
+        }
+        if (mesaActual.estado === 'reservada') {
+          addToast({
+            title: `Mesa #${mesaActual.numero} Reservada`,
+            description: 'Esta mesa está reservada. Espere a que el administrador libere la reserva.',
+            type: 'warning',
+            duration: 3500,
+          });
+          router.push('/mesas');
+          return;
+        }
+      }
+      
       if (mesaActual && mesaActual.estado === 'disponible') {
         setPedidoActivo(null);
         return;
@@ -91,80 +116,134 @@ export default function ComanderoPage() {
         duration: 3000,
       });
     }
-  }, [mesaId, addToast]);
+  }, [mesaId, addToast, user, router]);
 
   useEffect(() => {
-    if (mesaId) {
-      const numMesa = Number(mesaId);
-      setMesaId(numMesa);
-
-      // Notificar a todos los meseros que este mesero empezó a atender la mesa
-      if (user?.id) {
-        socketService.emit('mesa:iniciar_atencion', {
-          mesaId: numMesa,
-          meseroId: user.id,
-          meseroNombre: user.nombre || 'Mesero',
-        });
-      }
-    }
-
-    const fetchProductos = async () => {
+    const validarMesa = async () => {
+      if (!mesaId) return;
+      
+      // Verificar inmediatamente el estado de la mesa antes de cargar cualquier cosa
       try {
-        const data = await api.getProductos();
-        setProductos(data);
+        const mesas = await api.getMesas();
+        const mesaActual = mesas.find((m) => m.id === Number(mesaId));
+        
+        // Bloquear acceso a mesas fuera de servicio o reservadas para meseros
+        if (mesaActual && user?.rol !== 'administrador') {
+          if (mesaActual.estado === 'fuera_de_servicio') {
+            addToast({
+              title: `Mesa #${mesaActual.numero} Fuera de Servicio`,
+              description: 'Esta mesa no está disponible para atender comandas. Contacte al administrador.',
+              type: 'warning',
+              duration: 3500,
+            });
+            router.push('/mesas');
+            return false;
+          }
+          if (mesaActual.estado === 'reservada') {
+            addToast({
+              title: `Mesa #${mesaActual.numero} Reservada`,
+              description: 'Esta mesa está reservada. Espere a que el administrador libere la reserva.',
+              type: 'warning',
+              duration: 3500,
+            });
+            router.push('/mesas');
+            return false;
+          }
+        }
+        return true;
       } catch (err) {
-        console.error('Error al cargar menú:', err);
-        addToast({
-          title: 'Error de conexión',
-          description: 'No se pudo cargar el menú. Verifique su conexión.',
-          type: 'warning',
-          duration: 3000,
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProductos();
-    cargarPedidoActivo();
-
-    const handleUpdate = (data?: any) => {
-      // Solo actualizar cuando el estado es relevante para el mesero (listo o entregado)
-      // No actualizar cuando está en preparación o servido en cocina
-      if (!data || data.estado === 'listo' || data.estado === 'entregado') {
-        cargarPedidoActivo();
+        console.error('Error al validar estado de mesa:', err);
+        return false;
       }
     };
 
-    const handlePago = (data: { mesaId: number }) => {
-      if (data?.mesaId === Number(mesaId)) {
-        setPedidoActivo(null);
-      }
-    };
+    validarMesa().then(puedeContinuar => {
+      if (!puedeContinuar) return;
 
-    const handleMesasAtendidas = (list: any[]) => {
-      if (Array.isArray(list)) {
-        setMesasAtendidas(list);
-      }
-    };
-
-    socketService.on('item_estado_actualizado', handleUpdate);
-    socketService.on('comanda_creada', handleUpdate);
-    socketService.on('estado_mesa_actualizado', handleUpdate);
-    socketService.on('pago_procesado', handlePago);
-    socketService.on('mesas_atendidas_actualizadas', handleMesasAtendidas);
-
-    return () => {
-      // Al salir de la vista de comanda, liberar la mesa para que otros meseros puedan usarla
       if (mesaId) {
-        socketService.emit('mesa:terminar_atencion', { mesaId: Number(mesaId) });
+        const numMesa = Number(mesaId);
+        setMesaId(numMesa);
+
+        // Notificar a todos los meseros que este mesero empezó a atender la mesa
+        if (user?.id) {
+          socketService.emit('mesa:iniciar_atencion', {
+            mesaId: numMesa,
+            meseroId: user.id,
+            meseroNombre: user.nombre || 'Mesero',
+          });
+        }
       }
-      socketService.off('item_estado_actualizado', handleUpdate);
-      socketService.off('comanda_creada', handleUpdate);
-      socketService.off('estado_mesa_actualizado', handleUpdate);
-      socketService.off('pago_procesado', handlePago);
-      socketService.off('mesas_atendidas_actualizadas', handleMesasAtendidas);
-    };
-  }, [mesaId, user, setMesaId, cargarPedidoActivo, addToast, setMesasAtendidas]);
+
+      const fetchProductos = async () => {
+        try {
+          const data = await api.getProductos();
+          setProductos(data);
+        } catch (err) {
+          console.error('Error al cargar menú:', err);
+          addToast({
+            title: 'Error de conexión',
+            description: 'No se pudo cargar el menú. Verifique su conexión.',
+            type: 'warning',
+            duration: 3000,
+          });
+        } finally {
+          setLoading(false);
+        }
+      };
+      fetchProductos();
+      cargarPedidoActivo();
+
+      const handleUpdate = (data?: any) => {
+        // Solo actualizar cuando el estado es relevante para el mesero (listo o entregado)
+        // No actualizar cuando está en preparación o servido en cocina
+        if (!data || data.estado === 'listo' || data.estado === 'entregado') {
+          cargarPedidoActivo();
+        }
+      };
+
+      const handlePago = (data: { mesaId: number }) => {
+        if (data?.mesaId === Number(mesaId)) {
+          setPedidoActivo(null);
+        }
+      };
+
+      const handleMesasAtendidas = (list: any[]) => {
+        if (Array.isArray(list)) {
+          setMesasAtendidas(list);
+        }
+      };
+
+      const handleProductoActualizado = async () => {
+        // Recargar productos cuando el administrador suspende/activa un platillo
+        try {
+          const data = await api.getProductos();
+          setProductos(data);
+        } catch (err) {
+          console.error('Error al recargar productos:', err);
+        }
+      };
+
+      socketService.on('item_estado_actualizado', handleUpdate);
+      socketService.on('comanda_creada', handleUpdate);
+      socketService.on('estado_mesa_actualizado', handleUpdate);
+      socketService.on('pago_procesado', handlePago);
+      socketService.on('mesas_atendidas_actualizadas', handleMesasAtendidas);
+      socketService.on('producto_actualizado', handleProductoActualizado);
+
+      return () => {
+        // Al salir de la vista de comanda, liberar la mesa para que otros meseros puedan usarla
+        if (mesaId) {
+          socketService.emit('mesa:terminar_atencion', { mesaId: Number(mesaId) });
+        }
+        socketService.off('item_estado_actualizado', handleUpdate);
+        socketService.off('comanda_creada', handleUpdate);
+        socketService.off('estado_mesa_actualizado', handleUpdate);
+        socketService.off('pago_procesado', handlePago);
+        socketService.off('mesas_atendidas_actualizadas', handleMesasAtendidas);
+        socketService.off('producto_actualizado', handleProductoActualizado);
+      };
+    });
+  }, [mesaId, user, setMesaId, cargarPedidoActivo, addToast, setMesasAtendidas, router]);
 
   // Bloquear scroll de la página de fondo cuando el modal de personalización esté abierto
   useEffect(() => {
@@ -401,6 +480,42 @@ export default function ComanderoPage() {
 
   const handleEnviarComanda = async () => {
     if (!mesaId || items.length === 0) return;
+
+    // Validación adicional antes de enviar comanda
+    try {
+      const mesas = await api.getMesas();
+      const mesaActual = mesas.find((m) => m.id === Number(mesaId));
+      
+      if (mesaActual && user?.rol !== 'administrador') {
+        if (mesaActual.estado === 'fuera_de_servicio') {
+          addToast({
+            title: `Mesa #${mesaActual.numero} Fuera de Servicio`,
+            description: 'No se puede enviar comanda a una mesa fuera de servicio. Contacte al administrador.',
+            type: 'warning',
+            duration: 3500,
+          });
+          return;
+        }
+        if (mesaActual.estado === 'reservada') {
+          addToast({
+            title: `Mesa #${mesaActual.numero} Reservada`,
+            description: 'No se puede enviar comanda a una mesa reservada. Espere a que el administrador libere la reserva.',
+            type: 'warning',
+            duration: 3500,
+          });
+          return;
+        }
+      }
+    } catch (err) {
+      console.error('Error al validar estado de mesa antes de enviar comanda:', err);
+      addToast({
+        title: 'Error de validación',
+        description: 'No se pudo validar el estado de la mesa. Intente nuevamente.',
+        type: 'warning',
+        duration: 3000,
+      });
+      return;
+    }
 
     setEnviando(true);
     setErrorEnvio(null);

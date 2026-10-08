@@ -6,6 +6,13 @@ import { Icon } from '@iconify/react';
 import { VentaTicket, api } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
 
+interface ConfiguracionRestaurante {
+  nombre_comercial: string;
+  telefono: string | null;
+  direccion: string | null;
+  horario_atencion: string;
+}
+
 // -------------------------------------------------------
 // Transliteracion de acentos — identica al servidor
 // para que la preview muestre exactamente lo que imprime
@@ -29,9 +36,11 @@ function norm(text: string): string {
 function TicketPreviewText({
   ticket,
   paperWidth,
+  configuracion,
 }: {
   ticket: VentaTicket;
   paperWidth: '80mm' | '58mm';
+  configuracion: ConfiguracionRestaurante | null;
 }) {
   const colW = paperWidth === '80mm' ? 42 : 32;
   const div  = '-'.repeat(colW);
@@ -60,12 +69,16 @@ function TicketPreviewText({
   const L  = (text: string, bold = false, center = false) => lines.push({ text, bold, center });
   const Lc = (text: string, bold = false) => L(text, bold, true);
 
-  Lc('RESTAURANTE LA PALMA SOLA', true);
-  Lc('Especialidades del Mar y Parrilla');
-  Lc('Av. Costera Miguel Aleman S/N');
-  Lc('Playa Palma Sola, Acapulco');
-  Lc('Tel: (744) 123-4567');
-  Lc('RFC: RPSA-240101-XXX');
+  Lc(norm(configuracion?.nombre_comercial || 'RESTAURANTE LA PALMA SOLA'), true);
+  if (configuracion?.direccion) {
+    Lc(norm(configuracion.direccion));
+  }
+  if (configuracion?.telefono) {
+    Lc(`Tel: ${norm(configuracion.telefono)}`);
+  }
+  if (configuracion?.horario_atencion) {
+    Lc(`Horario: ${norm(configuracion.horario_atencion)}`);
+  }
   L(dbl);
   L(pad(`TICKET: ${ticket.folio}`, `MESA: #${ticket.mesa_numero}`), true);
   L(pad(`FECHA: ${fecha}`, ''));
@@ -162,9 +175,27 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
   const [loadingPrinters, setLoadingPrinters] = useState(false);
   const [printing, setPrinting] = useState(false);
 
-  // Cargar impresoras al abrir el modal
+  // Estado para configuración del restaurante
+  const [configuracion, setConfiguracion] = useState<ConfiguracionRestaurante | null>(null);
+  const [loadingConfig, setLoadingConfig] = useState(false);
+
+  // Cargar configuración e impresoras al abrir el modal
   useEffect(() => {
     if (!ticket) return;
+
+    // Cargar configuración del restaurante
+    setLoadingConfig(true);
+    api.getConfiguracion()
+      .then((config) => {
+        setConfiguracion(config);
+      })
+      .catch(() => {
+        // Si falla, usar valores por defecto
+        setConfiguracion(null);
+      })
+      .finally(() => setLoadingConfig(false));
+
+    // Cargar impresoras
     setLoadingPrinters(true);
     api.getPrinters()
       .then((list) => {
@@ -253,10 +284,16 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
     };
 
     let t = '';
-    t += center('RESTAURANTE LA PALMA SOLA') + '\n';
-    t += center('Sabor Tradicional del Puerto') + '\n';
-    t += center('Av. Costera Miguel Aleman') + '\n';
-    t += center('Tel: (744) 123-4567') + '\n';
+    t += center(norm(configuracion?.nombre_comercial || 'RESTAURANTE LA PALMA SOLA')) + '\n';
+    if (configuracion?.direccion) {
+      t += center(norm(configuracion.direccion)) + '\n';
+    }
+    if (configuracion?.telefono) {
+      t += center(`Tel: ${norm(configuracion.telefono)}`) + '\n';
+    }
+    if (configuracion?.horario_atencion) {
+      t += center(`Horario: ${norm(configuracion.horario_atencion)}`) + '\n';
+    }
     t += doubleDivider + '\n';
     t += center(`TICKET DE VENTA: ${ticket.folio}`) + '\n';
     t += padBetween(`Mesa: #${ticket.mesa_numero}`, `Fecha: ${fechaFormateada.split(' ')[0]}`) + '\n';
@@ -410,7 +447,7 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
 
         {/* Vista Previa del Ticket — igual al impreso físicamente */}
         <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto rounded-xl border border-slate-800 bg-slate-950/90 p-3 shadow-inner sm:rounded-2xl sm:p-5">
-          <TicketPreviewText ticket={ticket} paperWidth={paperWidth} />
+          <TicketPreviewText ticket={ticket} paperWidth={paperWidth} configuracion={configuracion} />
         </div>
 
         {/* Acciones del Modal */}

@@ -12,6 +12,7 @@ import inventarioRoutes from './routes/inventario';
 import reportesRoutes from './routes/reportes';
 import ventasRoutes from './routes/ventas';
 import printRoutes from './routes/print';
+import configuracionRoutes from './routes/configuracion';
 import { verificarToken, autorizarRol } from './middleware/auth';
 
 import { requestIdMiddleware } from './core/middlewares/requestId';
@@ -123,6 +124,7 @@ app.use('/api/inventario', inventarioRoutes);
 app.use('/api/reportes', reportesRoutes);
 app.use('/api/ventas', ventasRoutes);
 app.use('/api/print', printRoutes);
+app.use('/api/configuracion', configuracionRoutes);
 
 // ==========================================
 // RUTA NO ENCONTRADA

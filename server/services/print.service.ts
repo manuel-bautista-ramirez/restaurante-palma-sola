@@ -53,6 +53,13 @@ export interface TicketPago {
   referencia?: string;
 }
 
+export interface ConfiguracionRestaurante {
+  nombre_comercial: string;
+  telefono: string | null;
+  direccion: string | null;
+  horario_atencion: string;
+}
+
 export interface TicketData {
   folio: string;
   mesa_numero: number | string;
@@ -65,6 +72,7 @@ export interface TicketData {
   subtotal: number;
   descuento: number;
   total: number;
+  configuracion?: ConfiguracionRestaurante;
 }
 
 export interface PrintOptions {
@@ -145,13 +153,17 @@ function generarEscPos(ticket: TicketData, colWidth = 48): string {
   buf += CMD.NO_CHAR_SPACING;  // Sin espaciado extra entre caracteres
   buf += CMD.ALIGN_LEFT;       // Todo alineado a la izquierda, centrado con espacios
   buf += CMD.BOLD_ON;
-  buf += center('RESTAURANTE LA PALMA SOLA') + '\n';
+  buf += center(norm(ticket.configuracion?.nombre_comercial || 'RESTAURANTE LA PALMA SOLA')) + '\n';
   buf += CMD.BOLD_OFF;
-  buf += center('Especialidades del Mar y Parrilla') + '\n';
-  buf += center('Av. Principal S/N') + '\n';
-  buf += center('La Palma Sola, Mich') + '\n';
-  buf += center('Tel: (744) 123-4567') + '\n';
-  buf += center('RFC: RPSA-240101-XXX') + '\n';
+  if (ticket.configuracion?.direccion) {
+    buf += center(norm(ticket.configuracion.direccion)) + '\n';
+  }
+  if (ticket.configuracion?.telefono) {
+    buf += center(`Tel: ${norm(ticket.configuracion.telefono)}`) + '\n';
+  }
+  if (ticket.configuracion?.horario_atencion) {
+    buf += center(`Horario: ${norm(ticket.configuracion.horario_atencion)}`) + '\n';
+  }
   buf += dblDivider + '\n';
 
   // Metadatos (sin acentos)

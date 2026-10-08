@@ -37,7 +37,7 @@ export const productosModel = {
             JOIN categorias c ON p.categoria_id = c.id
             LEFT JOIN inventario i ON i.producto_id = p.id`;
     const params: any[] = [];
-    const conditions: string[] = [];
+    const conditions: string[] = ['p.eliminado = 0'];
 
     if (categoria_id) {
       conditions.push('p.categoria_id = ?');
@@ -49,9 +49,7 @@ export const productosModel = {
       params.push(area);
     }
 
-    if (conditions.length > 0) {
-      query += ' WHERE ' + conditions.join(' AND ');
-    }
+    query += ' WHERE ' + conditions.join(' AND ');
     query += ' ORDER BY c.id ASC, p.nombre ASC';
 
     return (await db.query(query, params) || []).map(normalizeProducto);
@@ -65,7 +63,7 @@ export const productosModel = {
             FROM productos p
             JOIN categorias c ON p.categoria_id = c.id
             LEFT JOIN inventario i ON i.producto_id = p.id
-            WHERE p.id = ?
+            WHERE p.id = ? AND p.eliminado = 0
         `, [id]) && (await db.query(`
             SELECT p.*, c.nombre AS categoria_nombre,
                    COALESCE(i.existencia_actual, 0) AS stock,
@@ -73,7 +71,7 @@ export const productosModel = {
             FROM productos p
             JOIN categorias c ON p.categoria_id = c.id
             LEFT JOIN inventario i ON i.producto_id = p.id
-            WHERE p.id = ?
+            WHERE p.id = ? AND p.eliminado = 0
         `, [id])).length > 0 ? normalizeProducto((await db.query(`
             SELECT p.*, c.nombre AS categoria_nombre,
                    COALESCE(i.existencia_actual, 0) AS stock,
@@ -81,7 +79,7 @@ export const productosModel = {
             FROM productos p
             JOIN categorias c ON p.categoria_id = c.id
             LEFT JOIN inventario i ON i.producto_id = p.id
-            WHERE p.id = ?
+            WHERE p.id = ? AND p.eliminado = 0
         `, [id]))[0]) : null;
   },
 
@@ -194,7 +192,7 @@ export const productosModel = {
     if (fields.length > 0) {
       values.push(id);
       await db.query(
-        `UPDATE productos SET ${fields.join(', ')} WHERE id = ?`,
+        `UPDATE productos SET ${fields.join(', ')} WHERE id = ? AND eliminado = 0`,
         values
       );
     }
@@ -218,18 +216,9 @@ export const productosModel = {
   },
 
   async delete(id: number) {
-    // Verificar si tiene pedidos asociados
-    const pedidos: any = await db.query('SELECT COUNT(*) as count FROM detalle_pedido WHERE producto_id = ?', [id]);
-    const tienePedidos = Number(pedidos?.[0]?.count || 0) > 0;
-
-    if (tienePedidos) {
-      await db.query('UPDATE productos SET disponible = 0 WHERE id = ?', [id]);
-      return { deleted: false, deactivated: true, message: 'El producto tiene comandas registradas, se marcó como agotado para mantener el historial.' };
-    } else {
-      await db.query('DELETE FROM inventario WHERE producto_id = ?', [id]);
-      const res: any = await db.query('DELETE FROM productos WHERE id = ?', [id]);
-      return { deleted: Boolean(res?.affectedRows > 0), deactivated: false, message: 'Producto eliminado correctamente.' };
-    }
+    // Soft delete: marcar como eliminado para mantener historial en tablas con claves foráneas
+    await db.query('UPDATE productos SET eliminado = 1 WHERE id = ?', [id]);
+    return { deleted: true, deactivated: false, message: 'Producto eliminado correctamente.' };
   },
 
   async getCategorias() {

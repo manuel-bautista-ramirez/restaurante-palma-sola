@@ -18,7 +18,9 @@ CREATE TABLE mesas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     numero INT UNIQUE NOT NULL,
     capacidad INT DEFAULT 4,
-    estado ENUM('disponible', 'ocupada', 'en_proceso', 'servido', 'esperando_pago', 'pagada') DEFAULT 'disponible'
+    zona VARCHAR(50),
+    estado ENUM('disponible', 'ocupada', 'en_proceso', 'servido', 'esperando_pago', 'pagada', 'reservada', 'fuera_de_servicio') DEFAULT 'disponible',
+    cliente_reserva VARCHAR(100)
 );
 
 -- Tabla de Categorías
@@ -114,6 +116,20 @@ CREATE TABLE movimientos_inventario (
     fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (inventario_id) REFERENCES inventario(id)
 );
+
+-- Tabla Configuración del Restaurante
+CREATE TABLE configuracion_restaurante (
+    id INT PRIMARY KEY DEFAULT 1,
+    nombre_comercial VARCHAR(100) NOT NULL DEFAULT 'Restaurante La Palma Sola',
+    telefono VARCHAR(20),
+    direccion TEXT,
+    horario_atencion VARCHAR(50) DEFAULT '10:00 - 22:00',
+    actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Inserción de configuración por defecto
+INSERT INTO configuracion_restaurante (id, nombre_comercial, telefono, direccion, horario_atencion) VALUES
+(1, 'Restaurante La Palma Sola', '', '', '10:00 - 22:00');
 
 -- Inserción de un usuario administrador por defecto (password = admin123)
 -- El hash de admin123 generado usando bcrypt para testing

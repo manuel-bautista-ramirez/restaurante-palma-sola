@@ -28,7 +28,9 @@ export const initSqliteSchema = (db: Database.Database): void => {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             numero INTEGER NOT NULL UNIQUE,
             capacidad INTEGER DEFAULT 4,
-            estado TEXT CHECK(estado IN ('disponible', 'ocupada', 'en_proceso', 'servido', 'esperando_pago', 'pagada', 'reservada')) DEFAULT 'disponible'
+            zona TEXT,
+            estado TEXT CHECK(estado IN ('disponible', 'ocupada', 'en_proceso', 'servido', 'esperando_pago', 'pagada', 'reservada')) DEFAULT 'disponible',
+            cliente_reserva TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_mesas_numero ON mesas(numero);
         CREATE INDEX IF NOT EXISTS idx_mesas_estado ON mesas(estado);
@@ -60,6 +62,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
             ingredientes TEXT DEFAULT '[]',
             guarniciones TEXT DEFAULT '[]',
             modificadores TEXT DEFAULT '{}',
+            eliminado INTEGER DEFAULT 0,
             fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (categoria_id) REFERENCES categorias(id) ON DELETE RESTRICT
         );
@@ -67,6 +70,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
         CREATE INDEX IF NOT EXISTS idx_productos_area ON productos(area);
         CREATE INDEX IF NOT EXISTS idx_productos_disponible ON productos(disponible);
         CREATE INDEX IF NOT EXISTS idx_productos_codigo ON productos(codigo);
+        CREATE INDEX IF NOT EXISTS idx_productos_eliminado ON productos(eliminado);
 
         -- ============================================
         -- TABLA: inventario
@@ -357,6 +361,63 @@ export const initSqliteSchema = (db: Database.Database): void => {
         console.error('Error al hacer pedido_id nullable:', cuentasNullableErr.message);
     }
 
+    // Migración: agregar columna 'eliminado' a productos para soft delete
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='productos'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql && !tableInfo.sql.includes('eliminado')) {
+            console.log('🔄 Agregando columna eliminado a productos para soft delete...');
+            db.exec("ALTER TABLE productos ADD COLUMN eliminado INTEGER DEFAULT 0");
+            console.log('✅ Columna eliminado agregada exitosamente.');
+        }
+    } catch (prodErr: any) {
+        if (!prodErr.message.includes('duplicate column')) {
+            console.error('Error al agregar columna eliminado:', prodErr.message);
+        }
+    }
+
+    // Migración: agregar estado 'fuera_de_servicio' a mesas
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='mesas'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql && !tableInfo.sql.includes('fuera_de_servicio')) {
+            console.log('🔄 Migrando tabla mesas para incluir estado fuera_de_servicio...');
+            db.exec(`
+                PRAGMA foreign_keys = OFF;
+                CREATE TABLE mesas_migrated (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    numero INTEGER NOT NULL UNIQUE,
+                    capacidad INTEGER DEFAULT 4,
+                    zona TEXT,
+                    estado TEXT CHECK(estado IN ('disponible', 'ocupada', 'en_proceso', 'servido', 'esperando_pago', 'pagada', 'reservada', 'fuera_de_servicio')) DEFAULT 'disponible',
+                    cliente_reserva TEXT
+                );
+                INSERT INTO mesas_migrated (id, numero, capacidad, zona, estado)
+                    SELECT id, numero, capacidad, zona, estado FROM mesas;
+                DROP TABLE mesas;
+                ALTER TABLE mesas_migrated RENAME TO mesas;
+                CREATE INDEX IF NOT EXISTS idx_mesas_numero ON mesas(numero);
+                CREATE INDEX IF NOT EXISTS idx_mesas_estado ON mesas(estado);
+                PRAGMA foreign_keys = ON;
+            `);
+            console.log('✅ Migración de mesas completada exitosamente (estado fuera_de_servicio agregado).');
+        }
+    } catch (mesasEstadoErr: any) {
+        console.error('Error durante migración de estados de mesas:', mesasEstadoErr.message);
+    }
+
+    // Migración: agregar columna cliente_reserva a mesas
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='mesas'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql && !tableInfo.sql.includes('cliente_reserva')) {
+            console.log('🔄 Agregando columna cliente_reserva a mesas...');
+            db.exec("ALTER TABLE mesas ADD COLUMN cliente_reserva TEXT");
+            console.log('✅ Columna cliente_reserva agregada exitosamente.');
+        }
+    } catch (clienteErr: any) {
+        if (!clienteErr.message.includes('duplicate column')) {
+            console.error('Error al agregar cliente_reserva:', clienteErr.message);
+        }
+    }
+
     // Migración: corregir mesas con estado NULL
     try {
         const nullCount = db.prepare("SELECT COUNT(*) as count FROM mesas WHERE estado IS NULL").get() as { count: number };
@@ -412,6 +473,20 @@ export const initSqliteSchema = (db: Database.Database): void => {
         }
     }
 
+    // Migración: agregar columna zona a mesas
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='mesas'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql && !tableInfo.sql.includes('zona')) {
+            console.log('🔄 Agregando columna zona a mesas...');
+            db.exec("ALTER TABLE mesas ADD COLUMN zona TEXT");
+            console.log('✅ Columna zona agregada exitosamente.');
+        }
+    } catch (mesasErr: any) {
+        if (!mesasErr.message.includes('duplicate column')) {
+            console.error('Error al agregar columna zona a mesas:', mesasErr.message);
+        }
+    }
+
     // Inicializar insumos_almacen con productos fríos y al tiempo si está vacía
     try {
         const countRow = db.prepare("SELECT COUNT(*) as count FROM insumos_almacen").get() as { count: number } | undefined;
@@ -440,5 +515,30 @@ export const initSqliteSchema = (db: Database.Database): void => {
         }
     } catch (insErr: any) {
         console.error('Error al inicializar insumos de almacén:', insErr.message);
+    }
+
+    // Crear tabla configuracion_restaurante si no existe
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='configuracion_restaurante'").get() as { sql?: string } | undefined;
+        if (!tableInfo) {
+            console.log('🔄 Creando tabla configuracion_restaurante...');
+            db.exec(`
+                CREATE TABLE configuracion_restaurante (
+                    id INTEGER PRIMARY KEY DEFAULT 1,
+                    nombre_comercial TEXT NOT NULL DEFAULT 'Restaurante La Palma Sola',
+                    telefono TEXT,
+                    direccion TEXT,
+                    horario_atencion TEXT DEFAULT '10:00 - 22:00',
+                    actualizado_en TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+            `);
+            db.exec(`
+                INSERT INTO configuracion_restaurante (id, nombre_comercial, telefono, direccion, horario_atencion)
+                VALUES (1, 'Restaurante La Palma Sola', '', '', '10:00 - 22:00')
+            `);
+            console.log('✅ Tabla configuracion_restaurante creada exitosamente.');
+        }
+    } catch (configErr: any) {
+        console.error('Error al crear tabla configuracion_restaurante:', configErr.message);
     }
 };

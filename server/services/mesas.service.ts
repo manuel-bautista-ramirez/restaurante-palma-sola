@@ -19,39 +19,79 @@ export class MesasService {
         return ok(mesa);
     }
 
-    async create(numero: number, capacidad = 4): Promise<Result<MesaEntity, ConflictError>> {
+    async create(numero: number, capacidad = 4, zona?: string): Promise<Result<MesaEntity, ConflictError>> {
         const existente = await this.mesasRepo.findByNumero(numero);
         if (existente) {
             return err(new ConflictError(`Ya existe una mesa con el número ${numero}.`));
         }
 
-        const id = await this.mesasRepo.create(numero, capacidad);
+        const id = await this.mesasRepo.create(numero, capacidad, zona);
         return ok({
             id,
             numero,
             capacidad,
+            zona: zona || null,
             estado: 'disponible'
         });
     }
 
-    async updateEstado(id: number, estado: string): Promise<Result<{ mesa_id: number; numero: number; estado: string }, AppError>> {
+    async update(id: number, numero?: number, capacidad?: number, zona?: string): Promise<Result<boolean, AppError>> {
         const mesaResult = await this.getById(id);
         if (mesaResult.isErr()) {
             return err(mesaResult.error);
         }
 
         const mesa = mesaResult.value;
-        
+
+        // Validación: solo se puede editar si está disponible
+        if (mesa.estado !== 'disponible') {
+            return err(new BadRequestError('Solo se pueden editar mesas que estén en estado "disponible".'));
+        }
+
+        // Si se cambia el número, verificar que no exista otra mesa con ese número
+        if (numero !== undefined && numero !== mesa.numero) {
+            const existente = await this.mesasRepo.findByNumero(numero);
+            if (existente) {
+                return err(new ConflictError(`Ya existe una mesa con el número ${numero}.`));
+            }
+        }
+
+        const updated = await this.mesasRepo.update(id, numero, capacidad, zona);
+        if (!updated) {
+            return err(new BadRequestError('No se pudo actualizar la mesa.'));
+        }
+
+        return ok(true);
+    }
+
+    async updateEstado(id: number, estado: string, clienteReserva?: string): Promise<Result<{ mesa_id: number; numero: number; estado: string }, AppError>> {
+        const mesaResult = await this.getById(id);
+        if (mesaResult.isErr()) {
+            return err(mesaResult.error);
+        }
+
+        const mesa = mesaResult.value;
+
+        // Validación: no se puede poner fuera de servicio si está reservada
+        if (mesa.estado === 'reservada' && estado === 'fuera_de_servicio') {
+            return err(new BadRequestError('No se puede poner fuera de servicio una mesa reservada. Primero libere la reserva.'));
+        }
+
+        // Validación: no se puede reservar si está fuera de servicio
+        if (mesa.estado === 'fuera_de_servicio' && estado === 'reservada') {
+            return err(new BadRequestError('No se puede reservar una mesa fuera de servicio. Primero actívela.'));
+        }
+
         // Si el estado ya es el deseado, retornar éxito sin actualizar (idempotencia)
-        if (mesa.estado === estado) {
+        if (mesa.estado === estado && (!clienteReserva || mesa.cliente_reserva === clienteReserva)) {
             return ok({
                 mesa_id: id,
                 numero: mesa.numero,
                 estado
             });
         }
-        
-        const updated = await this.mesasRepo.updateEstado(id, estado);
+
+        const updated = await this.mesasRepo.updateEstado(id, estado, clienteReserva);
         if (!updated) {
             return err(new BadRequestError('No se pudo actualizar el estado de la mesa.'));
         }

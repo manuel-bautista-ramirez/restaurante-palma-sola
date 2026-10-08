@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { productosModel } from '../models/productos.js';
+import { eventBus } from '../core/events/eventBus.js';
 
 export const getAll = async (req: Request, res: Response) => {
     try {
@@ -38,6 +39,9 @@ export const create = async (req: Request, res: Response) => {
         const insertId = await productosModel.create(req.body);
         const nuevoProducto = await productosModel.getById(insertId);
 
+        // Emitir evento WebSocket para notificar cambios en tiempo real
+        eventBus.emitEvent('producto:actualizado', { producto: nuevoProducto });
+
         res.status(201).json({
             message: 'Producto creado exitosamente',
             producto: nuevoProducto
@@ -59,6 +63,10 @@ export const update = async (req: Request, res: Response) => {
             return res.status(404).json({ error: 'Producto no encontrado.' });
         }
         const producto = await productosModel.getById(id);
+
+        // Emitir evento WebSocket para notificar cambios en tiempo real
+        eventBus.emitEvent('producto:actualizado', { producto });
+
         res.json({ message: 'Producto actualizado exitosamente.', producto });
     } catch (err: any) {
         if (err.code === 'ER_DUP_ENTRY' || err.message?.includes('UNIQUE constraint failed')) {
@@ -73,6 +81,10 @@ export const remove = async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
         const result = await productosModel.delete(id);
+
+        // Emitir evento WebSocket para notificar cambios en tiempo real
+        eventBus.emitEvent('producto:actualizado', { productoId: id });
+
         res.json(result);
     } catch (err) {
         console.error('Error al eliminar producto:', err);

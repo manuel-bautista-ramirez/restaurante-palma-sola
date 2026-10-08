@@ -26,8 +26,8 @@ export class MesasController {
 
     create = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const { numero, capacidad } = req.body;
-            const result = await this.mesasService.create(numero, capacidad);
+            const { numero, zona } = req.body;
+            const result = await this.mesasService.create(Number(numero), 4, zona);
             if (result.isErr()) return next(result.error);
             res.status(201).json({
                 message: 'Mesa creada exitosamente',
@@ -38,10 +38,21 @@ export class MesasController {
         }
     };
 
+    update = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { numero, zona } = req.body;
+            const result = await this.mesasService.update(Number(req.params.id), numero ? Number(numero) : undefined, undefined, zona);
+            if (result.isErr()) return next(result.error);
+            res.json({ message: 'Mesa actualizada exitosamente' });
+        } catch (err) {
+            next(err);
+        }
+    };
+
     updateEstado = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const { estado } = req.body;
-            const result = await this.mesasService.updateEstado(Number(req.params.id), estado);
+            const { estado, cliente_reserva } = req.body;
+            const result = await this.mesasService.updateEstado(Number(req.params.id), estado, cliente_reserva);
             if (result.isErr()) return next(result.error);
             res.json({ message: 'Estado de mesa actualizado', ...result.value });
         } catch (err) {

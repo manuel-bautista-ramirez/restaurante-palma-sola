@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { verificarToken } from '../middleware/auth';
 import { imprimirTicket, getPrinters, PrintOptions } from '../services/print.service';
+import { configuracionModel } from '../models/configuracion.js';
 
 const router = Router();
 
@@ -31,11 +32,25 @@ router.post('/ticket', verificarToken, async (req: Request, res: Response) => {
             return;
         }
 
+        // Obtener configuración del restaurante de la base de datos
+        const configuracion = await configuracionModel.get();
+
+        // Agregar configuración al ticket
+        const ticketConConfig = {
+            ...ticket,
+            configuracion: {
+                nombre_comercial: configuracion.nombre_comercial,
+                telefono: configuracion.telefono,
+                direccion: configuracion.direccion,
+                horario_atencion: configuracion.horario_atencion
+            }
+        };
+
         const opts: PrintOptions = {};
         if (printerName) opts.printerName = String(printerName);
         if (paperWidth)  opts.paperWidth  = Number(paperWidth) === 58 ? 58 : 80;
 
-        const result = await imprimirTicket(ticket, opts);
+        const result = await imprimirTicket(ticketConConfig, opts);
 
         if (result.ok) {
             res.json({ ok: true, message: result.message });

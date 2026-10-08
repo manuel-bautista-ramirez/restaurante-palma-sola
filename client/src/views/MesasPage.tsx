@@ -61,6 +61,22 @@ const ESTADOS_CONFIG: Record<
     text: 'text-slate-400',
     icon: 'solar:broom-bold',
   },
+  reservada: {
+    label: 'Reservada',
+    bg: 'bg-cyan-950/20 hover:bg-cyan-900/30 border-cyan-500/40 hover:border-cyan-400',
+    border: 'border-cyan-500',
+    badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+    text: 'text-cyan-400',
+    icon: 'solar:clock-circle-bold',
+  },
+  fuera_de_servicio: {
+    label: 'Fuera de Servicio',
+    bg: 'bg-rose-950/20 hover:bg-rose-900/30 border-rose-500/40 hover:border-rose-400',
+    border: 'border-rose-500',
+    badge: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+    text: 'text-rose-400',
+    icon: 'solar:shield-cross-bold',
+  },
 };
 
 export default function MesasPage() {
@@ -157,7 +173,12 @@ export default function MesasPage() {
 
   // El estado global de la mesa NO cambia a servido hasta que TODOS los platillos terminen su preparación
   const getEstadoEfectivoMesa = useCallback((mesa: Mesa): Mesa['estado'] => {
-    if (!mesa || !mesa.estado || mesa.estado === 'disponible') return 'disponible';
+    if (!mesa || !mesa.estado) return 'disponible';
+    
+    // Los estados administrativos se mantienen tal cual
+    if (mesa.estado === 'fuera_de_servicio' || mesa.estado === 'reservada') return mesa.estado;
+    
+    if (mesa.estado === 'disponible') return 'disponible';
     if (mesa.estado === 'esperando_pago' || mesa.estado === 'pagada') return mesa.estado;
 
     const pedidoMesa = pedidos.find((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
@@ -458,6 +479,8 @@ export default function MesasPage() {
     en_proceso: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'en_proceso').length,
     servido: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'servido').length,
     esperando_pago: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'esperando_pago').length,
+    reservada: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'reservada').length,
+    fuera_de_servicio: mesas.filter((m) => getEstadoEfectivoMesa(m) === 'fuera_de_servicio').length,
   };
 
   // Pedido activo de la mesa seleccionada en modal (sólo si no está disponible/libre)
@@ -740,6 +763,8 @@ export default function MesasPage() {
               { id: 'en_proceso', label: 'Preparando', count: contadores.en_proceso, icon: 'solar:fire-bold' },
               { id: 'servido', label: 'Servidas', count: contadores.servido, icon: 'solar:dish-bold' },
               { id: 'esperando_pago', label: 'Cuenta', count: contadores.esperando_pago, icon: 'solar:wallet-money-bold' },
+              { id: 'reservada', label: 'Reservadas', count: contadores.reservada, icon: 'solar:clock-circle-bold' },
+              { id: 'fuera_de_servicio', label: 'Fuera Serv.', count: contadores.fuera_de_servicio, icon: 'solar:shield-cross-bold' },
             ].map((f) => (
               <button
                 key={f.id}
@@ -786,22 +811,48 @@ export default function MesasPage() {
               const atendidaPorOtro = atencion && atencion.meseroId !== user?.id && user?.rol === 'mesero';
               const atendidaPorMi = atencion && atencion.meseroId === user?.id;
               const atendidaPorAdmin = atencion && user?.rol === 'administrador';
+              
+              // Bloquear mesas fuera de servicio para meseros (no para administradores)
+              const mesaFueraDeServicio = estadoMesa === 'fuera_de_servicio' && user?.rol !== 'administrador';
+              const mesaReservada = estadoMesa === 'reservada' && user?.rol !== 'administrador';
 
               return (
                 <div
                   key={mesa.id}
                   className={`border ${
-                    atendidaPorOtro
+                    atendidaPorOtro || mesaFueraDeServicio
                       ? 'border-amber-500/60 bg-amber-950/20 shadow-amber-950/30'
-                      : config.bg
+                      : mesaReservada
+                        ? 'border-cyan-500/60 bg-cyan-950/20 shadow-cyan-950/30'
+                        : config.bg
                   } rounded-3xl p-4 shadow-lg backdrop-blur-md transition-all duration-200 flex flex-col justify-between min-h-52 ${
-                    atendidaPorOtro ? 'cursor-not-allowed opacity-85' : 'cursor-pointer hover:-translate-y-1'
+                    atendidaPorOtro || mesaFueraDeServicio || mesaReservada ? 'cursor-not-allowed opacity-85' : 'cursor-pointer hover:-translate-y-1'
                   } relative group`}
                   onClick={() => {
                     if (atendidaPorOtro) {
                       addToast({
                         title: `Mesa #${mesa.numero} Deshabilitada`,
                         description: `Esta mesa está siendo atendida en este momento por ${atencion.meseroNombre}.`,
+                        type: 'warning',
+                        duration: 3500,
+                      });
+                      return;
+                    }
+                    if (mesaFueraDeServicio) {
+                      addToast({
+                        title: `Mesa #${mesa.numero} Fuera de Servicio`,
+                        description: 'Esta mesa no está disponible para atender comandas. Contacte al administrador.',
+                        type: 'warning',
+                        duration: 3500,
+                      });
+                      return;
+                    }
+                    if (mesaReservada) {
+                      addToast({
+                        title: `Mesa #${mesa.numero} Reservada`,
+                        description: mesa.cliente_reserva
+                          ? `Reservada a nombre de: ${mesa.cliente_reserva}. Contacte al administrador.`
+                          : 'Esta mesa está reservada. Contacte al administrador.',
                         type: 'warning',
                         duration: 3500,
                       });
@@ -847,6 +898,38 @@ export default function MesasPage() {
                           <span className="text-[9px] bg-amber-500/30 text-amber-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0">
                             Bloqueada
                           </span>
+                        </div>
+                      )}
+
+                      {mesaFueraDeServicio && (
+                        <div className="p-1.5 rounded-xl bg-rose-500/20 border border-rose-500/60 text-rose-300 text-[11px] font-black flex items-center justify-between gap-1 shadow-sm">
+                          <span className="flex items-center gap-1.5 truncate">
+                            <Icon icon="solar:shield-cross-bold" className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                            <span className="truncate">Fuera de Servicio</span>
+                          </span>
+                          <span className="text-[9px] bg-rose-500/30 text-rose-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0">
+                            No disponible
+                          </span>
+                        </div>
+                      )}
+
+                      {mesaReservada && (
+                        <div className="p-1.5 rounded-xl bg-cyan-500/20 border border-cyan-500/60 text-cyan-300 text-[11px] font-black flex flex-col gap-1 shadow-sm">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="flex items-center gap-1.5 truncate">
+                              <Icon icon="solar:clock-circle-bold" className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                              <span className="truncate">Reservada</span>
+                            </span>
+                            <span className="text-[9px] bg-cyan-500/30 text-cyan-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0">
+                              Reservada
+                            </span>
+                          </div>
+                          {mesa.cliente_reserva && (
+                            <div className="flex items-center gap-1.5 text-[10px] text-cyan-200 font-semibold">
+                              <Icon icon="solar:user-bold" className="w-3 h-3 text-cyan-400 shrink-0" />
+                              <span className="truncate">{mesa.cliente_reserva}</span>
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -939,23 +1022,72 @@ export default function MesasPage() {
 
                   {/* Botones de Acción Rápida con Iconify */}
                   <div className="mt-auto flex min-w-0 flex-col items-stretch gap-1.5 border-t border-slate-800/80 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                    {atendidaPorOtro ? (
+                    {atendidaPorOtro || mesaFueraDeServicio || mesaReservada ? (
                       <button
                         disabled
                         onClick={(e) => {
                           e.stopPropagation();
-                          addToast({
-                            title: `Mesa #${mesa.numero} Deshabilitada`,
-                            description: `Esta mesa está siendo atendida en este momento por ${atencion.meseroNombre}.`,
-                            type: 'warning',
-                            duration: 3500,
-                          });
+                          if (atendidaPorOtro) {
+                            addToast({
+                              title: `Mesa #${mesa.numero} Deshabilitada`,
+                              description: `Esta mesa está siendo atendida en este momento por ${atencion.meseroNombre}.`,
+                              type: 'warning',
+                              duration: 3500,
+                            });
+                          } else if (mesaFueraDeServicio) {
+                            addToast({
+                              title: `Mesa #${mesa.numero} Fuera de Servicio`,
+                              description: 'Esta mesa no está disponible para atender comandas.',
+                              type: 'warning',
+                              duration: 3500,
+                            });
+                          } else if (mesaReservada) {
+                            addToast({
+                              title: `Mesa #${mesa.numero} Reservada`,
+                              description: 'Esta mesa está reservada.',
+                              type: 'warning',
+                              duration: 3500,
+                            });
+                          }
                         }}
-                        className="flex w-full min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-800 bg-slate-900 px-2 py-1.5 text-xs font-bold text-slate-500 opacity-80 cursor-not-allowed sm:w-auto"
-                        title={`Mesa bloqueada: ${atencion.meseroNombre} la está atendiendo`}
+                        className={`flex w-full min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold opacity-80 cursor-not-allowed sm:w-auto ${
+                          mesaFueraDeServicio
+                            ? 'border-rose-800 bg-rose-950/30 text-rose-400'
+                            : mesaReservada
+                              ? 'border-cyan-800 bg-cyan-950/30 text-cyan-400'
+                              : 'border-slate-800 bg-slate-900 text-slate-500'
+                        }`}
+                        title={
+                          mesaFueraDeServicio
+                            ? 'Mesa fuera de servicio'
+                            : mesaReservada
+                              ? 'Mesa reservada'
+                              : `Mesa bloqueada: ${atencion?.meseroNombre} la está atendiendo`
+                        }
                       >
-                        <Icon icon="solar:lock-keyhole-bold" className="w-3.5 h-3.5 text-amber-400" />
-                        <span>En Atención</span>
+                        <Icon
+                          icon={
+                            mesaFueraDeServicio
+                              ? 'solar:shield-cross-bold'
+                              : mesaReservada
+                                ? 'solar:clock-circle-bold'
+                                : 'solar:lock-keyhole-bold'
+                          }
+                          className={`w-3.5 h-3.5 ${
+                            mesaFueraDeServicio
+                              ? 'text-rose-400'
+                              : mesaReservada
+                                ? 'text-cyan-400'
+                                : 'text-amber-400'
+                          }`}
+                        />
+                        <span>
+                          {mesaFueraDeServicio
+                            ? 'Fuera Servicio'
+                            : mesaReservada
+                              ? 'Reservada'
+                              : 'En Atención'}
+                        </span>
                       </button>
                     ) : (
                       <button

@@ -105,7 +105,7 @@ export default function Navbar() {
       label: 'Plano de Mesas',
       shortLabel: 'Mesas',
       path: '/mesas',
-      icon: 'solar:table-bold',
+      icon: 'solar:server-square-bold',
       roles: ['mesero', 'administrador'],
     },
     {
