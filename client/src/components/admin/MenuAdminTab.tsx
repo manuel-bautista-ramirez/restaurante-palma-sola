@@ -69,6 +69,7 @@ export default function MenuAdminTab() {
   // Modal Crear / Editar Producto
   const [modalAbierto, setModalAbierto] = useState(false);
   const [productoEditando, setProductoEditando] = useState<Producto | null>(null);
+  const [pasoActual, setPasoActual] = useState<1 | 2 | 3 | 4>(1);
 
   // Modal Nueva Categoría
   const [modalCategoriaAbierto, setModalCategoriaAbierto] = useState(false);
@@ -206,6 +207,7 @@ export default function MenuAdminTab() {
         : []
     );
     setTieneGuarniciones(areaDefault === 'cocina');
+    setPasoActual(1);
     setModalAbierto(true);
     setError('');
   };
@@ -835,378 +837,627 @@ export default function MenuAdminTab() {
         </>
       )}
 
-      {/* MODAL CREAR / EDITAR PRODUCTO */}
+      {/* MODAL CREAR / EDITAR PRODUCTO (WIZARD 4 PASOS) */}
       {modalAbierto && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setModalAbierto(false);
           }}
         >
-          <div className="modal-form-producto m-auto bg-slate-900 border border-slate-700 rounded-2xl md:rounded-3xl w-full shadow-2xl text-white flex flex-col">
-            {/* Header Modal */}
-            <div className="modal-header-compact flex items-center justify-between gap-3 pb-2.5 border-b border-slate-800 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-8 h-8 md:w-9 md:h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
-                    formData.area === 'cocina'
-                      ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                      : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
-                  }`}
-                >
-                  <Icon icon={formData.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
-                      {productoEditando ? `Editar #${productoEditando.codigo}` : 'Catálogo del Restaurante'}
-                    </span>
-                    <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-slate-800 text-slate-300 border border-slate-700">
-                      Auto-adaptable
-                    </span>
+          <div className="modal-form-producto m-auto bg-slate-900 border border-slate-700 rounded-2xl md:rounded-3xl w-full max-w-3xl shadow-2xl text-white flex flex-col max-h-[92vh] overflow-hidden">
+            {/* Header Modal con Stepper Info */}
+            <div className="p-3 sm:p-4 border-b border-slate-800 shrink-0 bg-slate-950/50">
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
+                      formData.area === 'cocina'
+                        ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                        : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
+                    }`}
+                  >
+                    <Icon icon={formData.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} />
                   </div>
-                  <h3 className="text-sm md:text-base font-black text-white leading-tight">
-                    {productoEditando ? `Modificar: ${productoEditando.nombre}` : 'Nuevo Platillo o Bebida'}
-                  </h3>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
+                        {productoEditando ? `Editar #${productoEditando.codigo}` : 'Catálogo del Restaurante'}
+                      </span>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                        Paso {pasoActual} de 4
+                      </span>
+                    </div>
+                    <h3 className="text-sm md:text-base font-black text-white leading-tight">
+                      {productoEditando ? `Modificar: ${productoEditando.nombre}` : 'Nuevo Platillo o Bebida'}
+                    </h3>
+                  </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setModalAbierto(false)}
+                  className="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition cursor-pointer"
+                >
+                  <Icon icon="solar:close-circle-bold" className="text-xl" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setModalAbierto(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
-              >
-                <Icon icon="solar:close-circle-bold" className="text-xl" />
-              </button>
+
+              {/* BARRA DE NAVEGACIÓN POR PASOS (STEPPER TABS) */}
+              <div className="grid grid-cols-4 gap-1.5 pt-1">
+                {[
+                  { step: 1 as const, label: '1. Básicos', icon: 'solar:notes-bold' },
+                  { step: 2 as const, label: '2. Ingredientes', icon: 'solar:leaf-bold' },
+                  { step: 3 as const, label: '3. Guarniciones', icon: 'solar:plate-bold' },
+                  { step: 4 as const, label: '4. Vista Previa', icon: 'solar:eye-bold' },
+                ].map((s) => {
+                  const isActive = pasoActual === s.step;
+                  const isCompleted = pasoActual > s.step;
+                  const canNavigate =
+                    Boolean(formData.nombre.trim() && formData.codigo.trim() && Number(formData.precio) > 0) ||
+                    s.step < pasoActual;
+
+                  return (
+                    <button
+                      key={s.step}
+                      type="button"
+                      onClick={() => {
+                        if (canNavigate) {
+                          setPasoActual(s.step);
+                        }
+                      }}
+                      className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300 shadow-xs'
+                          : isCompleted
+                          ? 'bg-slate-800/80 border-slate-700 text-slate-200 hover:border-slate-600'
+                          : 'bg-slate-950/40 border-slate-800/80 text-slate-500'
+                      }`}
+                    >
+                      <Icon
+                        icon={isCompleted ? 'solar:check-circle-bold' : s.icon}
+                        className={`text-sm shrink-0 ${
+                          isActive
+                            ? 'text-emerald-400'
+                            : isCompleted
+                            ? 'text-emerald-400'
+                            : 'text-slate-500'
+                        }`}
+                      />
+                      <span className="hidden sm:inline truncate">{s.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <form onSubmit={handleGuardarProducto} className="flex-1 flex flex-col min-h-0 pt-2 gap-2 overflow-hidden">
-              {/* Contenedor Horizontal: 2 Columnas con adaptación responsiva */}
-              <div className="form-section-gap grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 overflow-y-auto pr-1">
-                {/* COLUMNA 1: INFORMACIÓN BÁSICA, ÁREA, PRECIOS E INVENTARIO (5 COLS) */}
-                <div className="lg:col-span-5 space-y-2 flex flex-col justify-between">
-                  {/* Selector de Tipo (Cocina o Bar) */}
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-300 mb-0.5">Área y Tipo *</label>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFormData({ ...formData, area: 'cocina' });
-                          setTieneGuarniciones(true);
-                        }}
-                        className={`py-1.5 px-2 rounded-lg border flex items-center justify-center gap-1.5 text-xs font-black transition cursor-pointer ${
-                          formData.area === 'cocina'
-                            ? 'border-amber-500 bg-amber-950/50 text-amber-300 shadow-xs'
-                            : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        <Icon icon="solar:chef-hat-bold" className="text-sm" />
-                        <span>Platillo (Cocina)</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFormData({ ...formData, area: 'bar' });
-                          setTieneGuarniciones(false);
-                        }}
-                        className={`py-1.5 px-2 rounded-lg border flex items-center justify-center gap-1.5 text-xs font-black transition cursor-pointer ${
-                          formData.area === 'bar'
-                            ? 'border-cyan-500 bg-cyan-950/50 text-cyan-300 shadow-xs'
-                            : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        <Icon icon="solar:cup-hot-bold" className="text-sm" />
-                        <span>Bebida (Bar)</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Nombre */}
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-300 mb-0.5">
-                      Nombre del {formData.area === 'cocina' ? 'Platillo' : 'Bebida'} *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.nombre}
-                      onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                      placeholder={
-                        formData.area === 'cocina'
-                          ? 'Ej. Tacos Gobernador, Hamburguesa Palma Sola'
-                          : 'Ej. Mojito Cubano, Limonada Natural'
-                      }
-                      className="form-input-compact w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-white outline-none focus:border-emerald-500"
-                    />
-                  </div>
-
-                  {/* Fila de 3: Código, Categoría y Precio */}
-                  <div className="grid grid-cols-3 gap-1.5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (pasoActual < 4) {
+                  if (pasoActual === 1) {
+                    if (!formData.nombre.trim() || !formData.codigo.trim() || Number(formData.precio) <= 0) {
+                      setError('Por favor completa el nombre, código y precio.');
+                      return;
+                    }
+                  }
+                  setPasoActual((prev) => ((prev + 1) as 1 | 2 | 3 | 4));
+                } else {
+                  handleGuardarProducto(e);
+                }
+              }}
+              className="flex-1 flex flex-col min-h-0 overflow-hidden"
+            >
+              {/* CUERPO DEL PASO ACTUAL */}
+              <div className="p-3 sm:p-5 flex-1 min-h-0 overflow-y-auto space-y-3">
+                {/* ================= PASO 1: DATOS BÁSICOS Y PRECIOS ================= */}
+                {pasoActual === 1 && (
+                  <div className="space-y-3 animate-fade-in">
+                    {/* Selector de Tipo (Cocina o Bar) */}
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-300 mb-0.5">Código *</label>
+                      <label className="block text-xs font-bold text-slate-300 mb-1">
+                        Área de Preparación *
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData({ ...formData, area: 'cocina' });
+                            setTieneGuarniciones(true);
+                          }}
+                          className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-black transition cursor-pointer ${
+                            formData.area === 'cocina'
+                              ? 'border-amber-500 bg-amber-950/60 text-amber-300 shadow-xs'
+                              : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          <Icon icon="solar:chef-hat-bold" className="text-base" />
+                          <span>Platillo de Cocina</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData({ ...formData, area: 'bar' });
+                            setTieneGuarniciones(false);
+                          }}
+                          className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-black transition cursor-pointer ${
+                            formData.area === 'bar'
+                              ? 'border-cyan-500 bg-cyan-950/60 text-cyan-300 shadow-xs'
+                              : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          <Icon icon="solar:cup-hot-bold" className="text-base" />
+                          <span>Bebida / Coctelería de Bar</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Nombre del Producto */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-300 mb-1">
+                        Nombre del {formData.area === 'cocina' ? 'Platillo' : 'Bebida'} *
+                      </label>
                       <input
                         type="text"
                         required
-                        value={formData.codigo}
-                        onChange={(e) => setFormData({ ...formData, codigo: e.target.value.toUpperCase() })}
-                        placeholder="PLA-01"
-                        className="form-input-compact w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white font-mono uppercase outline-none focus:border-emerald-500"
+                        value={formData.nombre}
+                        onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+                        placeholder={
+                          formData.area === 'cocina'
+                            ? 'Ej. Tacos Gobernador, Ceviche de Camarón, Hamburguesa Palma Sola'
+                            : 'Ej. Mojito Cubano, Margarita Clásica, Limonada Mineral'
+                        }
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500"
                       />
                     </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-0.5">
-                        <label className="block text-[10px] font-bold text-slate-300">Categoría *</label>
-                        <button
-                          type="button"
-                          onClick={() => setModalCategoriaAbierto(true)}
-                          className="text-[9px] text-emerald-400 hover:underline"
-                          title="Nueva categoría con descripción"
-                        >
-                          + Avanzado
-                        </button>
-                      </div>
-                      <SelectSearchCreate
-                        size="sm"
-                        multiple={false}
-                        allowCreate={true}
-                        createLabelPrefix="Crear categoría"
-                        onCreate={handleCrearCategoriaDirecto}
-                        themeColor="emerald"
-                        value={formData.categoria_id}
-                        onChange={(val) => setFormData({ ...formData, categoria_id: Number(val) })}
-                        options={categorias.map((cat) => ({
-                          value: cat.id,
-                          label: cat.nombre,
-                          icon: getCategoriaIcon(cat.nombre),
-                        }))}
-                        placeholder="Seleccionar o escribir nueva..."
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-300 mb-0.5">Precio ($ MXN) *</label>
-                      <div className="relative">
-                        <span className="absolute left-2 top-1 text-slate-500 font-bold text-xs">$</span>
+                    {/* Fila de 3: Código, Categoría y Precio */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-300 mb-1">Código *</label>
                         <input
-                          type="number"
-                          step="0.5"
-                          min="0"
+                          type="text"
                           required
-                          value={formData.precio}
-                          onChange={(e) => setFormData({ ...formData, precio: e.target.value })}
-                          placeholder="0.00"
-                          className="form-input-compact w-full rounded-lg border border-slate-700 bg-slate-950 pl-5 pr-1.5 py-1 text-xs text-white font-mono outline-none focus:border-emerald-500"
+                          value={formData.codigo}
+                          onChange={(e) => setFormData({ ...formData, codigo: e.target.value.toUpperCase() })}
+                          placeholder="PLA-01"
+                          className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white font-mono uppercase outline-none focus:border-emerald-500"
                         />
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Descripción / Notas */}
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-300 mb-0.5">Descripción / Notas de la Carta</label>
-                    <textarea
-                      rows={1}
-                      value={formData.descripcion}
-                      onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
-                      placeholder="Detalles sobre preparación, presentación o porciones..."
-                      className="form-textarea-compact w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-white outline-none focus:border-emerald-500 resize-none"
-                    />
-                  </div>
-
-                  {/* Inventario Físico (Opcional) */}
-                  <div className="p-2 rounded-lg border border-slate-800 bg-slate-950/60 space-y-1">
-                    <label className="flex items-center gap-2 text-xs font-bold text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={formData.controla_inventario}
-                        onChange={(e) => setFormData({ ...formData, controla_inventario: e.target.checked })}
-                        className="h-3.5 w-3.5 accent-emerald-500 rounded"
-                      />
-                      <span className="text-[11px]">Controlar inventario físico (stock)</span>
-                    </label>
-
-                    {formData.controla_inventario && (
-                      <div className="grid grid-cols-2 gap-2 pl-5 pt-0.5">
-                        <div>
-                          <label className="block text-[9px] text-slate-400 mb-0.5">Stock Actual</label>
-                          <input
-                            type="number"
-                            min="0"
-                            value={formData.stock}
-                            onChange={(e) => setFormData({ ...formData, stock: Number(e.target.value) })}
-                            className="form-input-compact w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 text-xs text-white font-mono"
-                          />
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-bold text-slate-300">Categoría *</label>
+                          <button
+                            type="button"
+                            onClick={() => setModalCategoriaAbierto(true)}
+                            className="text-[10px] text-emerald-400 hover:underline"
+                            title="Nueva categoría detallada"
+                          >
+                            + Avanzado
+                          </button>
                         </div>
-                        <div>
-                          <label className="block text-[9px] text-slate-400 mb-0.5">Stock Mínimo</label>
-                          <input
-                            type="number"
-                            min="1"
-                            value={formData.stock_minimo}
-                            onChange={(e) => setFormData({ ...formData, stock_minimo: Number(e.target.value) })}
-                            className="form-input-compact w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 text-xs text-white font-mono"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* COLUMNA 2: INGREDIENTES, GUARNICIONES Y MODIFICADORES (7 COLS) */}
-                <div className="lg:col-span-7 space-y-2 flex flex-col justify-between">
-                  {/* SECCIÓN INGREDIENTES BASE (SELECT-SEARCH-CREATE) */}
-                  <div className="form-card-compact p-2.5 rounded-xl border border-emerald-950 bg-emerald-950/20 space-y-2 relative z-20">
-                    <div className="flex items-center justify-between flex-wrap gap-1.5 pb-1 border-b border-emerald-900/40">
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-5 h-5 rounded-md bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs">
-                          <Icon icon="solar:leaf-bold" />
-                        </div>
-                        <h4 className="text-xs font-black text-white">Ingredientes Base ({ingredientesList.length})</h4>
-                      </div>
-
-                      <label className="flex items-center gap-1 text-[10px] text-emerald-300 font-semibold cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.permite_quitar_ingredientes}
-                          onChange={(e) =>
-                            setFormData({ ...formData, permite_quitar_ingredientes: e.target.checked })
-                          }
-                          className="h-3 w-3 accent-emerald-500 rounded"
-                        />
-                        <span>Permite "Sin..." en comanda</span>
-                      </label>
-                    </div>
-
-                    <SelectSearchCreate
-                      value={ingredientesList}
-                      onChange={setIngredientesList}
-                      options={todasOpcionesIngredientes}
-                      placeholder="Buscar ingrediente o escribir nuevo..."
-                      themeColor="emerald"
-                      helperText="Selecciona de las sugerencias, busca o escribe un ingrediente nuevo y pulsa Enter."
-                    />
-                  </div>
-
-                  {/* SECCIÓN GUARNICIONES, GUARNICIÓN DOBLE Y CAMBIOS (SELECT-SEARCH-CREATE) */}
-                  <div className="form-card-compact p-2.5 rounded-xl border border-amber-950 bg-amber-950/20 space-y-2 relative z-10">
-                    <div className="flex items-center justify-between pb-1 border-b border-amber-900/40">
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-5 h-5 rounded-md bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs">
-                          <Icon icon="solar:plate-bold" />
-                        </div>
-                        <h4 className="text-xs font-black text-white">Guarniciones y Acompañamientos</h4>
-                      </div>
-
-                      <label className="flex items-center gap-1 text-[11px] font-bold text-amber-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={tieneGuarniciones}
-                          onChange={(e) => setTieneGuarniciones(e.target.checked)}
-                          className="h-3 w-3 accent-amber-500 rounded"
-                        />
-                        <span>¿Lleva guarnición?</span>
-                      </label>
-                    </div>
-
-                    {tieneGuarniciones ? (
-                      <div className="space-y-2">
                         <SelectSearchCreate
-                          value={guarnicionesList}
-                          onChange={setGuarnicionesList}
-                          options={todasOpcionesGuarniciones}
-                          placeholder="Buscar guarnición o escribir nueva..."
-                          themeColor="amber"
-                          helperText="Guarniciones disponibles que el comensal puede elegir o cambiar."
+                          size="sm"
+                          multiple={false}
+                          allowCreate={true}
+                          createLabelPrefix="Crear categoría"
+                          onCreate={handleCrearCategoriaDirecto}
+                          themeColor="emerald"
+                          value={formData.categoria_id}
+                          onChange={(val) => setFormData({ ...formData, categoria_id: Number(val) })}
+                          options={categorias.map((cat) => ({
+                            value: cat.id,
+                            label: cat.nombre,
+                            icon: getCategoriaIcon(cat.nombre),
+                          }))}
+                          placeholder="Seleccionar o escribir..."
                         />
+                      </div>
 
-                        {/* Opciones extras: Guarnición Doble y Sustituciones en una sola fila compacta */}
-                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-amber-950/60 text-xs">
-                          <div className="flex items-center gap-1.5">
-                            <label className="flex items-center gap-1 font-bold text-white cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={formData.permite_doble_guarnicion}
-                                onChange={(e) =>
-                                  setFormData({ ...formData, permite_doble_guarnicion: e.target.checked })
-                                }
-                                className="h-3 w-3 accent-amber-500 rounded"
-                              />
-                              <span className="text-[11px] flex items-center gap-1">
-                                <Icon icon="solar:star-fall-bold" className="text-amber-400 text-xs" />
-                                <span>Doble</span>
-                              </span>
-                            </label>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-300 mb-1">Precio ($ MXN) *</label>
+                        <div className="relative">
+                          <span className="absolute left-3 top-2 text-slate-500 font-bold text-xs">$</span>
+                          <input
+                            type="number"
+                            step="0.5"
+                            min="0"
+                            required
+                            value={formData.precio}
+                            onChange={(e) => setFormData({ ...formData, precio: e.target.value })}
+                            placeholder="0.00"
+                            className="w-full rounded-xl border border-slate-700 bg-slate-950 pl-6 pr-3 py-2 text-xs sm:text-sm text-white font-mono outline-none focus:border-emerald-500 font-bold"
+                          />
+                        </div>
+                      </div>
+                    </div>
 
-                            {formData.permite_doble_guarnicion && (
-                              <div className="flex items-center gap-0.5">
-                                <span className="text-[10px] text-slate-400">+$</span>
+                    {/* Descripción / Notas de la Carta */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-300 mb-1">
+                        Descripción / Presentación en Carta (Opcional)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={formData.descripcion}
+                        onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
+                        placeholder="Breve reseña para comensales, porciones o detalles de preparación..."
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 resize-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* ================= PASO 2: INGREDIENTES Y MODIFICADORES ("SIN...") ================= */}
+                {pasoActual === 2 && (
+                  <div className="space-y-3 animate-fade-in">
+                    <div className="p-3 rounded-xl border border-emerald-950 bg-emerald-950/20 space-y-3">
+                      <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-emerald-900/40">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm">
+                            <Icon icon="solar:leaf-bold" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-black text-white">
+                              Ingredientes Base ({ingredientesList.length})
+                            </h4>
+                            <p className="text-[10px] text-slate-400">
+                              Ingredientes principales que componen la receta de este producto.
+                            </p>
+                          </div>
+                        </div>
+
+                        <label className="flex items-center gap-1.5 text-xs text-emerald-300 font-bold cursor-pointer bg-slate-900/80 px-2.5 py-1 rounded-lg border border-emerald-900/60">
+                          <input
+                            type="checkbox"
+                            checked={formData.permite_quitar_ingredientes}
+                            onChange={(e) =>
+                              setFormData({ ...formData, permite_quitar_ingredientes: e.target.checked })
+                            }
+                            className="h-3.5 w-3.5 accent-emerald-500 rounded"
+                          />
+                          <span>Permitir "Sin..." en Comanda</span>
+                        </label>
+                      </div>
+
+                      <SelectSearchCreate
+                        value={ingredientesList}
+                        onChange={setIngredientesList}
+                        options={todasOpcionesIngredientes}
+                        placeholder="Buscar ingrediente o escribir nuevo..."
+                        themeColor="emerald"
+                        helperText="Haz clic en sugerencias o escribe uno nuevo y presiona Enter."
+                      />
+
+                      <div className="p-2 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px] text-slate-400 flex items-start gap-2">
+                        <Icon icon="solar:info-circle-bold" className="text-emerald-400 text-sm shrink-0 mt-0.5" />
+                        <span>
+                          Al levantar una comanda, el mesero podrá pulsar sobre cualquier ingrediente para marcarlo como <strong>"Sin {ingredientesList[0] || 'Cebolla'}"</strong>, enviando la indicación a cocina o barra.
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ================= PASO 3: GUARNICIONES, EXTRAS E INVENTARIO ================= */}
+                {pasoActual === 3 && (
+                  <div className="space-y-3 animate-fade-in">
+                    {/* Sección Guarniciones */}
+                    <div className="p-3 rounded-xl border border-amber-950 bg-amber-950/20 space-y-3">
+                      <div className="flex items-center justify-between pb-2 border-b border-amber-900/40">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-sm">
+                            <Icon icon="solar:plate-bold" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-black text-white">
+                              Guarniciones y Acompañamientos
+                            </h4>
+                            <p className="text-[10px] text-slate-400">
+                              Opciones que el comensal puede elegir con su platillo.
+                            </p>
+                          </div>
+                        </div>
+
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-amber-300 cursor-pointer bg-slate-900/80 px-2.5 py-1 rounded-lg border border-amber-900/60">
+                          <input
+                            type="checkbox"
+                            checked={tieneGuarniciones}
+                            onChange={(e) => setTieneGuarniciones(e.target.checked)}
+                            className="h-3.5 w-3.5 accent-amber-500 rounded"
+                          />
+                          <span>¿Lleva guarnición?</span>
+                        </label>
+                      </div>
+
+                      {tieneGuarniciones ? (
+                        <div className="space-y-3">
+                          <SelectSearchCreate
+                            value={guarnicionesList}
+                            onChange={setGuarnicionesList}
+                            options={todasOpcionesGuarniciones}
+                            placeholder="Buscar guarnición o escribir nueva..."
+                            themeColor="amber"
+                            helperText="Guarniciones disponibles que el comensal puede elegir o cambiar."
+                          />
+
+                          {/* Opciones extras: Guarnición Doble y Sustituciones */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-amber-950/60 text-xs">
+                            <div className="p-2 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between">
+                              <label className="flex items-center gap-2 font-bold text-white cursor-pointer">
                                 <input
-                                  type="number"
-                                  min="0"
-                                  step="5"
-                                  value={formData.precio_doble_guarnicion}
+                                  type="checkbox"
+                                  checked={formData.permite_doble_guarnicion}
                                   onChange={(e) =>
-                                    setFormData({ ...formData, precio_doble_guarnicion: Number(e.target.value) })
+                                    setFormData({ ...formData, permite_doble_guarnicion: e.target.checked })
                                   }
-                                  className="w-14 rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-xs text-white font-mono"
+                                  className="h-3.5 w-3.5 accent-amber-500 rounded"
                                 />
-                              </div>
+                                <span className="flex items-center gap-1">
+                                  <Icon icon="solar:star-fall-bold" className="text-amber-400" />
+                                  <span>Permitir Doble Guarnición</span>
+                                </span>
+                              </label>
+
+                              {formData.permite_doble_guarnicion && (
+                                <div className="flex items-center gap-1">
+                                  <span className="text-[10px] text-slate-400 font-bold">+$</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="5"
+                                    value={formData.precio_doble_guarnicion}
+                                    onChange={(e) =>
+                                      setFormData({ ...formData, precio_doble_guarnicion: Number(e.target.value) })
+                                    }
+                                    className="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white font-mono text-center font-bold"
+                                  />
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="p-2 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between">
+                              <label className="flex items-center gap-2 font-bold text-white cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={formData.permite_cambios}
+                                  onChange={(e) => setFormData({ ...formData, permite_cambios: e.target.checked })}
+                                  className="h-3.5 w-3.5 accent-cyan-500 rounded"
+                                />
+                                <span className="flex items-center gap-1">
+                                  <Icon icon="solar:refresh-circle-bold" className="text-cyan-400" />
+                                  <span>Permitir Cambios / Sustitución</span>
+                                </span>
+                              </label>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400 py-1">
+                          Este producto no incluye guarnición de acompañamiento por defecto.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Control de Inventario Físico (Stock) */}
+                    <div className="p-3 rounded-xl border border-slate-800 bg-slate-950/60 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={formData.controla_inventario}
+                            onChange={(e) => setFormData({ ...formData, controla_inventario: e.target.checked })}
+                            className="h-3.5 w-3.5 accent-emerald-500 rounded"
+                          />
+                          <Icon icon="solar:box-minimalistic-bold" className="text-slate-400" />
+                          <span>Controlar inventario físico de porciones / piezas en stock</span>
+                        </label>
+                      </div>
+
+                      {formData.controla_inventario && (
+                        <div className="grid grid-cols-2 gap-3 pl-6 pt-1">
+                          <div>
+                            <label className="block text-[10px] text-slate-400 font-bold mb-1">
+                              Stock Actual Disponible
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={formData.stock}
+                              onChange={(e) => setFormData({ ...formData, stock: Number(e.target.value) })}
+                              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white font-mono font-bold"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-400 font-bold mb-1">
+                              Stock Mínimo (Alerta de Agotamiento)
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              value={formData.stock_minimo}
+                              onChange={(e) => setFormData({ ...formData, stock_minimo: Number(e.target.value) })}
+                              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white font-mono font-bold"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* ================= PASO 4: VISTA PREVIA Y CONFIRMACIÓN ================= */}
+                {pasoActual === 4 && (
+                  <div className="space-y-4 animate-fade-in">
+                    <div className="text-center pb-1">
+                      <h4 className="text-sm font-black text-white flex items-center justify-center gap-2">
+                        <Icon icon="solar:stars-bold" className="text-amber-400 text-base" />
+                        Vista Previa del Platillo en Comandero
+                      </h4>
+                      <p className="text-xs text-slate-400">
+                        Así es exactamente como se visualizará en la pantalla táctil de los meseros y la carta digital.
+                      </p>
+                    </div>
+
+                    {/* LIVE CARD PREVIEW */}
+                    <div className="max-w-md mx-auto rounded-2xl border-2 border-emerald-500/50 bg-slate-950 p-4 shadow-xl shadow-emerald-950/40 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md border ${
+                                formData.area === 'cocina'
+                                  ? 'bg-amber-950/80 text-amber-300 border-amber-700/60'
+                                  : 'bg-cyan-950/80 text-cyan-300 border-cyan-700/60'
+                              }`}
+                            >
+                              {formData.area === 'cocina' ? 'Cocina' : 'Bar'}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
+                              #{formData.codigo || 'PLA-01'}
+                            </span>
+                            {categorias.find((c) => c.id === formData.categoria_id) && (
+                              <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
+                                <Icon
+                                  icon={getCategoriaIcon(
+                                    categorias.find((c) => c.id === formData.categoria_id)?.nombre || ''
+                                  )}
+                                />
+                                <span>{categorias.find((c) => c.id === formData.categoria_id)?.nombre}</span>
+                              </span>
                             )}
                           </div>
 
-                          <div>
-                            <label className="flex items-center gap-1 font-bold text-white cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={formData.permite_cambios}
-                                onChange={(e) => setFormData({ ...formData, permite_cambios: e.target.checked })}
-                                className="h-3 w-3 accent-cyan-500 rounded"
-                              />
-                              <span className="text-[11px]">🔄 Permitir cambios</span>
-                            </label>
-                          </div>
+                          <h3 className="text-base sm:text-lg font-black text-white">
+                            {formData.nombre || 'Nombre del Platillo'}
+                          </h3>
+
+                          {formData.descripcion && (
+                            <p className="text-xs text-slate-400 italic">
+                              "{formData.descripcion}"
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <span className="text-lg sm:text-xl font-black text-emerald-400 font-mono">
+                            ${Number(formData.precio || 0).toFixed(2)}
+                          </span>
+                          <span className="block text-[9px] text-slate-500 uppercase font-black">MXN</span>
                         </div>
                       </div>
-                    ) : (
-                      <div className="pt-0.5 text-slate-400 text-[11px] flex items-center justify-between">
-                        <span>Sin guarnición de acompañamiento.</span>
-                        <label className="flex items-center gap-1 font-bold text-white cursor-pointer">
+
+                      {/* Ingredientes chips preview */}
+                      {ingredientesList.length > 0 && (
+                        <div className="pt-2 border-t border-slate-800/80 space-y-1">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                            <Icon icon="solar:leaf-bold" className="text-emerald-400 text-xs" />
+                            Ingredientes personalizables:
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {ingredientesList.map((ing) => (
+                              <span
+                                key={ing}
+                                className="text-[10px] font-bold bg-emerald-950/80 text-emerald-200 border border-emerald-700/60 px-2 py-0.5 rounded-md"
+                              >
+                                {ing}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Guarniciones chips preview */}
+                      {tieneGuarniciones && guarnicionesList.length > 0 && (
+                        <div className="pt-2 border-t border-slate-800/80 space-y-1">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                            <Icon icon="solar:plate-bold" className="text-amber-400 text-xs" />
+                            Guarniciones a elegir:
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {guarnicionesList.map((g) => (
+                              <span
+                                key={g}
+                                className="text-[10px] font-bold bg-amber-950/80 text-amber-200 border border-amber-700/60 px-2 py-0.5 rounded-md"
+                              >
+                                {g}
+                              </span>
+                            ))}
+                          </div>
+                          {formData.permite_doble_guarnicion && (
+                            <span className="block text-[10px] text-amber-300 font-bold pt-0.5">
+                              + Doble Guarnición disponible (+${formData.precio_doble_guarnicion} MXN)
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Estado de disponibilidad toggle */}
+                      <div className="pt-2 border-t border-slate-800 flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-300">
+                          Disponibilidad inmediata:
+                        </span>
+                        <label className="flex items-center gap-2 text-xs font-black cursor-pointer">
                           <input
                             type="checkbox"
-                            checked={formData.permite_cambios}
-                            onChange={(e) => setFormData({ ...formData, permite_cambios: e.target.checked })}
-                            className="h-3 w-3 accent-cyan-500 rounded"
+                            checked={formData.disponible}
+                            onChange={(e) => setFormData({ ...formData, disponible: e.target.checked })}
+                            className="h-4 w-4 accent-emerald-500 rounded"
                           />
-                          <span className="text-[11px]">🔄 Permitir modificaciones</span>
+                          <span className={formData.disponible ? 'text-emerald-400' : 'text-rose-400'}>
+                            {formData.disponible ? '✓ Disponible en Carta' : '✗ Desactivado / No Disponible'}
+                          </span>
                         </label>
                       </div>
-                    )}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* Botones de Acción (Footer fijo y siempre visible) */}
-              <div className="modal-footer-compact flex items-center justify-between pt-2 border-t border-slate-800 shrink-0 mt-auto">
-                <span className="text-[10px] text-slate-400 hidden sm:inline">
-                  * Campos obligatorios para guardar en el catálogo
-                </span>
-                <div className="flex items-center gap-2 ml-auto">
+              {/* FOOTER NAVEGACIÓN ENTRE PASOS Y BOTÓN FINAL */}
+              <div className="p-3 sm:p-4 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={pasoActual === 1}
+                  onClick={() => setPasoActual((prev) => ((prev - 1) as 1 | 2 | 3 | 4))}
+                  className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
+                    pasoActual === 1
+                      ? 'border-slate-800 text-slate-600 cursor-not-allowed'
+                      : 'border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Icon icon="solar:arrow-left-bold" className="text-sm" />
+                  <span>Anterior</span>
+                </button>
+
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setModalAbierto(false)}
-                    className="rounded-lg border border-slate-700 px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
                   >
                     Cancelar
                   </button>
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-1.5 text-xs font-black text-white shadow-md shadow-emerald-950/50 transition cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Icon icon="solar:check-circle-bold" className="text-sm" />
-                    <span>{productoEditando ? 'Guardar Cambios' : 'Crear Producto'}</span>
-                  </button>
+
+                  {pasoActual < 4 ? (
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white shadow-md shadow-emerald-950/50 transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Siguiente</span>
+                      <Icon icon="solar:arrow-right-bold" className="text-sm" />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-black text-white shadow-lg shadow-emerald-950/60 transition flex items-center gap-2 cursor-pointer animate-pulse-glow"
+                    >
+                      <Icon icon="solar:check-circle-bold" className="text-base" />
+                      <span>{productoEditando ? 'Guardar Cambios' : 'Confirmar y Crear Platillo'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </form>
