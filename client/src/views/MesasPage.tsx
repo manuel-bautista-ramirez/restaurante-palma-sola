@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { socketService } from '@/services/socket';
 import { api, type Mesa, type Pedido } from '@/services/api';
 import { Icon } from '@iconify/react';
+import ModalPortal from '@/components/ui/ModalPortal';
 
 const ESTADOS_CONFIG: Record<
   Mesa['estado'],
@@ -100,6 +101,13 @@ export default function MesasPage() {
   const [modalMesa, setModalMesa] = useState<Mesa | null>(null);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [procesandoItemIds, setProcesandoItemIds] = useState<Set<number>>(new Set());
+  const [itemAEliminar, setItemAEliminar] = useState<{
+    pedidoId: number;
+    itemId: number;
+    nombreProducto: string;
+    cantidad: number;
+  } | null>(null);
+  const [eliminandoItem, setEliminandoItem] = useState(false);
 
   const [soloMisMesas, setSoloMisMesas] = useState(false);
 
@@ -397,28 +405,44 @@ export default function MesasPage() {
     }
   };
 
-  const handleEliminarItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
-    if (!confirm(`¿Deseas eliminar "${nombreProducto || 'este platillo'}" de la comanda? Esta acción solo es posible antes de que empiece a prepararse.`)) {
-      return;
-    }
+  const handleEliminarItem = (
+    pedidoId: number,
+    itemId: number,
+    nombreProducto?: string,
+    cantidad: number = 1
+  ) => {
+    setItemAEliminar({
+      pedidoId,
+      itemId,
+      nombreProducto: nombreProducto || 'este platillo',
+      cantidad,
+    });
+  };
 
+  const handleConfirmarEliminarItem = async () => {
+    if (!itemAEliminar) return;
+
+    setEliminandoItem(true);
     try {
-      const res = await api.eliminarItemPedido(pedidoId, itemId);
+      const res = await api.eliminarItemPedido(itemAEliminar.pedidoId, itemAEliminar.itemId);
       addToast({
         title: 'Platillo Eliminado 🗑️',
-        description: res.message || `${nombreProducto || 'Platillo'} eliminado de la comanda`,
+        description: res.message || `${itemAEliminar.nombreProducto} eliminado de la comanda`,
         type: 'info',
         duration: 3500,
       });
+      setItemAEliminar(null);
       await cargarPedidos();
       await loadMesas();
     } catch (err: any) {
       addToast({
         title: 'No se pudo eliminar',
-        description: err.message || 'El platillo ya se encuentra en preparación en cocina',
+        description: err?.message || 'El platillo ya se encuentra en preparación en cocina',
         type: 'warning',
         duration: 4500,
       });
+    } finally {
+      setEliminandoItem(false);
     }
   };
 
@@ -1311,7 +1335,7 @@ export default function MesasPage() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="w-6 h-6 rounded-lg bg-slate-800 text-white font-black text-xs flex items-center justify-center font-display">
-                              {item.cantidad}x
+                              {item.cantidad}X
                             </span>
                             <span className="text-xs font-black text-white truncate">
                               {item.producto_nombre}
@@ -1401,7 +1425,15 @@ export default function MesasPage() {
                                 Pendiente
                               </span>
                               <button
-                                onClick={() => pedidoActivoModal && handleEliminarItem(pedidoActivoModal.id, item.id, item.producto_nombre)}
+                                onClick={() =>
+                                  pedidoActivoModal &&
+                                  handleEliminarItem(
+                                    pedidoActivoModal.id,
+                                    item.id,
+                                    item.producto_nombre,
+                                    item.cantidad
+                                  )
+                                }
                                 className="py-1 px-2.5 bg-rose-950/60 hover:bg-rose-900/80 border border-rose-600/40 text-rose-300 hover:text-white font-bold text-[10px] rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm"
                                 title="Eliminar platillo antes de que comience su preparación"
                               >
@@ -1525,6 +1557,102 @@ export default function MesasPage() {
           </div>
         );
       })()}
+
+      {/* MODAL DE CONFIRMACIÓN PARA ELIMINAR PLATILLO */}
+      {itemAEliminar && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !eliminandoItem) setItemAEliminar(null);
+            }}
+          >
+            <div
+              className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative text-white space-y-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="modal-eliminar-item-title"
+            >
+              {/* Encabezado */}
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0 text-rose-400">
+                  <Icon icon="solar:trash-bin-trash-bold" className="w-6 h-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="text-[10px] uppercase font-black text-rose-400 tracking-wider">
+                    Confirmar eliminación
+                  </span>
+                  <h3 id="modal-eliminar-item-title" className="text-base sm:text-lg font-black font-display text-white mt-0.5">
+                    ¿Eliminar de la comanda?
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  disabled={eliminandoItem}
+                  onClick={() => setItemAEliminar(null)}
+                  className="w-8 h-8 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition disabled:opacity-50 cursor-pointer"
+                  aria-label="Cerrar modal"
+                >
+                  <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Detalle del platillo */}
+              <div className="p-3.5 bg-slate-950/70 border border-slate-800/80 rounded-2xl flex items-center gap-3">
+                <span className="w-8 h-8 rounded-lg bg-slate-800 text-rose-300 border border-rose-500/20 font-black text-xs flex items-center justify-center font-display shrink-0">
+                  {itemAEliminar.cantidad}X
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-black text-white truncate">
+                    {itemAEliminar.nombreProducto}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Estado: <span className="text-blue-400 font-bold">Pendiente</span> (aún no en cocina)
+                  </p>
+                </div>
+              </div>
+
+              {/* Advertencia informativa */}
+              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-300 text-xs flex items-start gap-2.5">
+                <Icon icon="solar:info-circle-bold" className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-[11px] text-amber-200/90 leading-relaxed">
+                  Esta acción quitará el platillo de la comanda de la mesa. Solo es posible cancelar platillos que aún no hayan comenzado su preparación en cocina o barra.
+                </p>
+              </div>
+
+              {/* Botones de acción */}
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={eliminandoItem}
+                  onClick={() => setItemAEliminar(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-slate-300 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={eliminandoItem}
+                  onClick={handleConfirmarEliminarItem}
+                  className="px-4 py-2.5 rounded-xl bg-linear-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-black transition cursor-pointer shadow-lg shadow-rose-950/50 flex items-center gap-2 disabled:opacity-50"
+                >
+                  {eliminandoItem ? (
+                    <>
+                      <Icon icon="solar:restart-bold" className="w-4 h-4 animate-spin" />
+                      <span>Eliminando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Icon icon="solar:trash-bin-trash-bold" className="w-4 h-4" />
+                      <span>Sí, eliminar platillo</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 }

@@ -671,7 +671,7 @@ export default function InventarioPage() {
                   value={busquedaAlmacen}
                   onChange={(e) => setBusquedaAlmacen(e.target.value)}
                   placeholder="Buscar insumo..."
-                  className="w-full pl-7 pr-3 py-1 bg-slate-950 border border-slate-700 rounded-lg text-[11px] text-white placeholder-slate-500 outline-none focus:border-emerald-500"
+                  className="w-full pl-7 pr-3 py-1 bg-slate-950 border border-slate-700 rounded-lg text-[11px] text-white outline-none"
                 />
               </div>
             </div>
@@ -787,7 +787,7 @@ export default function InventarioPage() {
 
                   {/* Tabla para desktop */}
                   <div className="hidden lg:block overflow-auto flex-1 rounded-xl border border-slate-800 bg-slate-900/90">
-                    <table className="w-full min-w-[700px] text-left text-xs">
+                    <table className="w-full min-w-175 text-left text-xs">
                       <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400 tracking-wider">
                         <tr>
                           <th className="px-3 py-2">Insumo / Materia Prima</th>
@@ -1060,7 +1060,7 @@ export default function InventarioPage() {
 
                   {/* Tabla para desktop */}
                   <div className="hidden lg:block overflow-auto flex-1 rounded-xl border border-slate-800 bg-slate-900/90">
-                    <table className="w-full min-w-[800px] text-left text-xs">
+                    <table className="w-full min-w-200 text-left text-xs">
                       <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                         <tr>
                           <th className="px-3 py-2">Producto</th>
@@ -1196,7 +1196,7 @@ export default function InventarioPage() {
 
                 {/* Tabla para desktop */}
                 <div className="hidden lg:block rounded-xl border border-slate-800 bg-slate-900/90">
-                  <table className="w-full min-w-[700px] text-left text-xs">
+                  <table className="w-full min-w-175 text-left text-xs">
                     <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                       <tr>
                         <th className="px-3 py-2">Fecha</th>
@@ -1238,7 +1238,7 @@ export default function InventarioPage() {
       {/* ============================================================== */}
       {modalInsumoAbierto && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setModalInsumoAbierto(false);
           }}
@@ -1319,7 +1319,7 @@ export default function InventarioPage() {
                       ? 'Ej. Cajas de Camarones 16/20, Kilos de Pescado Robalo, Carne para Ceviche...'
                       : 'Ej. Cajas de Leche Carnation, Cajas de Mayonesa McCormick, Clamatos 1L...'
                   }
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none"
                 />
               </div>
 
@@ -1356,7 +1356,7 @@ export default function InventarioPage() {
                     value={formInsumo.stock_actual}
                     onChange={(e) => setFormInsumo({ ...formInsumo, stock_actual: e.target.value })}
                     placeholder="0"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
                   />
                 </div>
 
@@ -1369,7 +1369,7 @@ export default function InventarioPage() {
                     value={formInsumo.stock_minimo}
                     onChange={(e) => setFormInsumo({ ...formInsumo, stock_minimo: e.target.value })}
                     placeholder="2"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
                   />
                 </div>
               </div>
@@ -1383,7 +1383,7 @@ export default function InventarioPage() {
                     value={formInsumo.ubicacion}
                     onChange={(e) => setFormInsumo({ ...formInsumo, ubicacion: e.target.value })}
                     placeholder={formInsumo.categoria === 'frio' ? 'Ej. Congelador 1 - Charola 2' : 'Ej. Almacén Secos - Estante A'}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
                   />
                 </div>
 
@@ -1396,7 +1396,7 @@ export default function InventarioPage() {
                     value={formInsumo.costo_unitario}
                     onChange={(e) => setFormInsumo({ ...formInsumo, costo_unitario: e.target.value })}
                     placeholder="0.00"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
                   />
                 </div>
               </div>
@@ -1409,7 +1409,7 @@ export default function InventarioPage() {
                   value={formInsumo.notas}
                   onChange={(e) => setFormInsumo({ ...formInsumo, notas: e.target.value })}
                   placeholder="Proveedor, marca preferida, instrucciones de conservación..."
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 resize-none"
+                  className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 resize-none"
                 />
               </div>
 
@@ -1440,7 +1440,7 @@ export default function InventarioPage() {
       {/* ============================================================== */}
       {modalMovimientoInsumo && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setModalMovimientoInsumo(null);
           }}
@@ -1533,7 +1533,7 @@ export default function InventarioPage() {
                   value={movInsumoCantidad}
                   onChange={(e) => setMovInsumoCantidad(e.target.value)}
                   placeholder={`Ej. 5 ${modalMovimientoInsumo.unidad_medida}`}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 font-bold"
+                  className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 font-bold"
                 />
               </div>
 
@@ -1562,7 +1562,7 @@ export default function InventarioPage() {
       {/* MODALES ANTIGUOS MENÚ (Restock y Ajuste de platillos directos) */}
       {/* ============================================================== */}
       {modalRestock && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
           <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-4 sm:p-5 shadow-2xl text-white">
             <div className="flex items-center gap-2 mb-3">
               <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -1582,7 +1582,7 @@ export default function InventarioPage() {
                   value={cantidad}
                   onChange={(e) => setCantidad(e.target.value)}
                   min="1"
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-medium"
+                  className="w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-medium"
                   placeholder="Cantidad"
                 />
               </div>
@@ -1592,7 +1592,7 @@ export default function InventarioPage() {
                   type="text"
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-medium"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs placeholder-slate-500 focus:outline-none font-medium"
                   placeholder="Ej: Compra mensual, reposición..."
                 />
               </div>
@@ -1620,7 +1620,7 @@ export default function InventarioPage() {
       )}
 
       {modalAjuste && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
           <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-4 sm:p-5 shadow-2xl text-white">
             <div className="flex items-center gap-2 mb-3">
               <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
@@ -1667,7 +1667,7 @@ export default function InventarioPage() {
                   value={cantidad}
                   onChange={(e) => setCantidad(e.target.value)}
                   min="1"
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 font-medium"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs placeholder-slate-500 focus:outline-none font-medium"
                   placeholder="Cantidad"
                 />
               </div>
@@ -1677,7 +1677,7 @@ export default function InventarioPage() {
                   type="text"
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 font-medium"
+                  className="w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs text-white focus:outline-none focus:border-amber-500 font-medium"
                   placeholder="Ej: Producto dañado, error de conteo..."
                 />
               </div>
@@ -1707,7 +1707,7 @@ export default function InventarioPage() {
       {/* MODAL CREAR NUEVA BEBIDA ENBOTELLADA */}
       {modalNuevaBebida && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setModalNuevaBebida(false);
           }}
@@ -1740,7 +1740,7 @@ export default function InventarioPage() {
                   value={formBebida.nombre}
                   onChange={(e) => setFormBebida({ ...formBebida, nombre: e.target.value })}
                   placeholder="Ej. Cerveza Victoria 355ml"
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-medium"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs placeholder-slate-500 focus:outline-none font-medium"
                 />
               </div>
 
@@ -1752,7 +1752,7 @@ export default function InventarioPage() {
                     value={formBebida.codigo}
                     onChange={(e) => setFormBebida({ ...formBebida, codigo: e.target.value.toUpperCase() })}
                     placeholder="BEB-XX"
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs placeholder-slate-500 focus:outline-none font-mono"
                   />
                 </div>
                 <div>
@@ -1786,7 +1786,7 @@ export default function InventarioPage() {
                       value={formBebida.precio}
                       onChange={(e) => setFormBebida({ ...formBebida, precio: e.target.value })}
                       placeholder="0.00"
-                      className="w-full pl-6 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                      className="w-full pl-6 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs placeholder-slate-500 focus:outline-none font-mono"
                     />
                   </div>
                 </div>
@@ -1799,7 +1799,7 @@ export default function InventarioPage() {
                     value={formBebida.stock}
                     onChange={(e) => setFormBebida({ ...formBebida, stock: e.target.value })}
                     placeholder="Cantidad"
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs placeholder-slate-500 focus:outline-none font-mono"
                   />
                 </div>
               </div>
@@ -1811,7 +1811,7 @@ export default function InventarioPage() {
                   min="1"
                   value={formBebida.stock_minimo}
                   onChange={(e) => setFormBebida({ ...formBebida, stock_minimo: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs placeholder-slate-500 focus:outline-none font-mono"
                 />
               </div>
 
