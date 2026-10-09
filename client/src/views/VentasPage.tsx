@@ -8,6 +8,7 @@ import { api, VentaTicket, VentasResumen, FiltrosVentas } from '@/services/api';
 import { useSocketCaja } from '@/services/useSocketCaja';
 import { useToastStore } from '@/stores/toastStore';
 import { Icon } from '@iconify/react';
+import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 
 export default function VentasPage() {
   const [ventas, setVentas] = useState<VentaTicket[]>([]);
@@ -215,18 +216,21 @@ export default function VentasPage() {
             </div>
 
             {/* Selector Método de Pago */}
-            <div className="flex items-center gap-2">
-              <span className="hidden text-[10px] font-semibold text-slate-400 sm:inline">Método:</span>
-              <select
+            <div className="w-44 sm:w-52">
+              <SelectSearchCreate
+                size="xs"
+                multiple={false}
+                allowCreate={false}
+                themeColor="slate"
                 value={metodoPago}
-                onChange={(e) => setMetodoPago(e.target.value)}
-                className="cursor-pointer rounded-lg border border-slate-700/80 bg-slate-950 px-2 py-1 text-[9px] font-medium text-slate-200 focus:outline-none lg:text-[10px]"
-              >
-                <option value="todos">Todos los métodos</option>
-                <option value="efectivo">Solo Efectivo</option>
-                <option value="tarjeta">Solo Tarjeta</option>
-                <option value="transferencia">Solo Transferencia</option>
-              </select>
+                onChange={(val) => setMetodoPago(String(val))}
+                options={[
+                  { value: 'todos', label: 'Todos los métodos', icon: 'solar:wallet-money-bold' },
+                  { value: 'efectivo', label: 'Solo Efectivo', icon: 'solar:dollar-bold' },
+                  { value: 'tarjeta', label: 'Solo Tarjeta', icon: 'solar:card-bold' },
+                  { value: 'transferencia', label: 'Solo Transferencia', icon: 'solar:smartphone-bold' },
+                ]}
+              />
             </div>
           </div>
 

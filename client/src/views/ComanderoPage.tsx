@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
-import Footer from '@/components/layout/Footer';
-import { api, type Producto, type Pedido } from '@/services/api';
+import { api, type Producto, type Pedido, type Categoria } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { useAuthStore } from '@/stores/authStore';
 import { useTableStore } from '@/stores/tableStore';
@@ -13,14 +12,202 @@ import { useToastStore } from '@/stores/toastStore';
 import { Icon } from '@iconify/react';
 import ObservacionesTags from '@/components/ui/ObservacionesTags';
 
-const CATEGORIA_INFO: Record<string, { label: string; icon: string }> = {
-  todos: { label: 'Todo el Menú', icon: 'solar:layers-minimalistic-bold' },
-  '1': { label: 'Entradas', icon: 'solar:leaf-bold' },
-  '2': { label: 'Platos Fuertes', icon: 'solar:fire-bold' },
-  '3': { label: 'Mariscos & Pescados', icon: 'solar:fish-bold' },
-  '4': { label: 'Bebidas & Aguas', icon: 'solar:cup-hot-bold' },
-  '5': { label: 'Coctelería & Bar', icon: 'solar:cocktail-bold' },
-  '6': { label: 'Postres', icon: 'solar:cupcake-bold' },
+export const getCategoriaIcon = (nombre: string): string => {
+  if (!nombre) return 'solar:tag-bold';
+  const n = nombre
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+
+  // Entradas y Botanas
+  if (
+    n.includes('entrada') ||
+    n.includes('botana') ||
+    n.includes('snack') ||
+    n.includes('aperitivo') ||
+    n.includes('tapa') ||
+    n.includes('nacho') ||
+    n.includes('guacamole') ||
+    n.includes('totopo') ||
+    n.includes('alita') ||
+    n.includes('dedo')
+  ) {
+    return 'solar:leaf-bold';
+  }
+
+  // Platos Fuertes, Carnes y Especialidades
+  if (
+    n.includes('fuerte') ||
+    n.includes('platillo') ||
+    n.includes('especial') ||
+    n.includes('comida') ||
+    n.includes('carne') ||
+    n.includes('corte') ||
+    n.includes('pollo') ||
+    n.includes('res') ||
+    n.includes('hamburguesa') ||
+    n.includes('burger') ||
+    n.includes('parrilla') ||
+    n.includes('asado') ||
+    n.includes('rib') ||
+    n.includes('costilla')
+  ) {
+    return 'solar:fire-bold';
+  }
+
+  // Mariscos, Pescados y Ceviches
+  if (
+    n.includes('marisco') ||
+    n.includes('pescado') ||
+    n.includes('camar') ||
+    n.includes('ceviche') ||
+    n.includes('aguachile') ||
+    n.includes('pulpo') ||
+    n.includes('atun') ||
+    n.includes('salmon') ||
+    n.includes('ostion') ||
+    n.includes('filete') ||
+    n.includes('mojarra') ||
+    n.includes('mar')
+  ) {
+    return 'solar:fish-bold';
+  }
+
+  // Coctelería, Licores, Tragos y Bar
+  if (
+    n.includes('coctel') ||
+    n.includes('cocktail') ||
+    n.includes('trago') ||
+    n.includes('licor') ||
+    n.includes('cerveza') ||
+    n.includes('vino') ||
+    n.includes('tequila') ||
+    n.includes('mezcal') ||
+    n.includes('ron') ||
+    n.includes('vodka') ||
+    n.includes('gin') ||
+    n.includes('whisky') ||
+    n.includes('shot') ||
+    n.includes('bar') ||
+    n.includes('michelada') ||
+    n.includes('caguama')
+  ) {
+    return 'solar:cocktail-bold';
+  }
+
+  // Bebidas, Refrescos, Jugos y Cafetería
+  if (
+    n.includes('bebida') ||
+    n.includes('agua') ||
+    n.includes('refresco') ||
+    n.includes('jugo') ||
+    n.includes('cafe') ||
+    n.includes('te') ||
+    n.includes('soda') ||
+    n.includes('limonada') ||
+    n.includes('naranjada') ||
+    n.includes('smoothie') ||
+    n.includes('malteada') ||
+    n.includes('infusion')
+  ) {
+    return 'solar:cup-hot-bold';
+  }
+
+  // Postres y Dulces
+  if (
+    n.includes('postre') ||
+    n.includes('dulce') ||
+    n.includes('nieve') ||
+    n.includes('helado') ||
+    n.includes('pastel') ||
+    n.includes('flan') ||
+    n.includes('pay') ||
+    n.includes('crepa') ||
+    n.includes('churro') ||
+    n.includes('brownie') ||
+    n.includes('galleta')
+  ) {
+    return 'solar:cupcake-bold';
+  }
+
+  // Tacos, Antojitos Mexicanos
+  if (
+    n.includes('taco') ||
+    n.includes('antojito') ||
+    n.includes('quesadilla') ||
+    n.includes('tostada') ||
+    n.includes('gringa') ||
+    n.includes('burrito') ||
+    n.includes('volcan') ||
+    n.includes('sope') ||
+    n.includes('enchilada') ||
+    n.includes('chilaquil')
+  ) {
+    return 'solar:chef-hat-bold';
+  }
+
+  // Ensaladas y Saludables
+  if (
+    n.includes('ensalada') ||
+    n.includes('vegetariano') ||
+    n.includes('vegano') ||
+    n.includes('fit') ||
+    n.includes('saludable') ||
+    n.includes('verde')
+  ) {
+    return 'solar:leaf-bold';
+  }
+
+  // Sopas, Caldos y Cremas
+  if (
+    n.includes('sopa') ||
+    n.includes('caldo') ||
+    n.includes('crema') ||
+    n.includes('consome') ||
+    n.includes('pozole') ||
+    n.includes('birria') ||
+    n.includes('ramen')
+  ) {
+    return 'solar:soup-bold';
+  }
+
+  // Pastas y Pizzas
+  if (
+    n.includes('pasta') ||
+    n.includes('pizza') ||
+    n.includes('lasagna') ||
+    n.includes('espagueti') ||
+    n.includes('italiano')
+  ) {
+    return 'solar:pizza-bold';
+  }
+
+  // Desayunos
+  if (
+    n.includes('desayuno') ||
+    n.includes('huevo') ||
+    n.includes('omelet') ||
+    n.includes('waffle') ||
+    n.includes('hotcake')
+  ) {
+    return 'solar:sun-2-bold';
+  }
+
+  return 'solar:tag-bold';
+};
+
+const getCategoryIconColor = (nombre: string, isSelected: boolean): string => {
+  if (isSelected) return 'text-white';
+  const n = (nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (n.includes('entrada') || n.includes('botana') || n.includes('snack')) return 'text-emerald-400';
+  if (n.includes('fuerte') || n.includes('carne') || n.includes('corte') || n.includes('hamburguesa')) return 'text-amber-400';
+  if (n.includes('marisco') || n.includes('pescado') || n.includes('ceviche') || n.includes('aguachile')) return 'text-cyan-400';
+  if (n.includes('coctel') || n.includes('licor') || n.includes('bar') || n.includes('cerveza')) return 'text-purple-400';
+  if (n.includes('bebida') || n.includes('refresco') || n.includes('agua') || n.includes('cafe')) return 'text-teal-400';
+  if (n.includes('postre') || n.includes('dulce') || n.includes('helado') || n.includes('pastel')) return 'text-pink-400';
+  if (n.includes('taco') || n.includes('antojito')) return 'text-orange-400';
+  return 'text-emerald-400';
 };
 
 export default function ComanderoPage() {
@@ -29,10 +216,37 @@ export default function ComanderoPage() {
   const router = useRouter();
 
   const [productos, setProductos] = useState<Producto[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [categoriaActiva, setCategoriaActiva] = useState<string>('todos');
+  const [busqueda, setBusqueda] = useState<string>('');
+  const [filtroArea, setFiltroArea] = useState<'todas' | 'cocina' | 'bar'>('todas');
   const [loading, setLoading] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+
+  // Scroll horizontal de píldoras de categorías
+  const categoryScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const checkCategoryScroll = useCallback(() => {
+    if (categoryScrollRef.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = categoryScrollRef.current;
+      setCanScrollLeft(scrollLeft > 10);
+      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 10);
+    }
+  }, []);
+
+  const scrollCategories = (direction: 'left' | 'right') => {
+    if (categoryScrollRef.current) {
+      const scrollAmount = 260;
+      categoryScrollRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth',
+      });
+      setTimeout(checkCategoryScroll, 300);
+    }
+  };
 
   // Pedido activo previo de la mesa y pestaña lateral ('nuevo' vs 'ordenado')
   const [pedidoActivo, setPedidoActivo] = useState<Pedido | null>(null);
@@ -174,12 +388,16 @@ export default function ComanderoPage() {
         }
       }
 
-      const fetchProductos = async () => {
+      const fetchProductosYCategorias = async () => {
         try {
-          const data = await api.getProductos();
-          setProductos(data);
+          const [prodsData, catsData] = await Promise.all([
+            api.getProductos(),
+            api.getCategorias(),
+          ]);
+          setProductos(prodsData);
+          setCategorias(catsData);
         } catch (err) {
-          console.error('Error al cargar menú:', err);
+          console.error('Error al cargar menú y categorías:', err);
           addToast({
             title: 'Error de conexión',
             description: 'No se pudo cargar el menú. Verifique su conexión.',
@@ -190,12 +408,10 @@ export default function ComanderoPage() {
           setLoading(false);
         }
       };
-      fetchProductos();
+      fetchProductosYCategorias();
       cargarPedidoActivo();
 
       const handleUpdate = (data?: any) => {
-        // Solo actualizar cuando el estado es relevante para el mesero (listo o entregado)
-        // No actualizar cuando está en preparación o servido en cocina
         if (!data || data.estado === 'listo' || data.estado === 'entregado') {
           cargarPedidoActivo();
         }
@@ -214,12 +430,15 @@ export default function ComanderoPage() {
       };
 
       const handleProductoActualizado = async () => {
-        // Recargar productos cuando el administrador suspende/activa un platillo
         try {
-          const data = await api.getProductos();
-          setProductos(data);
+          const [prodsData, catsData] = await Promise.all([
+            api.getProductos(),
+            api.getCategorias(),
+          ]);
+          setProductos(prodsData);
+          setCategorias(catsData);
         } catch (err) {
-          console.error('Error al recargar productos:', err);
+          console.error('Error al recargar productos y categorías:', err);
         }
       };
 
@@ -231,7 +450,6 @@ export default function ComanderoPage() {
       socketService.on('producto_actualizado', handleProductoActualizado);
 
       return () => {
-        // Al salir de la vista de comanda, liberar la mesa para que otros meseros puedan usarla
         if (mesaId) {
           socketService.emit('mesa:terminar_atencion', { mesaId: Number(mesaId) });
         }
@@ -259,13 +477,114 @@ export default function ComanderoPage() {
     }
   }, [productoNota]);
 
-  const categoriasDisponibles = ['todos', ...new Set(productos.map((p) => p.categoria_id.toString()))];
+  // Contadores por área
+  const conteoCocina = useMemo(
+    () => productos.filter((p) => p.disponible && p.area === 'cocina').length,
+    [productos]
+  );
+  const conteoBar = useMemo(
+    () => productos.filter((p) => p.disponible && p.area === 'bar').length,
+    [productos]
+  );
 
-  const productosFiltrados = productos.filter((p) => {
-    if (!p.disponible) return false;
-    if (categoriaActiva === 'todos') return true;
-    return p.categoria_id.toString() === categoriaActiva;
-  });
+  // Lista de categorías que tienen productos disponibles
+  const categoriasConProductos = useMemo(() => {
+    const map = new Map<number, { id: number; nombre: string; count: number }>();
+    
+    // Primero agregar categorías conocidas
+    categorias.forEach((c) => {
+      map.set(c.id, { id: c.id, nombre: c.nombre, count: 0 });
+    });
+
+    // Contar productos disponibles según filtro de área
+    productos.forEach((p) => {
+      if (!p.disponible) return;
+      if (filtroArea !== 'todas' && p.area !== filtroArea) return;
+
+      if (map.has(p.categoria_id)) {
+        map.get(p.categoria_id)!.count += 1;
+      } else {
+        map.set(p.categoria_id, {
+          id: p.categoria_id,
+          nombre: `Categoría ${p.categoria_id}`,
+          count: 1,
+        });
+      }
+    });
+
+    // Retornar solo las que tengan al menos 1 producto en el área seleccionada
+    return Array.from(map.values()).filter((c) => c.count > 0);
+  }, [categorias, productos, filtroArea]);
+
+  // Actualizar visibilidad de botones de scroll al cambiar categorías o tamaño de pantalla
+  useEffect(() => {
+    const timer = setTimeout(checkCategoryScroll, 100);
+    window.addEventListener('resize', checkCategoryScroll);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', checkCategoryScroll);
+    };
+  }, [categoriasConProductos, checkCategoryScroll]);
+
+  // Filtrado de productos por búsqueda, área y categoría
+  const productosFiltrados = useMemo(() => {
+    const query = busqueda.trim().toLowerCase();
+
+    return productos.filter((p) => {
+      if (!p.disponible) return false;
+      if (filtroArea !== 'todas' && p.area !== filtroArea) return false;
+      if (categoriaActiva !== 'todos' && p.categoria_id.toString() !== categoriaActiva) {
+        return false;
+      }
+
+      if (query) {
+        const matchNombre = p.nombre.toLowerCase().includes(query);
+        const matchCodigo = p.codigo.toLowerCase().includes(query);
+        const matchDesc = p.descripcion?.toLowerCase().includes(query) || false;
+        const matchIngr = Array.isArray(p.ingredientes)
+          ? p.ingredientes.some((i: string) => i.toLowerCase().includes(query))
+          : typeof p.ingredientes === 'string'
+          ? p.ingredientes.toLowerCase().includes(query)
+          : false;
+
+        return matchNombre || matchCodigo || matchDesc || matchIngr;
+      }
+
+      return true;
+    });
+  }, [productos, busqueda, filtroArea, categoriaActiva]);
+
+  // Agrupación de productos por categoría para vista organizada
+  const gruposPorCategoria = useMemo(() => {
+    const grupos: Array<{ id: number; nombre: string; productos: Producto[] }> = [];
+    const catMap = new Map<number, string>();
+    categorias.forEach((c) => catMap.set(c.id, c.nombre));
+
+    // Identificar categorías únicas en los productos filtrados
+    const uniqueCatIds = Array.from(new Set(productosFiltrados.map((p) => p.categoria_id)));
+
+    // Ordenar categorías según el orden del catálogo en DB
+    uniqueCatIds.sort((a, b) => {
+      const idxA = categorias.findIndex((c) => c.id === a);
+      const idxB = categorias.findIndex((c) => c.id === b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      return a - b;
+    });
+
+    uniqueCatIds.forEach((catId) => {
+      const prodsDeCat = productosFiltrados.filter((p) => p.categoria_id === catId);
+      if (prodsDeCat.length > 0) {
+        const nombreCat = catMap.get(catId) || `Categoría ${catId}`;
+        grupos.push({
+          id: catId,
+          nombre: nombreCat,
+          productos: prodsDeCat,
+        });
+      }
+    });
+
+    return grupos;
+  }, [productosFiltrados, categorias]);
 
   const handlePedir = (prod: Producto) => {
     addItem(prod);
@@ -291,7 +610,9 @@ export default function ComanderoPage() {
       gain.connect(audioCtx.destination);
       osc.start();
       osc.stop(audioCtx.currentTime + 0.15);
-    } catch (_) {}
+    } catch {
+      // Audio not permitted or not supported
+    }
 
     setTimeout(() => setRecentlyAddedId(null), 700);
     setTimeout(() => setBumpCart(false), 350);
@@ -389,7 +710,7 @@ export default function ComanderoPage() {
     try {
       await api.updateItemEstado(pedidoId, itemId, 'en_entrega');
       addToast({
-        title: `🚶 Llevando a mesa`,
+        title: `Llevando a mesa`,
         description: `${nombreProducto || 'Platillo'} retirado. En camino a comensales`,
         type: 'info',
         duration: 3500,
@@ -409,7 +730,7 @@ export default function ComanderoPage() {
     try {
       await api.marcarEntregado(pedidoId, itemId);
       addToast({
-        title: `¡Platillo Entregado! 🍽️`,
+        title: `¡Platillo Entregado!`,
         description: `${nombreProducto || 'Platillo'} entregado a los comensales`,
         type: 'success',
         duration: 3500,
@@ -433,7 +754,7 @@ export default function ComanderoPage() {
     try {
       const res = await api.eliminarItemPedido(pedidoId, itemId);
       addToast({
-        title: 'Platillo Eliminado 🗑️',
+        title: 'Platillo Eliminado',
         description: res.message || `${nombreProducto || 'Platillo'} eliminado de la comanda`,
         type: 'info',
         duration: 3500,
@@ -532,7 +853,7 @@ export default function ComanderoPage() {
       await api.crearPedido(Number(mesaId), payload, idempotencyKey);
 
       addToast({
-        title: `¡Comanda Marchada con Éxito! 🌴`,
+        title: `¡Comanda Marchada con Éxito!`,
         description: `Mesa #${mesaId} enviada a Cocina y Bar en tiempo real (${items.length} items)`,
         type: 'order',
         duration: 5500,
@@ -560,12 +881,12 @@ export default function ComanderoPage() {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-40 flex flex-col lg:flex-row gap-6 overflow-y-auto">
-        {/* Catálogo de Productos */}
-        <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 max-w-[1650px] w-full mx-auto p-2.5 sm:p-4 flex flex-col lg:flex-row gap-3 sm:gap-4 min-h-0 overflow-y-auto lg:overflow-hidden">
+        {/* Catálogo de Productos (Columna Izquierda con Scroll Independiente) */}
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           {otraAtencion && (
-            <div className="mb-4 p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center justify-between gap-3 text-xs font-semibold shadow-lg">
-              <div className="flex items-center gap-2.5">
+            <div className="mb-3 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center justify-between gap-3 text-xs font-semibold shadow-lg shrink-0">
+              <div className="flex items-center gap-2">
                 <Icon icon="solar:shield-warning-bold" className="w-5 h-5 text-amber-400 shrink-0 animate-bounce" />
                 <span>
                   <strong>Aviso de concurrencia:</strong> La Mesa #{mesaId} está siendo atendida en este momento por <strong>{otraAtencion.meseroNombre}</strong>.
@@ -584,7 +905,7 @@ export default function ComanderoPage() {
           )}
 
           {/* Cabecera con botón de retorno y Mesa activa */}
-          <div className="flex items-center justify-between gap-4 mb-4">
+          <div className="flex items-center justify-between gap-3 mb-3 shrink-0">
             <button
               onClick={() => {
                 if (mesaId) {
@@ -592,17 +913,17 @@ export default function ComanderoPage() {
                 }
                 router.push('/mesas');
               }}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-bold transition cursor-pointer"
+              className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-bold transition cursor-pointer shadow-xs"
             >
               <Icon icon="solar:arrow-left-bold" className="w-4 h-4" />
               <span>Volver a Mesas</span>
             </button>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               {itemsActivos.length > 0 && (
                 <button
                   onClick={() => setTabLateral('ordenado')}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-2xl border transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border transition cursor-pointer ${
                     tabLateral === 'ordenado'
                       ? 'bg-purple-600 text-white border-purple-500 shadow-md shadow-purple-600/30'
                       : 'bg-purple-950/40 hover:bg-purple-900/50 border-purple-500/40 text-purple-300'
@@ -611,181 +932,501 @@ export default function ComanderoPage() {
                 >
                   <Icon icon="solar:notes-bold" className="w-4 h-4 text-purple-400" />
                   <span className="text-xs font-black">
-                    Platillos marchados: {itemsActivos.length}
+                    Platillos: {itemsActivos.length}
                   </span>
                   <span className="text-xs font-mono font-bold text-emerald-400 bg-slate-950/60 px-1.5 py-0.5 rounded-lg border border-slate-800">
                     ${totalActivo.toFixed(2)}
                   </span>
                   {itemsListosCount > 0 && (
                     <span className="text-[10px] bg-purple-500 text-white font-black px-1.5 py-0.2 rounded-full animate-pulse">
-                      ¡{itemsListosCount} en barra!
+                      ¡{itemsListosCount} listo!
                     </span>
                   )}
                   {itemsEnEntregaCount > 0 && (
                     <span className="text-[10px] bg-cyan-500 text-white font-black px-1.5 py-0.2 rounded-full animate-pulse">
-                      ¡{itemsEnEntregaCount} en camino!
+                      ¡{itemsEnEntregaCount} en entrega!
                     </span>
                   )}
                 </button>
               )}
 
-              <div className="flex items-center gap-2 bg-emerald-950/50 border border-emerald-500/30 px-4 py-1.5 rounded-2xl">
+              <div className="flex items-center gap-2 bg-emerald-950/50 border border-emerald-500/30 px-3.5 py-1.5 rounded-2xl">
                 <span className="text-xs font-bold text-slate-400">Atendiendo:</span>
-                <span className="text-base font-black text-emerald-400 font-display">
+                <span className="text-sm sm:text-base font-black text-emerald-400 font-display">
                   MESA #{mesaId}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Selector de Categorías con Iconify */}
-          <div className="flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-thin">
-            {categoriasDisponibles.map((catId) => {
-              const info = CATEGORIA_INFO[catId] || {
-                label: `Categoría ${catId}`,
-                icon: 'solar:tag-bold',
-              };
-              const isSelected = categoriaActiva === catId;
-              return (
+          {/* Barra de Búsqueda y Filtros Rápidos de Área */}
+          <div className="flex flex-col sm:flex-row gap-2 mb-3 shrink-0">
+            {/* Input de Búsqueda en Tiempo Real */}
+            <div className="relative flex-1">
+              <Icon
+                icon="solar:magnifer-bold"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
+              />
+              <input
+                type="text"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar platillo, bebida, código (ej. TACO, MOJITO)..."
+                className="w-full bg-slate-900/90 border border-slate-800 rounded-2xl pl-10 pr-9 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 font-medium transition shadow-inner"
+              />
+              {busqueda && (
                 <button
-                  key={catId}
-                  onClick={() => setCategoriaActiva(catId)}
-                  className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-extrabold whitespace-nowrap transition-all duration-150 cursor-pointer ${
-                    isSelected
-                      ? 'bg-linear-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30'
-                      : 'bg-slate-900/80 text-slate-400 hover:text-white hover:bg-slate-800/80 border border-slate-800/80'
-                  }`}
+                  onClick={() => setBusqueda('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 rounded-full hover:bg-slate-800 transition"
+                  title="Limpiar búsqueda"
                 >
-                  <Icon icon={info.icon} className="w-4 h-4" />
-                  <span>{info.label}</span>
+                  <Icon icon="solar:close-circle-bold" className="w-4 h-4" />
                 </button>
-              );
-            })}
+              )}
+            </div>
+
+            {/* Toggle Rápido de Área (Todas / Cocina / Bar) */}
+            <div className="flex bg-slate-900/90 p-1 rounded-2xl border border-slate-800 shrink-0 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setFiltroArea('todas')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+                  filtroArea === 'todas'
+                    ? 'bg-slate-800 text-white shadow-xs'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Icon icon="solar:widget-2-bold" className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Todo</span>
+                <span className="text-[10px] font-bold text-slate-500 bg-slate-950/60 px-1.5 py-0.2 rounded-full">
+                  {productos.filter((p) => p.disponible).length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFiltroArea('cocina')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+                  filtroArea === 'cocina'
+                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
+                    : 'text-slate-400 hover:text-amber-300'
+                }`}
+              >
+                <Icon icon="solar:chef-hat-bold" className="w-3.5 h-3.5 text-amber-400" />
+                <span>Cocina</span>
+                <span className="text-[10px] font-bold bg-slate-950/60 px-1.5 py-0.2 rounded-full">
+                  {conteoCocina}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFiltroArea('bar')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+                  filtroArea === 'bar'
+                    ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/30'
+                    : 'text-slate-400 hover:text-cyan-300'
+                }`}
+              >
+                <Icon icon="solar:cocktail-bold" className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Bar</span>
+                <span className="text-[10px] font-bold bg-slate-950/60 px-1.5 py-0.2 rounded-full">
+                  {conteoBar}
+                </span>
+              </button>
+            </div>
           </div>
 
-          {/* Grid de Productos Táctiles */}
+          {/* Selector de Categorías con Carrusel / Navegación y Conteo en tiempo real */}
+          <div className="relative flex items-center mb-3 shrink-0 group/cats">
+            {/* Botón Scroll Izquierda */}
+            {canScrollLeft && (
+              <button
+                type="button"
+                onClick={() => scrollCategories('left')}
+                className="absolute left-0 z-30 h-8 w-8 -translate-x-1 rounded-full bg-slate-900/95 border border-emerald-500/50 text-emerald-400 shadow-xl flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-all cursor-pointer active:scale-90"
+                title="Ver categorías anteriores"
+              >
+                <Icon icon="solar:alt-arrow-left-bold" className="w-4 h-4" />
+              </button>
+            )}
+
+            {/* Contenedor Deslizable de Píldoras */}
+            <div
+              ref={categoryScrollRef}
+              onScroll={checkCategoryScroll}
+              className="flex gap-2 overflow-x-auto py-1 px-0.5 no-scrollbar allow-scroll-x scroll-smooth w-full"
+            >
+              <button
+                onClick={() => setCategoriaActiva('todos')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap transition-all duration-150 cursor-pointer shrink-0 shadow-xs border ${
+                  categoriaActiva === 'todos'
+                    ? 'bg-linear-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30 border-transparent'
+                    : 'bg-slate-900/80 text-slate-400 hover:text-white hover:bg-slate-800/80 border-slate-800/80'
+                }`}
+              >
+                <Icon icon="solar:layers-minimalistic-bold" className="w-4 h-4 text-emerald-400" />
+                <span>Todo el Menú</span>
+                <span className="text-[10px] bg-slate-950/60 px-1.5 py-0.2 rounded-full text-slate-300 font-mono">
+                  {productosFiltrados.length}
+                </span>
+              </button>
+
+              {categoriasConProductos.map((cat) => {
+                const isSelected = categoriaActiva === cat.id.toString();
+                const catIcon = getCategoriaIcon(cat.nombre);
+                const iconColor = getCategoryIconColor(cat.nombre, isSelected);
+
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => setCategoriaActiva(cat.id.toString())}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap transition-all duration-150 cursor-pointer shrink-0 shadow-xs border ${
+                      isSelected
+                        ? 'bg-linear-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30 border-transparent'
+                        : 'bg-slate-900/80 text-slate-400 hover:text-white hover:bg-slate-800/80 border-slate-800/80'
+                    }`}
+                  >
+                    <Icon icon={catIcon} className={`w-4 h-4 ${iconColor}`} />
+                    <span>{cat.nombre}</span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                        isSelected ? 'bg-emerald-800 text-white' : 'bg-slate-950/60 text-slate-400'
+                      }`}
+                    >
+                      {cat.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Botón Scroll Derecha */}
+            {canScrollRight && (
+              <button
+                type="button"
+                onClick={() => scrollCategories('right')}
+                className="absolute right-0 z-30 h-8 w-8 translate-x-1 rounded-full bg-slate-900/95 border border-emerald-500/50 text-emerald-400 shadow-xl flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-all cursor-pointer active:scale-90"
+                title="Ver más categorías"
+              >
+                <Icon icon="solar:alt-arrow-right-bold" className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Grid de Productos Táctiles Organizados por Categorías con Scroll Suave */}
           {loading ? (
             <div className="flex-1 flex items-center justify-center py-20">
               <div className="inline-block animate-spin rounded-full h-10 w-10 border-b-2 border-emerald-500"></div>
             </div>
+          ) : productosFiltrados.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center py-16 text-center text-slate-500 overflow-y-auto">
+              <div className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 mb-3 shadow-inner">
+                <Icon icon="solar:magnifer-bug-bold" className="w-7 h-7" />
+              </div>
+              <h4 className="text-sm font-black text-slate-300">No encontramos ningún platillo o bebida</h4>
+              <p className="text-xs text-slate-500 mt-1 max-w-sm">
+                {busqueda
+                  ? `No hay coincidencias para "${busqueda}" con los filtros actuales.`
+                  : 'No hay productos disponibles en esta categoría o área.'}
+              </p>
+              {(busqueda || categoriaActiva !== 'todos' || filtroArea !== 'todas') && (
+                <button
+                  onClick={() => {
+                    setBusqueda('');
+                    setCategoriaActiva('todos');
+                    setFiltroArea('todas');
+                  }}
+                  className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-black rounded-xl border border-slate-700 transition cursor-pointer flex items-center gap-1.5"
+                >
+                  <Icon icon="solar:refresh-square-bold" className="w-4 h-4 text-emerald-400" />
+                  <span>Limpiar filtros de búsqueda</span>
+                </button>
+              )}
+            </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3.5 flex-1 auto-rows-max">
-              {productosFiltrados.map((prod) => {
-                const itemEnOrden = items.find((i) => i.producto.id === prod.id);
-                const cantidadEnOrden = itemEnOrden ? itemEnOrden.cantidad : 0;
-                const isJustAdded = recentlyAddedId === prod.id;
-
-                return (
-                  <div
-                    key={prod.id}
-                    className={`rounded-2xl p-3.5 flex flex-col justify-between transition-all duration-200 group backdrop-blur-sm relative border ${
-                      isJustAdded
-                        ? 'bg-slate-900 border-emerald-400 ring-2 ring-emerald-400 shadow-2xl shadow-emerald-500/30 scale-[1.02]'
-                        : cantidadEnOrden > 0
-                        ? 'bg-slate-900/95 border-emerald-500/50 shadow-md shadow-emerald-950/40'
-                        : 'bg-slate-900/80 border-slate-800/90 hover:border-slate-700'
-                    }`}
-                  >
-                    {/* Floating +1 Pop Badge al pulsar */}
-                    {isJustAdded && (
-                      <span className="absolute -top-3 right-4 bg-emerald-400 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-full shadow-2xl pointer-events-none animate-float-up z-30 font-display flex items-center gap-1 border border-white/60">
-                        +1 ¡Agregado!
-                      </span>
-                    )}
-
-                    <div>
-                      <div className="flex justify-between items-start mb-1.5">
-                        <span
-                          className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-lg border flex items-center gap-1 ${
-                            prod.area === 'cocina'
-                              ? 'bg-amber-950/40 text-amber-300 border-amber-800/60'
-                              : 'bg-cyan-950/40 text-cyan-300 border-cyan-800/60'
-                          }`}
-                        >
-                          <Icon
-                            icon={prod.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'}
-                            className="w-3 h-3"
-                          />
-                          {prod.area}
-                        </span>
-
-                        <div className="flex items-center gap-1.5">
-                          {cantidadEnOrden > 0 && (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white font-black text-[11px] shadow-md shadow-emerald-500/40 flex items-center gap-0.5 animate-bump font-display">
-                              <Icon icon="solar:check-circle-bold" className="w-3 h-3" />
-                              x{cantidadEnOrden}
-                            </span>
-                          )}
-                          <span className="text-[10px] text-slate-500 font-mono font-bold">
-                            {prod.codigo}
-                          </span>
+            <div className="flex-1 overflow-y-auto pr-1 sm:pr-2 pb-16 space-y-6 scrollbar-thin">
+              {/* Si se seleccionó "Todo el Menú" o se está buscando, se agrupan por Categoría */}
+              {categoriaActiva === 'todos' ? (
+                gruposPorCategoria.map((grupo) => (
+                  <div key={grupo.id} className="space-y-2.5">
+                    {/* Encabezado de la Categoría */}
+                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-800/80 sticky top-0 bg-slate-950/95 backdrop-blur-md z-10 py-1">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs">
+                          <Icon icon={getCategoriaIcon(grupo.nombre)} />
                         </div>
+                        <h3 className="text-xs sm:text-sm font-black text-white font-display uppercase tracking-wide">
+                          {grupo.nombre}
+                        </h3>
+                        <span className="text-[10px] font-extrabold bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded-full font-mono">
+                          {grupo.productos.length}
+                        </span>
                       </div>
-
-                      <h4 className="font-extrabold text-sm text-white leading-tight mb-1 group-hover:text-emerald-300 transition-colors">
-                        {prod.nombre}
-                      </h4>
-
-                      {prod.descripcion && (
-                        <p className="text-[11px] text-slate-400 line-clamp-2 leading-snug mb-2 font-medium">
-                          {prod.descripcion}
-                        </p>
-                      )}
                     </div>
 
-                    <div className="pt-2 border-t border-slate-800/80 flex flex-col gap-2 mt-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-base font-black text-emerald-400 font-display">
-                          ${Number(prod.precio).toFixed(2)}
-                        </span>
+                    {/* Grid de Productos del Grupo */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 auto-rows-fr">
+                      {grupo.productos.map((prod) => {
+                        const itemEnOrden = items.find((i) => i.producto.id === prod.id);
+                        const cantidadEnOrden = itemEnOrden ? itemEnOrden.cantidad : 0;
+                        const isJustAdded = recentlyAddedId === prod.id;
 
-                        <div className="flex items-center gap-1">
-                          {/* Botón Nota Especial */}
-                          <button
-                            onClick={() => {
-                              setProductoNota(prod);
-                              setNotaTexto('');
-                            }}
-                            className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-700 transition cursor-pointer"
-                            title="Agregar con nota especial"
-                          >
-                            <Icon icon="solar:notes-bold" className="w-4 h-4" />
-                          </button>
-
-                          {/* Botón Pedir con Feedback Táctil */}
-                          <button
-                            onClick={() => handlePedir(prod)}
-                            className={`px-2 py-1.5 rounded-xl font-extrabold text-[10px] sm:text-xs flex items-center gap-1 transition-all duration-200 cursor-pointer shadow-md ${
+                        return (
+                          <div
+                            key={prod.id}
+                            className={`rounded-2xl p-3 flex flex-col justify-between transition-all duration-200 group backdrop-blur-sm relative border min-h-[160px] h-full ${
                               isJustAdded
-                                ? 'bg-emerald-400 text-slate-950 scale-105 shadow-emerald-400/40 font-black'
+                                ? 'bg-slate-900 border-emerald-400 ring-2 ring-emerald-400 shadow-2xl shadow-emerald-500/30 scale-[1.02]'
                                 : cantidadEnOrden > 0
-                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
-                                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                                ? 'bg-slate-900/95 border-emerald-500/50 shadow-md shadow-emerald-950/40'
+                                : 'bg-slate-900/80 border-slate-800/90 hover:border-slate-700'
                             }`}
                           >
-                            <Icon
-                              icon={isJustAdded ? 'solar:check-circle-bold' : 'solar:add-circle-bold'}
-                              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isJustAdded ? 'text-slate-950 animate-bump' : ''}`}
-                            />
-                            <span className="hidden sm:inline">
-                              {isJustAdded ? '¡Agregado!' : cantidadEnOrden > 0 ? `Pedir (+${cantidadEnOrden})` : 'Pedir'}
-                            </span>
-                            <span className="sm:hidden">
-                              {isJustAdded ? '¡+' : cantidadEnOrden > 0 ? `+${cantidadEnOrden}` : '+'}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
+                            {/* Floating +1 Pop Badge al pulsar */}
+                            {isJustAdded && (
+                              <span className="absolute -top-3 right-4 bg-emerald-400 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-full shadow-2xl pointer-events-none animate-float-up z-30 font-display flex items-center gap-1 border border-white/60">
+                                +1 ¡Agregado!
+                              </span>
+                            )}
+
+                            <div className="flex-1 flex flex-col">
+                              <div className="flex justify-between items-start mb-1">
+                                <span
+                                  className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md border flex items-center gap-1 ${
+                                    prod.area === 'cocina'
+                                      ? 'bg-amber-950/40 text-amber-300 border-amber-800/60'
+                                      : 'bg-cyan-950/40 text-cyan-300 border-cyan-800/60'
+                                  }`}
+                                >
+                                  <Icon
+                                    icon={
+                                      prod.area === 'cocina'
+                                        ? 'solar:chef-hat-bold'
+                                        : 'solar:cocktail-bold'
+                                    }
+                                    className="w-3 h-3"
+                                  />
+                                  {prod.area}
+                                </span>
+
+                                <div className="flex items-center gap-1.5">
+                                  {cantidadEnOrden > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white font-black text-[10px] shadow-md shadow-emerald-500/40 flex items-center gap-0.5 animate-bump font-display">
+                                      <Icon icon="solar:check-circle-bold" className="w-2.5 h-2.5" />
+                                      x{cantidadEnOrden}
+                                    </span>
+                                  )}
+                                  <span className="text-[10px] text-slate-500 font-mono font-bold">
+                                    {prod.codigo}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <h4 className="font-extrabold text-xs sm:text-sm text-white leading-snug line-clamp-2 min-h-[2rem] mb-1 group-hover:text-emerald-300 transition-colors">
+                                {prod.nombre}
+                              </h4>
+
+                              {prod.descripcion ? (
+                                <p className="text-[10px] text-slate-400 line-clamp-2 leading-relaxed font-medium mb-1.5">
+                                  {prod.descripcion}
+                                </p>
+                              ) : (
+                                <div className="flex-1 min-h-[0.25rem]" />
+                              )}
+                            </div>
+
+                            <div className="pt-2 border-t border-slate-800/80 flex flex-col gap-1.5 mt-auto shrink-0">
+                              <div className="flex items-center justify-between">
+                                <span className="text-sm sm:text-base font-black text-emerald-400 font-display">
+                                  ${Number(prod.precio).toFixed(2)}
+                                </span>
+
+                                <div className="flex items-center gap-1">
+                                  {/* Botón Nota Especial */}
+                                  <button
+                                    onClick={() => {
+                                      setProductoNota(prod);
+                                      setNotaTexto('');
+                                    }}
+                                    className="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-700 transition cursor-pointer"
+                                    title="Agregar con nota especial"
+                                  >
+                                    <Icon icon="solar:notes-bold" className="w-4 h-4" />
+                                  </button>
+
+                                  {/* Botón Pedir con Feedback Táctil */}
+                                  <button
+                                    onClick={() => handlePedir(prod)}
+                                    className={`px-2.5 py-1.5 rounded-xl font-extrabold text-[10px] sm:text-xs flex items-center gap-1 transition-all duration-200 cursor-pointer shadow-md ${
+                                      isJustAdded
+                                        ? 'bg-emerald-400 text-slate-950 scale-105 shadow-emerald-400/40 font-black'
+                                        : cantidadEnOrden > 0
+                                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                                        : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                                    }`}
+                                  >
+                                    <Icon
+                                      icon={
+                                        isJustAdded
+                                          ? 'solar:check-circle-bold'
+                                          : 'solar:add-circle-bold'
+                                      }
+                                      className={`w-3.5 h-3.5 ${
+                                        isJustAdded ? 'text-slate-950 animate-bump' : ''
+                                      }`}
+                                    />
+                                    <span>
+                                      {isJustAdded
+                                        ? '¡Listo!'
+                                        : cantidadEnOrden > 0
+                                        ? `Pedir (+${cantidadEnOrden})`
+                                        : 'Pedir'}
+                                    </span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                );
-              })}
+                ))
+              ) : (
+                /* Vista de una sola categoría seleccionada */
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 auto-rows-fr">
+                  {productosFiltrados.map((prod) => {
+                    const itemEnOrden = items.find((i) => i.producto.id === prod.id);
+                    const cantidadEnOrden = itemEnOrden ? itemEnOrden.cantidad : 0;
+                    const isJustAdded = recentlyAddedId === prod.id;
+
+                    return (
+                      <div
+                        key={prod.id}
+                        className={`rounded-2xl p-3 flex flex-col justify-between transition-all duration-200 group backdrop-blur-sm relative border min-h-[160px] h-full ${
+                          isJustAdded
+                            ? 'bg-slate-900 border-emerald-400 ring-2 ring-emerald-400 shadow-2xl shadow-emerald-500/30 scale-[1.02]'
+                            : cantidadEnOrden > 0
+                            ? 'bg-slate-900/95 border-emerald-500/50 shadow-md shadow-emerald-950/40'
+                            : 'bg-slate-900/80 border-slate-800/90 hover:border-slate-700'
+                        }`}
+                      >
+                        {/* Floating +1 Pop Badge al pulsar */}
+                        {isJustAdded && (
+                          <span className="absolute -top-3 right-4 bg-emerald-400 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-full shadow-2xl pointer-events-none animate-float-up z-30 font-display flex items-center gap-1 border border-white/60">
+                            +1 ¡Agregado!
+                          </span>
+                        )}
+
+                        <div className="flex-1 flex flex-col">
+                          <div className="flex justify-between items-start mb-1">
+                            <span
+                              className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md border flex items-center gap-1 ${
+                                prod.area === 'cocina'
+                                  ? 'bg-amber-950/40 text-amber-300 border-amber-800/60'
+                                  : 'bg-cyan-950/40 text-cyan-300 border-cyan-800/60'
+                              }`}
+                            >
+                              <Icon
+                                icon={
+                                  prod.area === 'cocina'
+                                    ? 'solar:chef-hat-bold'
+                                    : 'solar:cocktail-bold'
+                                }
+                                className="w-3 h-3"
+                              />
+                              {prod.area}
+                            </span>
+
+                            <div className="flex items-center gap-1.5">
+                              {cantidadEnOrden > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white font-black text-[10px] shadow-md shadow-emerald-500/40 flex items-center gap-0.5 animate-bump font-display">
+                                  <Icon icon="solar:check-circle-bold" className="w-2.5 h-2.5" />
+                                  x{cantidadEnOrden}
+                                </span>
+                              )}
+                              <span className="text-[10px] text-slate-500 font-mono font-bold">
+                                {prod.codigo}
+                              </span>
+                            </div>
+                          </div>
+
+                          <h4 className="font-extrabold text-xs sm:text-sm text-white leading-snug line-clamp-2 min-h-[2rem] mb-1 group-hover:text-emerald-300 transition-colors">
+                            {prod.nombre}
+                          </h4>
+
+                          {prod.descripcion ? (
+                            <p className="text-[10px] text-slate-400 line-clamp-2 leading-relaxed font-medium mb-1.5">
+                              {prod.descripcion}
+                            </p>
+                          ) : (
+                            <div className="flex-1 min-h-[0.25rem]" />
+                          )}
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-800/80 flex flex-col gap-1.5 mt-auto shrink-0">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm sm:text-base font-black text-emerald-400 font-display">
+                              ${Number(prod.precio).toFixed(2)}
+                            </span>
+
+                            <div className="flex items-center gap-1">
+                              {/* Botón Nota Especial */}
+                              <button
+                                onClick={() => {
+                                  setProductoNota(prod);
+                                  setNotaTexto('');
+                                }}
+                                className="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-700 transition cursor-pointer"
+                                title="Agregar con nota especial"
+                              >
+                                <Icon icon="solar:notes-bold" className="w-4 h-4" />
+                              </button>
+
+                              {/* Botón Pedir con Feedback Táctil */}
+                              <button
+                                onClick={() => handlePedir(prod)}
+                                className={`px-2.5 py-1.5 rounded-xl font-extrabold text-[10px] sm:text-xs flex items-center gap-1 transition-all duration-200 cursor-pointer shadow-md ${
+                                  isJustAdded
+                                    ? 'bg-emerald-400 text-slate-950 scale-105 shadow-emerald-400/40 font-black'
+                                    : cantidadEnOrden > 0
+                                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                                }`}
+                              >
+                                <Icon
+                                  icon={
+                                    isJustAdded
+                                      ? 'solar:check-circle-bold'
+                                      : 'solar:add-circle-bold'
+                                  }
+                                  className={`w-3.5 h-3.5 ${
+                                    isJustAdded ? 'text-slate-950 animate-bump' : ''
+                                  }`}
+                                />
+                                <span>
+                                  {isJustAdded
+                                    ? '¡Listo!'
+                                    : cantidadEnOrden > 0
+                                    ? `Pedir (+${cantidadEnOrden})`
+                                    : 'Pedir'}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
 
         {/* Panel Lateral: Comanda y Carrito de la Mesa */}
-        <div className="w-full lg:w-96 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 flex flex-col h-[calc(100vh-8rem)] sticky top-20 shadow-2xl backdrop-blur-xl">
+        <div className="w-full lg:w-96 bg-slate-900/90 border border-slate-800 rounded-3xl p-3.5 sm:p-4 flex flex-col h-full shadow-2xl backdrop-blur-xl shrink-0 overflow-hidden min-h-[480px] lg:min-h-0">
           {/* Cabecera del Panel Lateral */}
           <div className="flex justify-between items-center pb-3 border-b border-slate-800 mb-3">
             <div className="flex items-center gap-2">
@@ -1166,7 +1807,7 @@ export default function ComanderoPage() {
                   className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-black rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <Icon icon="solar:add-circle-bold" className="w-4 h-4 text-emerald-400" />
-                  <span>+ Agregar más platillos a esta orden</span>
+                  <span>Agregar más platillos a esta orden</span>
                 </button>
               </div>
             </div>
@@ -1290,7 +1931,7 @@ export default function ComanderoPage() {
                                 <option key={`de-ing-${g}`} value={g}>{g}</option>
                               ))}
                             </select>
-                            <span className="text-slate-500 text-xs font-bold">➔</span>
+                            <Icon icon="solar:arrow-right-bold" className="text-slate-500 text-xs shrink-0" />
                             <input
                               type="text"
                               value={cambioIngA}
@@ -1359,8 +2000,9 @@ export default function ComanderoPage() {
                           Guarniciones disponibles:
                         </p>
                         {modsProducto.permite_doble_guarnicion && (
-                          <span className="text-[9px] text-amber-400 font-bold bg-amber-950/60 px-1.5 py-0.2 rounded border border-amber-800/40">
-                            ⭐ Doble {modsProducto.precio_doble_guarnicion ? `(+$${modsProducto.precio_doble_guarnicion})` : '(Gratis)'}
+                          <span className="text-[9px] text-amber-400 font-bold bg-amber-950/60 px-1.5 py-0.2 rounded border border-amber-800/40 flex items-center gap-1">
+                            <Icon icon="solar:star-fall-bold" className="text-xs" />
+                            <span>Doble {modsProducto.precio_doble_guarnicion ? `(+$${modsProducto.precio_doble_guarnicion})` : '(Gratis)'}</span>
                           </span>
                         )}
                       </div>
@@ -1391,7 +2033,7 @@ export default function ComanderoPage() {
                                   }`}
                                 >
                                   <Icon icon="solar:star-fall-bold" className="text-xs" />
-                                  <span>{yaDoble ? `⭐ Doble ${guar}` : `+ Doble ${guar}`}</span>
+                                  <span>{yaDoble ? `Doble ${guar}` : `+ Doble ${guar}`}</span>
                                   {yaDoble && modsProducto.precio_doble_guarnicion > 0 && (
                                     <span className="text-amber-200 font-mono text-[10px]">+${modsProducto.precio_doble_guarnicion}</span>
                                   )}
@@ -1420,7 +2062,7 @@ export default function ComanderoPage() {
                                 <option key={`de-${g}`} value={g}>{g}</option>
                               ))}
                             </select>
-                            <span className="text-slate-500 text-xs font-bold">➔</span>
+                            <Icon icon="solar:arrow-right-bold" className="text-slate-500 text-xs shrink-0" />
                             <input
                               type="text"
                               value={cambioA}
@@ -1477,9 +2119,10 @@ export default function ComanderoPage() {
                       setNotaTexto('');
                       setEditandoItem(null);
                     }}
-                    className="rounded-lg border border-slate-700 px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+                    className="rounded-lg border border-slate-700 px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5"
                   >
-                    Cancelar
+                    <Icon icon="solar:close-circle-bold" className="text-sm" />
+                    <span>Cancelar</span>
                   </button>
                   <button
                     type="button"
@@ -1495,8 +2138,6 @@ export default function ComanderoPage() {
           </div>
         );
       })()}
-
-      {!productoNota && <Footer />}
     </div>
   );
 }

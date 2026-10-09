@@ -164,63 +164,62 @@ export default function Navbar() {
     : [];
 
   return (
-    <header className="bg-slate-900/95 backdrop-blur-xl border-b border-slate-800 text-white shadow-xl sticky top-0 z-50 transition-all overflow-x-hidden">
-      <div className="max-w-[1600px] w-full mx-auto px-3 sm:px-4 lg:px-6 overflow-x-hidden">
-        <div className="relative flex justify-between items-center h-14 sm:h-16 gap-2 lg:gap-3 overflow-x-hidden">
+    <header className="bg-slate-900/95 backdrop-blur-xl border-b border-slate-800 text-white shadow-xl sticky top-0 z-50 transition-all">
+      <div className="max-w-[1600px] w-full mx-auto px-3 sm:px-4 lg:px-6">
+        <div className="relative flex justify-between items-center h-14 sm:h-16 gap-2 lg:gap-4">
           {/* Logo y Nombre */}
-          <Link href="/mesas" className="flex items-center gap-0.5 sm:gap-1 lg:gap-2 group shrink-0 overflow-x-hidden">
-            <div className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 xl:w-8 xl:h-8 rounded-xl overflow-hidden bg-slate-800 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0">
+          <Link href="/mesas" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 rounded-xl overflow-hidden bg-slate-800 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0 border border-slate-700/60">
               <Image
                 src="/wallpapers/logo.jpg"
                 alt="Logo Restaurant Palma Sola"
-                width={32}
-                height={32}
+                width={36}
+                height={36}
                 className="w-full h-full object-contain"
                 style={{ width: 'auto', height: 'auto' }}
               />
             </div>
             <div className="block">
-              <span className="hidden xl:inline font-extrabold text-[9px] sm:text-[10px] lg:text-[11px] xl:text-xs tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
-                RESTAURANT PALMA SOLA
+              <span className="hidden xl:inline font-black text-sm tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
+                RESTAURANTE PALMA SOLA
               </span>
-              <span className="hidden sm:inline xl:hidden font-extrabold text-[8px] sm:text-[9px] lg:text-[10px] tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap overflow-hidden">
-                 RESTAURANT PALMA SOLA
+              <span className="hidden sm:inline xl:hidden font-black text-xs lg:text-sm tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
+                PALMA SOLA
               </span>
-              <span className="inline sm:hidden font-extrabold text-[6px] sm:text-[7px] tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap overflow-hidden">
-                 RPS
+              <span className="inline sm:hidden font-black text-xs tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
+                RPS
               </span>
             </div>
           </Link>
 
-          {/* Estado en vivo + Usuario + Logout */}
-          <div className={`absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full border px-1 py-1 text-[9px] font-semibold shadow-inner shrink-0 md:flex md:px-1.5 md:text-[10px] ${getConnectionColor()}`} title={getConnectionTitle()}>
+          {/* Estado en vivo (Desktop/Tablet) */}
+          <div className={`absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold shadow-inner shrink-0 md:flex ${getConnectionColor()}`} title={getConnectionTitle()}>
             {connectionStatus === 'connected' && (
-              <span className="relative flex h-1 w-1 sm:h-1.5 sm:w-1.5 self-center">
+              <span className="relative flex h-2 w-2 self-center">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-1 w-1 sm:h-1.5 sm:w-1.5 bg-emerald-500"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
             )}
             {connectionStatus === 'unstable' && (
-              <span className="relative flex h-1 w-1 sm:h-1.5 sm:w-1.5 self-center">
-                <Icon icon="solar:danger-circle-bold" className="text-amber-400" />
-              </span>
+              <Icon icon="solar:danger-circle-bold" className="text-amber-400 text-xs" />
             )}
-            <Icon icon={getConnectionIcon()} className={`block w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0 self-center ${connectionStatus === 'connected' ? 'text-emerald-400' : connectionStatus === 'unstable' ? 'text-amber-400' : 'text-rose-400'}`} />
+            <Icon icon={getConnectionIcon()} className={`block w-3.5 h-3.5 shrink-0 self-center ${connectionStatus === 'connected' ? 'text-emerald-400' : connectionStatus === 'unstable' ? 'text-amber-400' : 'text-rose-400'}`} />
+            <span className="text-[11px] font-bold">{connectionStatus === 'connected' ? 'En línea' : connectionStatus === 'unstable' ? 'Inestable' : 'Desconectado'}</span>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 lg:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Perfil */}
             {mounted && user && (
-              <div className="relative flex items-center gap-0.5 sm:gap-1 pl-0.5 sm:pl-1 md:pl-1.5 lg:pl-2.5 border-slate-800 shrink-0">
-                <div className="flex items-center gap-0.5 sm:gap-1 md:gap-2">
-                  <div className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0">
-                    <Icon icon="solar:user-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-3.5 md:h-3.5 text-slate-300 shrink-0" />
+              <div className="relative flex items-center gap-1.5 sm:gap-2 pl-1 border-slate-800 shrink-0">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0 shadow-inner">
+                    <Icon icon="solar:user-bold" className="w-4 h-4 text-emerald-400 shrink-0" />
                   </div>
                   <div className="flex shrink-0 flex-col justify-center items-start">
-                    <p className="whitespace-nowrap text-[7px] leading-tight font-bold text-slate-200 sm:text-[8px] md:text-[9px] lg:text-[10px] xl:text-[11px]">
+                    <p className="whitespace-nowrap text-xs font-bold text-slate-200">
                       {user.nombre.replace(/\s*\([^)]*\)/g, '')}
                     </p>
-                    <p className="text-[6px] sm:text-[7px] md:text-[8px] uppercase font-extrabold text-emerald-400 tracking-wider mt-0.5">
+                    <p className="text-[10px] uppercase font-extrabold text-emerald-400 tracking-wider">
                       {user.rol}
                     </p>
                   </div>
@@ -232,17 +231,18 @@ export default function Navbar() {
                 onClick={handleLogout}
                 title="Cerrar sesión"
                 aria-label="Cerrar sesión"
-                className="flex shrink-0 items-center justify-center gap-0.5 rounded-md border border-rose-500/30 bg-rose-950/40 px-1 py-1 text-[8px] font-bold text-rose-300 transition-colors hover:border-rose-400/60 hover:bg-rose-900/60 hover:text-rose-100 sm:gap-1 sm:px-1.5 sm:text-[10px]"
+                className="flex shrink-0 items-center justify-center gap-1 rounded-xl border border-rose-500/40 bg-rose-950/50 px-2.5 py-1.5 text-xs font-bold text-rose-300 transition-all hover:border-rose-400/80 hover:bg-rose-900/70 hover:text-white cursor-pointer shadow-sm active:scale-95"
               >
-                <Icon icon="solar:logout-2-bold" className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                <span>Salir</span>
+                <Icon icon="solar:logout-2-bold" className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">Salir</span>
               </button>
             )}
           </div>
         </div>
 
+        {/* Estado en vivo móvil */}
         <div className="flex justify-center border-t border-slate-800/60 py-1 md:hidden">
-          <div className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold ${getConnectionColor()}`} title={getConnectionTitle()} aria-label={getConnectionTitle()}>
+          <div className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${getConnectionColor()}`} title={getConnectionTitle()} aria-label={getConnectionTitle()}>
             {connectionStatus === 'connected' && (
               <span className="relative flex h-1.5 w-1.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -253,25 +253,25 @@ export default function Navbar() {
               <Icon icon="solar:danger-circle-bold" className="text-amber-400" />
             )}
             <Icon icon={getConnectionIcon()} className={`h-3 w-3 ${connectionStatus === 'connected' ? 'text-emerald-400' : connectionStatus === 'unstable' ? 'text-amber-400' : 'text-rose-400'}`} />
-            <span className="hidden sm:inline">{connectionStatus === 'connected' ? 'Conectado' : connectionStatus === 'unstable' ? 'Inestable' : 'Sin conexión'}</span>
+            <span>{connectionStatus === 'connected' ? 'Sistema Conectado' : connectionStatus === 'unstable' ? 'Inestable' : 'Sin conexión'}</span>
           </div>
         </div>
 
         {/* Navegación de escritorio: ocupa el ancho disponible y se ajusta sin scroll */}
-        <nav className="hidden md:flex w-full flex-wrap items-center justify-center gap-1 lg:gap-2 pb-2">
+        <nav className="hidden md:flex w-full flex-wrap items-center justify-center gap-1.5 lg:gap-2 pb-2.5 pt-0.5">
           {visibleItems.map((item) => {
             const isActive = pathname?.startsWith(item.path);
             return (
               <Link
                 key={item.path}
                 href={item.path}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] xl:text-[11px] font-semibold whitespace-nowrap transition-all duration-200 ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs xl:text-[13px] font-bold whitespace-nowrap transition-all duration-200 cursor-pointer ${
                   isActive
                     ? 'bg-linear-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
                 }`}
               >
-                <Icon icon={item.icon} className="w-3.5 h-3.5 shrink-0" />
+                <Icon icon={item.icon} className="w-4 h-4 shrink-0" />
                 <span className="hidden lg:inline">{item.label}</span>
                 <span className="inline lg:hidden">{item.shortLabel}</span>
               </Link>
@@ -280,20 +280,20 @@ export default function Navbar() {
         </nav>
 
         {/* Barra de Navegación Móvil Inferior */}
-        <div className="md:hidden flex items-center justify-start py-1.5 sm:py-2 border-t border-slate-800/80 gap-1 overflow-x-auto overflow-y-hidden w-full no-scrollbar">
+        <div className="md:hidden flex items-center justify-start py-2 border-t border-slate-800/80 gap-1.5 overflow-x-auto overflow-y-hidden w-full no-scrollbar allow-scroll-x">
           {visibleItems.map((item) => {
             const isActive = pathname?.startsWith(item.path);
             return (
               <Link
                 key={item.path}
                 href={item.path}
-                className={`flex flex-col items-center gap-0.5 sm:gap-1 py-0.5 sm:py-1 px-2 sm:px-2.5 rounded-lg text-[8px] sm:text-[9px] md:text-[10px] font-bold transition-all shrink-0 min-w-fit ${
+                className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-bold transition-all shrink-0 min-w-fit ${
                   isActive
-                    ? 'text-emerald-400 font-extrabold'
+                    ? 'text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 font-extrabold'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Icon icon={item.icon} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <Icon icon={item.icon} className="w-4 h-4" />
                 <span className="truncate">{item.shortLabel}</span>
               </Link>
             );

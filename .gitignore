@@ -93,3 +93,8 @@ desktop.ini
 *.swp
 *.swo
 *~
+
+# -------------------------------------------------------
+# Respaldos de base de datos (contienen datos sensibles)
+# -------------------------------------------------------
+server/database/backups/

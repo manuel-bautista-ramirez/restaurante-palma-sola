@@ -248,6 +248,31 @@ export interface FiltrosVentas {
   offset?: number;
 }
 
+export interface BackupFileInfo {
+  file: string;
+  size: number;
+  createdAt: string;
+  label?: string;
+  tables: number;
+  rows: number;
+}
+
+export interface BackupPreview {
+  createdAt: string;
+  engine: 'sqlite' | 'mysql';
+  label?: string;
+  tables: { name: string; rows: number }[];
+  totalRows: number;
+}
+
+export interface BackupRestoreResult {
+  message: string;
+  safetyBackup: string;
+  restoredTables: number;
+  skippedTables: string[];
+  insertedRows: number;
+}
+
 function handleApiError(response: Response, data: any, fallback: string): never {
   // El servidor usa { error: '...' } en 401/403 y { message: '...' } en otros errores
   const message = data?.message || data?.error || fallback;
@@ -395,6 +420,90 @@ export const api = {
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al consultar el sistema');
     return data;
+  },
+
+  // Respaldos (solo administrador)
+  async listBackups(): Promise<BackupFileInfo[]> {
+    const response = await fetch(`${API_URL}/admin/backups`, { headers: this.getAuthHeaders() });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar respaldos');
+    return data;
+  },
+
+  async createBackup(label?: string): Promise<BackupFileInfo> {
+    const response = await fetch(`${API_URL}/admin/backups`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ label }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al crear respaldo');
+    return data;
+  },
+
+  /** Descarga un archivo de respaldo (nuevo si no se indica `file`). */
+  async downloadBackup(file?: string): Promise<void> {
+    const url = file
+      ? `${API_URL}/admin/backups/${encodeURIComponent(file)}/download`
+      : `${API_URL}/admin/backups/export`;
+    const response = await fetch(url, { headers: this.getAuthHeaders() });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      handleApiError(response, data, 'Error al descargar respaldo');
+    }
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="?([^";]+)"?/);
+    const name = file || match?.[1] || `respaldo_palma-sola_${new Date().toISOString().slice(0, 10)}.json`;
+    const blob = await response.blob();
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(href);
+  },
+
+  async previewBackup(backup: unknown): Promise<BackupPreview> {
+    const response = await fetch(`${API_URL}/admin/backups/preview`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(backup),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'El archivo no es un respaldo válido');
+    return data;
+  },
+
+  async importBackup(backup: unknown): Promise<BackupRestoreResult> {
+    const response = await fetch(`${API_URL}/admin/backups/import`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(backup),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al restaurar respaldo');
+    return data;
+  },
+
+  async restoreStoredBackup(file: string): Promise<BackupRestoreResult> {
+    const response = await fetch(`${API_URL}/admin/backups/${encodeURIComponent(file)}/restore`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al restaurar respaldo');
+    return data;
+  },
+
+  async deleteBackup(file: string): Promise<void> {
+    const response = await fetch(`${API_URL}/admin/backups/${encodeURIComponent(file)}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al eliminar respaldo');
   },
 
   // Mesas

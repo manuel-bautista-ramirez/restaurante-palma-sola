@@ -10,21 +10,12 @@ export default function Footer() {
 
   useEffect(() => {
     const checkModal = () => {
-      // Detectar si hay cualquier modal abierto o backdrop activo en el DOM
+      // Detectar si hay modal abierto o diálogo activo en el DOM
       const modal = document.querySelector(
-        '.modal-form-producto, .modal-comanda-producto, [role="dialog"], .fixed.inset-0'
+        '.modal-form-producto, .modal-comanda-producto, [role="dialog"], [data-modal="true"]'
       );
       const isModalActive = !!modal;
       setHasModal(isModalActive);
-      if (typeof document !== 'undefined' && document.body) {
-        if (isModalActive) {
-          document.body.style.overflow = 'hidden';
-          document.documentElement.style.overflow = 'hidden';
-        } else {
-          document.body.style.overflow = '';
-          document.documentElement.style.overflow = '';
-        }
-      }
     };
 
     checkModal();
@@ -38,16 +29,12 @@ export default function Footer() {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['class', 'style', 'hidden']
+        attributeFilter: ['class', 'style', 'hidden', 'role', 'data-modal']
       });
     }
 
     return () => {
       observer.disconnect();
-      if (typeof document !== 'undefined' && document.body) {
-        document.body.style.overflow = '';
-        document.documentElement.style.overflow = '';
-      }
     };
   }, []);
 
@@ -56,30 +43,34 @@ export default function Footer() {
   }
 
   return (
-    <footer className="fixed bottom-0 left-0 right-0 bg-slate-900/90 backdrop-blur-xl border-t border-slate-800/80 text-slate-400 py-0.5 sm:py-1 transition-all z-20 overflow-x-hidden">
-      <div className="w-full max-w-7xl mx-auto px-1.5 sm:px-2 lg:px-6 overflow-x-hidden">
-        <div className="flex flex-col md:flex-row items-center justify-center gap-0.5 sm:gap-1 md:gap-3 overflow-x-hidden">
-
+    <footer className="fixed bottom-0 left-0 right-0 bg-slate-900/90 backdrop-blur-xl border-t border-slate-800/80 text-slate-400 py-1 sm:py-1.5 transition-all z-20">
+      <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-6">
+        <div className="flex flex-row items-center justify-between gap-2 text-xs">
           {/* Derechos de autor y Versión */}
-          <div className="text-center text-[7px] sm:text-[8px] md:text-[10px] text-slate-400 leading-none">
-            <p>© {currentYear} RPS</p>
+          <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-400 font-medium">
+            <span className="font-bold text-slate-300">Restaurante La Palma Sola</span>
+            <span className="text-slate-600 hidden sm:inline">•</span>
+            <span className="text-slate-500 hidden sm:inline">© {currentYear} RPS</span>
           </div>
 
           {/* Estado Operativo y Soporte */}
-          <div className="flex flex-wrap items-center justify-center gap-0.5 sm:gap-1 md:gap-2 text-xs text-slate-400">
-            <div className="flex items-center gap-0.5 px-0.5 py-0.5 rounded-full bg-slate-800/60 border border-slate-700/50 text-[7px] sm:text-[8px] md:text-[10px]">
-              <span className="relative flex h-1 w-1 sm:h-1.5 sm:w-1.5">
+          <div className="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-slate-400">
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-800/80 border border-slate-700/60 text-slate-300">
+              <span className="relative flex h-1.5 w-1.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-1 w-1 sm:h-1.5 sm:w-1.5 bg-emerald-500"></span>
+                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
               </span>
+              <span className="font-semibold text-[10px] sm:text-[11px]">Sistema POS</span>
             </div>
 
-            <div className="flex items-center gap-0.5 text-[7px] sm:text-[8px] md:text-[10px] text-slate-400">
-              <Icon icon="solar:shield-check-bold" className="w-2 h-2 sm:w-2.5 sm:h-2.5 md:w-3.5 md:h-3.5 text-emerald-400" />
+            <div className="hidden sm:flex items-center gap-1 text-slate-400">
+              <Icon icon="solar:shield-check-bold" className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="text-[10px]">Seguro</span>
             </div>
 
-            <div className="flex items-center gap-0.5 text-[7px] sm:text-[8px] md:text-[10px] text-slate-400">
-              <Icon icon="solar:clock-circle-bold" className="w-2 h-2 sm:w-2.5 sm:h-2.5 md:w-3.5 md:h-3.5 text-teal-400" />
+            <div className="hidden sm:flex items-center gap-1 text-slate-400">
+              <Icon icon="solar:bolt-bold" className="w-3.5 h-3.5 text-teal-400" />
+              <span className="text-[10px]">Realtime</span>
             </div>
           </div>
         </div>

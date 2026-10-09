@@ -108,7 +108,7 @@ export default function Login() {
           <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-emerald-600 to-teal-400 mx-auto flex items-center justify-center shadow-xl shadow-emerald-500/30 mb-2">
             <Icon icon="solar:palm-tree-bold" className="w-7 h-7 text-white" />
           </div>
-          <h1 className="text-lg font-black tracking-tight text-blue-950 font-display">
+          <h1 className="text-xl font-black tracking-tight bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display">
             Restaurante La Palma Sola 🌴
           </h1>
           <p className="text-[10px] text-slate-400 mt-0.5 font-medium">
