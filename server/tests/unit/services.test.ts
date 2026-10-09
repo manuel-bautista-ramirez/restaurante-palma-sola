@@ -3,6 +3,7 @@ import { PedidosService } from '@/services/pedidos.service';
 import { IMesasRepository, MesaEntity } from '@/repositories/interfaces/IMesasRepository';
 import { IPedidosRepository, PedidoEntity, ItemComandaInput } from '@/repositories/interfaces/IPedidosRepository';
 import { ConflictError, NotFoundError, BadRequestError } from '@/core/errors/AppError';
+import { eventBus } from '@/core/events/eventBus';
 
 // ==========================================
 // MOCK REPOSITORIES EN MEMORIA (TEST DOUBLES)
@@ -56,6 +57,13 @@ class MockPedidosRepository implements IPedidosRepository {
 
     async findById(id: number): Promise<PedidoEntity | null> {
         return this.pedidos.find(p => p.id === id) || null;
+    }
+
+    setMesaResponsable(pedidoId: number, meseroId: number, meseroNombre: string): void {
+        const pedido = this.pedidos.find(p => p.id === pedidoId);
+        if (!pedido) return;
+        pedido.mesa_mesero_id = meseroId;
+        pedido.mesa_mesero_nombre = meseroNombre;
     }
 
     async createTransactional(mesa_id: number, mesero_id: number, items: ItemComandaInput[]): Promise<number> {
@@ -188,6 +196,27 @@ describe('Inyección de Dependencias + Patrón Result (MesasService y PedidosSer
             if (result.isOk()) {
                 expect(result.value.estado).toBe('listo');
             }
+        });
+
+        it('debe notificar al responsable y distinguir al mesero que capturó el pedido', async () => {
+            await pedidosService.create(1, 20, [{ producto_id: 1, cantidad: 1 }]);
+            mockPedidosRepo.setMesaResponsable(1, 10, 'Mesero responsable');
+            let evento: unknown;
+            const listener = (payload: unknown) => {
+                evento = payload;
+            };
+            eventBus.once('item:estado_cambiado', listener);
+
+            await pedidosService.updateItemEstado(1, 1, 'listo');
+
+            expect(evento).toEqual(expect.objectContaining({
+                mesero_id: 20,
+                mesero_nombre: 'Carlos',
+                mesero_responsable_id: 10,
+                mesero_responsable_nombre: 'Mesero responsable',
+                mesero_ayudante_nombre: 'Carlos'
+            }));
+            eventBus.off('item:estado_cambiado', listener);
         });
     });
 });

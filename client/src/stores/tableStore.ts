@@ -8,15 +8,19 @@ export interface MesaAtendida {
   iniciadoEn: string;
 }
 
+export type MesaEnCaptura = MesaAtendida;
+
 interface TableState {
   mesas: Mesa[];
   mesasAtendidas: MesaAtendida[];
+  mesasEnCaptura: MesaEnCaptura[];
   loading: boolean;
   selectedMesa: Mesa | null;
   filtroEstado: string;
   loadMesas: () => Promise<void>;
   updateMesaLocal: (mesaId: number, estado: Mesa['estado']) => void;
   setMesasAtendidas: (mesasAtendidas: MesaAtendida[]) => void;
+  setMesasEnCaptura: (mesasEnCaptura: MesaEnCaptura[]) => void;
   setSelectedMesa: (mesa: Mesa | null) => void;
   setFiltroEstado: (estado: string) => void;
 }
@@ -24,6 +28,7 @@ interface TableState {
 export const useTableStore = create<TableState>((set, get) => ({
   mesas: [],
   mesasAtendidas: [],
+  mesasEnCaptura: [],
   loading: false,
   selectedMesa: null,
   filtroEstado: 'todos',
@@ -49,6 +54,7 @@ export const useTableStore = create<TableState>((set, get) => ({
   },
 
   setMesasAtendidas: (mesasAtendidas) => set({ mesasAtendidas }),
+  setMesasEnCaptura: (mesasEnCaptura) => set({ mesasEnCaptura }),
   setSelectedMesa: (mesa) => set({ selectedMesa: mesa }),
   setFiltroEstado: (estado) => set({ filtroEstado: estado }),
 }));

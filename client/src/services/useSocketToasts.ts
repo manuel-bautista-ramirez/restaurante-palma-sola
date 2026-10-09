@@ -51,9 +51,13 @@ export function useSocketToasts() {
     const handleItemListo = (data: any) => {
       // Solo para meseros (los administradores reciben item_estado_actualizado)
       if (user.rol !== 'mesero') return;
+      if (data.destinatario_id !== undefined && Number(data.destinatario_id) !== Number(user.id)) return;
+
+      const esResponsable = data.es_responsable === true
+        || Number(data.mesero_responsable_id) === Number(user.id);
       addToast({
-        title: `🔔 ¡Pendiente a entregar!`,
-        description: `${data.nombre} listo en barra — Mesa #${data.mesa_numero}. ¡Entregar a comensales!`,
+        title: esResponsable ? `🔔 ¡Pendiente a entregar!` : `🔔 Aviso de apoyo`,
+        description: `${data.nombre} listo en ${data.area === 'cocina' ? 'cocina' : 'barra'} — Mesa #${data.mesa_numero}. ${esResponsable ? `Tú eres el responsable.${data.mesero_ayudante_nombre ? ` ${data.mesero_ayudante_nombre} registró este pedido para apoyarte.` : ''} Recoge y entrega el platillo.` : `El responsable es ${data.mesero_responsable_nombre || 'el mesero asignado'}.`}`,
         type: 'ready',
         duration: 8000,
       });

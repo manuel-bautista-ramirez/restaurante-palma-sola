@@ -55,7 +55,12 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             io.to('cocinero').emit('comanda_cocina', {
                 pedido_id: pedido.id,
                 mesa_numero: pedido.mesa_numero,
-                mesero_nombre: pedido.mesero_nombre,
+                mesero_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
+                mesero_responsable_id: pedido.mesa_mesero_id ?? pedido.mesero_id,
+                mesero_responsable_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
+                mesero_ayudante_nombre: pedido.mesero_id !== (pedido.mesa_mesero_id ?? pedido.mesero_id)
+                    ? pedido.mesero_nombre
+                    : null,
                 items: itemsCocina,
                 hora: pedido.fecha_creacion
             });
@@ -66,7 +71,12 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             io.to('barman').emit('comanda_bar', {
                 pedido_id: pedido.id,
                 mesa_numero: pedido.mesa_numero,
-                mesero_nombre: pedido.mesero_nombre,
+                mesero_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
+                mesero_responsable_id: pedido.mesa_mesero_id ?? pedido.mesero_id,
+                mesero_responsable_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
+                mesero_ayudante_nombre: pedido.mesero_id !== (pedido.mesa_mesero_id ?? pedido.mesero_id)
+                    ? pedido.mesero_nombre
+                    : null,
                 items: itemsBar,
                 hora: pedido.fecha_creacion
             });
@@ -101,29 +111,27 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             });
             console.log(`📡 Notificación de listo enviada al área ${salaArea}`);
 
-            // Notificar específicamente al mesero que creó el pedido
-            if (data.mesero_id) {
-                const userRoom = `user_${data.mesero_id}`;
-                console.log(`📡 Intentando notificar al mesero específico: ${userRoom}`);
-                const room = io.sockets.adapter.rooms.get(userRoom);
-                console.log(`📡 Sala ${userRoom} tiene ${room?.size || 0} clientes conectados`);
-                
-                // Listar clientes conectados en esa sala
-                if (room && room.size > 0) {
-                    const socketsInRoom = io.sockets.adapter.rooms.get(userRoom);
-                    console.log(`📡 Clientes en sala ${userRoom}:`, Array.from(socketsInRoom || []));
-                }
-                
-                io.to(userRoom).emit('item_listo', {
+            const meseroResponsableId = Number(data.mesero_responsable_id ?? data.mesero_id) || null;
+            const meseroAyudanteId = Number(data.mesero_id) || null;
+            const destinatarios = Array.from(new Set(
+                [meseroResponsableId, meseroAyudanteId].filter((id): id is number => id !== null)
+            ));
+
+            for (const meseroId of destinatarios) {
+                const esResponsable = meseroId === meseroResponsableId;
+                io.to(`user_${meseroId}`).emit('item_listo', {
                     pedido_id: data.pedidoId,
                     item_id: data.itemId,
                     nombre: data.productoNombre,
                     area: data.area,
-                    mesa_numero: data.mesaNumero
+                    mesa_numero: data.mesaNumero,
+                    destinatario_id: meseroId,
+                    es_responsable: esResponsable,
+                    mesero_responsable_id: meseroResponsableId,
+                    mesero_responsable_nombre: data.mesero_responsable_nombre,
+                    mesero_ayudante_id: meseroAyudanteId !== meseroResponsableId ? meseroAyudanteId : null,
+                    mesero_ayudante_nombre: data.mesero_ayudante_nombre
                 });
-                console.log(`📡 Notificación enviada al mesero específico: ${userRoom}`);
-            } else {
-                console.log(`⚠️ No hay mesero_id en el evento, no se puede notificar al mesero específico`);
             }
 
             // Notifica a administradores y meseros para actualizar la barra de pase
@@ -160,17 +168,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         io.emit('estado_mesa_actualizado', data);
     });
 
-    // 4. Cuando se procesa un pago
-    eventBus.onEvent('pago:procesado', (data: any) => {
-        io.emit('pago_procesado', data);
-    });
-
-    // 5. Cuando se confirma un pago
-    eventBus.onEvent('pago:confirmado', (data: any) => {
-        io.emit('pago_confirmado', data);
-    });
-
-    // 6. Cuando se procesa un pago pendiente
+    // 4. Cuando se procesa un pago pendiente
     eventBus.onEvent('pago:pendiente', (data: any) => {
         io.emit('pago_pendiente', data);
     });
@@ -201,16 +199,40 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     }
 
     const mesasAtendidas = new Map<number, MesaAtendidaInfo>();
+    const mesasEnCaptura = new Map<number, MesaAtendidaInfo>();
 
-    const emitirMesasAtendidas = () => {
-        const lista = Array.from(mesasAtendidas.values()).map(m => ({
+    const obtenerEstadoMesas = (mesas: Map<number, MesaAtendidaInfo>) =>
+        Array.from(mesas.values()).map(m => ({
             mesaId: m.mesaId,
             meseroId: m.meseroId,
             meseroNombre: m.meseroNombre,
             iniciadoEn: m.iniciadoEn
         }));
+
+    const emitirMesasAtendidas = () => {
+        const lista = obtenerEstadoMesas(mesasAtendidas);
         io.emit('mesas_atendidas_actualizadas', lista);
     };
+
+    const emitirMesasEnCaptura = () => {
+        io.emit('mesas_en_captura_actualizadas', obtenerEstadoMesas(mesasEnCaptura));
+    };
+
+    const liberarMesaAtendida = (mesaId?: number) => {
+        if (mesaId && mesasAtendidas.delete(Number(mesaId))) {
+            emitirMesasAtendidas();
+        }
+    };
+
+    eventBus.onEvent('pago:procesado', (data: any) => {
+        liberarMesaAtendida(data?.mesaId);
+        io.emit('pago_procesado', data);
+    });
+
+    eventBus.onEvent('pago:confirmado', (data: any) => {
+        liberarMesaAtendida(data?.mesaId);
+        io.emit('pago_confirmado', data);
+    });
 
     // ==========================================
     // CONEXIONES DE CLIENTES
@@ -235,6 +257,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             meseroNombre: m.meseroNombre,
             iniciadoEn: m.iniciadoEn
         })));
+        socket.emit('mesas_en_captura_actualizadas', obtenerEstadoMesas(mesasEnCaptura));
 
         // Solicitar lista activa de mesas atendidas
         socket.on('obtener_mesas_atendidas', () => {
@@ -246,28 +269,69 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             })));
         });
 
-        // Un mesero entra a la comanda de una mesa
-        socket.on('mesa:iniciar_atencion', (data: { mesaId: number; meseroId: number; meseroNombre: string }) => {
-            if (!data || !data.mesaId) return;
+        socket.on('obtener_mesas_en_captura', () => {
+            socket.emit('mesas_en_captura_actualizadas', obtenerEstadoMesas(mesasEnCaptura));
+        });
+
+        socket.on('mesa:iniciar_captura', (
+            data: { mesaId: number; meseroId: number; meseroNombre: string },
+            acknowledge?: (response: { ok: boolean; meseroNombre?: string }) => void
+        ) => {
+            if (!data || !Number(data.mesaId) || !Number(data.meseroId)) {
+                acknowledge?.({ ok: false });
+                return;
+            }
+
             const mesaId = Number(data.mesaId);
-            console.log(`🔒 Mesero "${data.meseroNombre}" (#${data.meseroId}) comenzó a atender la Mesa #${mesaId}`);
-            
-            mesasAtendidas.set(mesaId, {
+            const capturaActual = mesasEnCaptura.get(mesaId);
+            if (capturaActual && capturaActual.socketId !== socket.id) {
+                acknowledge?.({ ok: false, meseroNombre: capturaActual.meseroNombre });
+                return;
+            }
+
+            mesasEnCaptura.set(mesaId, {
                 mesaId,
                 meseroId: Number(data.meseroId),
                 meseroNombre: data.meseroNombre || 'Mesero',
                 socketId: socket.id,
                 iniciadoEn: new Date().toISOString()
             });
+            emitirMesasEnCaptura();
+            acknowledge?.({ ok: true });
+        });
 
-            emitirMesasAtendidas();
+        socket.on('mesa:terminar_captura', (data: { mesaId: number }) => {
+            if (!data || !data.mesaId) return;
+            const mesaId = Number(data.mesaId);
+            if (mesasEnCaptura.get(mesaId)?.socketId === socket.id) {
+                mesasEnCaptura.delete(mesaId);
+                emitirMesasEnCaptura();
+            }
+        });
+
+        // El primer mesero que registra un pedido queda como responsable de la mesa.
+        socket.on('mesa:iniciar_atencion', (data: { mesaId: number; meseroId: number; meseroNombre: string }) => {
+            if (!data || !data.mesaId || !data.meseroId) return;
+            const mesaId = Number(data.mesaId);
+            if (!mesasAtendidas.has(mesaId)) {
+                console.log(`🔒 Mesero "${data.meseroNombre}" (#${data.meseroId}) quedó como responsable de la Mesa #${mesaId}`);
+                mesasAtendidas.set(mesaId, {
+                    mesaId,
+                    meseroId: Number(data.meseroId),
+                    meseroNombre: data.meseroNombre || 'Mesero',
+                    socketId: socket.id,
+                    iniciadoEn: new Date().toISOString()
+                });
+
+                emitirMesasAtendidas();
+            }
         });
 
         // Un mesero sale de la comanda o termina el pedido
         socket.on('mesa:terminar_atencion', (data: { mesaId: number }) => {
             if (!data || !data.mesaId) return;
             const mesaId = Number(data.mesaId);
-            if (mesasAtendidas.has(mesaId)) {
+            if (mesasAtendidas.get(mesaId)?.socketId === socket.id) {
                 console.log(`🔓 Mesa #${mesaId} liberada de atención`);
                 mesasAtendidas.delete(mesaId);
                 emitirMesasAtendidas();
@@ -290,19 +354,18 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             }
         });
 
-        // Desconexión: liberar todas las mesas que este socket estaba atendiendo
+        // La responsabilidad de la mesa permanece hasta que se liquide la cuenta.
         socket.on('disconnect', () => {
             console.log(`🔌 Cliente desconectado: ${socket.id}`);
-            let huboCambios = false;
-            for (const [mesaId, info] of mesasAtendidas.entries()) {
+            let huboCapturas = false;
+            for (const [mesaId, info] of mesasEnCaptura.entries()) {
                 if (info.socketId === socket.id) {
-                    console.log(`🔓 Liberando Mesa #${mesaId} por desconexión de socket ${socket.id}`);
-                    mesasAtendidas.delete(mesaId);
-                    huboCambios = true;
+                    mesasEnCaptura.delete(mesaId);
+                    huboCapturas = true;
                 }
             }
-            if (huboCambios) {
-                emitirMesasAtendidas();
+            if (huboCapturas) {
+                emitirMesasEnCaptura();
             }
         });
     });

@@ -141,7 +141,13 @@ export class PedidosService {
             productoNombre: item.producto_nombre,
             area: item.area,
             mesaNumero: pedido.mesa_numero,
-            mesero_id: pedido.mesero_id
+            mesero_id: pedido.mesero_id,
+            mesero_nombre: pedido.mesero_nombre,
+            mesero_responsable_id: pedido.mesa_mesero_id ?? pedido.mesero_id,
+            mesero_responsable_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
+            mesero_ayudante_nombre: pedido.mesero_id !== (pedido.mesa_mesero_id ?? pedido.mesero_id)
+                ? pedido.mesero_nombre || null
+                : null
         });
 
         return ok({
@@ -199,7 +205,13 @@ export class PedidosService {
             productoNombre: item.producto_nombre,
             area: item.area,
             mesaNumero: pedido.mesa_numero,
-            mesero_id: pedido.mesero_id
+            mesero_id: pedido.mesero_id,
+            mesero_nombre: pedido.mesero_nombre,
+            mesero_responsable_id: pedido.mesa_mesero_id ?? pedido.mesero_id,
+            mesero_responsable_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
+            mesero_ayudante_nombre: pedido.mesero_id !== (pedido.mesa_mesero_id ?? pedido.mesero_id)
+                ? pedido.mesero_nombre || null
+                : null
         });
 
         // Verificar si todos los ítems fueron entregados para actualizar estado de mesa a 'servido'

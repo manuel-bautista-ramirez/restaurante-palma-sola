@@ -83,8 +83,8 @@ export class MySqlPagosRepository implements IPagosRepository {
 
             // Actualizar cuenta a pendiente de confirmación
             await conn.query(
-                "UPDATE cuentas SET estado = 'pendiente_confirmacion', mesero_id = ? WHERE id = ?",
-                [mesero_id, cuenta.id]
+                "UPDATE cuentas SET estado = 'pendiente_confirmacion' WHERE id = ?",
+                [cuenta.id]
             );
 
             // Actualizar mesa a esperando pago

@@ -95,10 +95,7 @@ export default function CajaPage() {
       const data = await api.getCuentas();
       // Si el usuario autenticado es mesero, solo mostrar cuentas de las mesas que él está atendiendo
       const cuentasFiltradas = user?.rol === 'mesero'
-        ? data.filter((c: any) => 
-            c.mesero_id === user.id || 
-            (user.nombre && c.mesero_nombre?.toLowerCase() === user.nombre.toLowerCase())
-          )
+        ? data.filter((c: Cuenta) => c.mesero_id === user.id)
         : data;
 
       setCuentas(cuentasFiltradas);

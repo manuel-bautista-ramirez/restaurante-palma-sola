@@ -74,7 +74,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     } finally {
       setLoading(false);
     }
-  }, [area]);
+  }, [area, addToast]);
 
   useEffect(() => {
     cargarComandas();
@@ -358,6 +358,11 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
             <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
               {comandasEnPreparacion.map((pedido) => {
                 const tiempo = getTiempoTranscurrido(pedido.fecha_creacion);
+                const responsableId = pedido.mesa_mesero_id ?? pedido.mesero_id;
+                const responsableNombre = pedido.mesa_mesero_nombre || pedido.mesero_nombre || 'Mesero';
+                const meseroAyudante = pedido.mesero_id !== responsableId
+                  ? pedido.mesero_nombre
+                  : null;
                 
                 // Prioridad de estados para que cada acción mueva la tarjeta a la derecha sin desplazar la vista:
                 // 1: Pendiente (🔥 Preparar) -> a la izquierda
@@ -402,8 +407,14 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                         </div>
                         <p className="text-[10px] text-slate-400 font-semibold flex items-center gap-1 mt-0.5">
                           <Icon icon="solar:user-bold" className="w-3 h-3 text-slate-500" />
-                          <span>{pedido.mesero_nombre || 'Mesero'}</span>
+                          <span>Responsable: {responsableNombre}</span>
                         </p>
+                        {meseroAyudante && (
+                          <p className="text-[10px] text-cyan-300 font-semibold flex items-center gap-1 mt-0.5">
+                            <Icon icon="solar:user-plus-bold" className="w-3 h-3" />
+                            <span>Apoyo en pedido: {meseroAyudante}</span>
+                          </p>
+                        )}
                       </div>
 
                       <div
@@ -619,6 +630,11 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
           ) : (
             <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
               {comandasEnPase.map((pedido) => {
+                const responsableId = pedido.mesa_mesero_id ?? pedido.mesero_id;
+                const responsableNombre = pedido.mesa_mesero_nombre || pedido.mesero_nombre || 'Mesero';
+                const meseroAyudante = pedido.mesero_id !== responsableId
+                  ? pedido.mesero_nombre
+                  : null;
                 const itemsEnPase = (pedido.items || []).filter((i) => i.estado_item === 'listo');
 
                 return (
@@ -633,8 +649,14 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                         </span>
                         <p className="text-[10px] text-purple-300 font-bold flex items-center gap-1">
                           <Icon icon="solar:user-bold" className="w-3 h-3" />
-                          <span>Mesero: {pedido.mesero_nombre || 'Mesero'}</span>
+                          <span>Responsable: {responsableNombre}</span>
                         </p>
+                        {meseroAyudante && (
+                          <p className="text-[10px] text-cyan-300 font-semibold flex items-center gap-1 mt-0.5">
+                            <Icon icon="solar:user-plus-bold" className="w-3 h-3" />
+                            <span>Apoyo en pedido: {meseroAyudante}</span>
+                          </p>
+                        )}
                       </div>
 
                       <span className="px-2.5 py-1 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">

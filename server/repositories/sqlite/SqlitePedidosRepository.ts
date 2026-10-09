@@ -9,11 +9,13 @@ import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
 export class SqlitePedidosRepository implements IPedidosRepository {
     async findAll(mesa_id?: number, estado?: string, area?: string, mesero_id?: number): Promise<PedidoEntity[]> {
         let query = `
-            SELECT DISTINCT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre, c.estado AS cuenta_estado
+            SELECT DISTINCT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre,
+                c.mesero_id AS mesa_mesero_id, responsable.nombre AS mesa_mesero_nombre, c.estado AS cuenta_estado
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
             JOIN usuarios u ON p.mesero_id = u.id
             LEFT JOIN cuentas c ON (c.pedido_id = p.id OR ',' || COALESCE(c.pedido_ids, '') || ',' LIKE '%,' || p.id || ',%')
+            LEFT JOIN usuarios responsable ON c.mesero_id = responsable.id
         `;
         const params: any[] = [];
         const conditions: string[] = [];
@@ -85,11 +87,13 @@ export class SqlitePedidosRepository implements IPedidosRepository {
 
     async findById(id: number): Promise<PedidoEntity | null> {
         const rows = await db.query(`
-            SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre, c.estado AS cuenta_estado
+            SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre,
+                c.mesero_id AS mesa_mesero_id, responsable.nombre AS mesa_mesero_nombre, c.estado AS cuenta_estado
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
             JOIN usuarios u ON p.mesero_id = u.id
             LEFT JOIN cuentas c ON (c.pedido_id = p.id OR ',' || COALESCE(c.pedido_ids, '') || ',' LIKE '%,' || p.id || ',%')
+            LEFT JOIN usuarios responsable ON c.mesero_id = responsable.id
             WHERE p.id = ?
         `, [id]);
 

@@ -13,6 +13,7 @@ export const cuentasModel = {
                 FROM pedidos p
                 JOIN mesas m ON p.mesa_id = m.id
                 WHERE p.estado != 'cancelado' AND m.estado != 'disponible'
+                ORDER BY p.fecha_creacion ASC, p.id ASC
             `);
 
             for (const ped of (pedidosActivos || [])) {

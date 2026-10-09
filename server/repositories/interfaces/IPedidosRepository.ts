@@ -17,6 +17,9 @@ export interface PedidoEntity {
     mesa_numero?: number;
     mesero_id: number;
     mesero_nombre?: string;
+    mesa_mesero_id?: number | null;
+    mesa_mesero_nombre?: string | null;
+    cuenta_estado?: string;
     estado: string;
     fecha_creacion: string | Date;
     items?: DetallePedidoEntity[];

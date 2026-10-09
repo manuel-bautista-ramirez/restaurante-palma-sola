@@ -10,6 +10,10 @@ export type DomainEvents = {
         area?: string;
         mesaNumero?: number;
         mesero_id?: number;
+        mesero_nombre?: string;
+        mesero_responsable_id?: number;
+        mesero_responsable_nombre?: string;
+        mesero_ayudante_nombre?: string | null;
     };
     'item:eliminado': {
         pedidoId: number;

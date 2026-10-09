@@ -84,6 +84,8 @@ export default function MesasPage() {
     mesas,
     mesasAtendidas,
     setMesasAtendidas,
+    mesasEnCaptura,
+    setMesasEnCaptura,
     loading,
     loadMesas,
     updateMesaLocal,
@@ -155,12 +157,20 @@ export default function MesasPage() {
       }
     };
 
+    const handleMesasEnCaptura = (list: any[]) => {
+      if (Array.isArray(list)) {
+        setMesasEnCaptura(list);
+      }
+    };
+
     socketService.emit('obtener_mesas_atendidas');
+    socketService.emit('obtener_mesas_en_captura');
     socketService.on('estado_mesa_actualizado', handleMesaActualizada);
     socketService.on('pago_procesado', handlePagoProcesado);
     socketService.on('item_estado_actualizado', handleItemActualizado);
     socketService.on('comanda_creada', handleComandaCreada);
     socketService.on('mesas_atendidas_actualizadas', handleMesasAtendidas);
+    socketService.on('mesas_en_captura_actualizadas', handleMesasEnCaptura);
 
     return () => {
       clearInterval(timerInterval);
@@ -169,8 +179,9 @@ export default function MesasPage() {
       socketService.off('item_estado_actualizado', handleItemActualizado);
       socketService.off('comanda_creada', handleComandaCreada);
       socketService.off('mesas_atendidas_actualizadas', handleMesasAtendidas);
+      socketService.off('mesas_en_captura_actualizadas', handleMesasEnCaptura);
     };
-  }, [loadMesas, updateMesaLocal, cargarPedidos, setMesasAtendidas]);
+  }, [loadMesas, updateMesaLocal, cargarPedidos, setMesasAtendidas, setMesasEnCaptura]);
 
   // El estado global de la mesa NO cambia a servido hasta que TODOS los platillos terminen su preparación
   const getEstadoEfectivoMesa = useCallback((mesa: Mesa): Mesa['estado'] => {
@@ -211,9 +222,12 @@ export default function MesasPage() {
     if (soloMisMesas && user?.rol === 'mesero') {
       const atencion = mesasAtendidas.find((a) => a.mesaId === m.id);
       const ped = pedidos.find((p) => p.mesa_id === m.id && p.estado !== 'cancelado');
-      const esMia = atencion?.meseroId === user.id || ped?.mesero_id === user.id ||
+      const esMia = atencion?.meseroId === user.id ||
+        ped?.mesa_mesero_id === user.id ||
+        ped?.mesero_id === user.id ||
         (Boolean(user.nombre) && (
           atencion?.meseroNombre?.toLowerCase() === user.nombre.toLowerCase() ||
+          ped?.mesa_mesero_nombre?.toLowerCase() === user.nombre.toLowerCase() ||
           ped?.mesero_nombre?.toLowerCase() === user.nombre.toLowerCase()
         ));
       if (!esMia) return false;
@@ -408,13 +422,17 @@ export default function MesasPage() {
     }
   };
 
+  const puedeAtenderPedido = (pedido: Pedido) =>
+    Number(pedido.mesero_id) === Number(user?.id)
+    || Number(pedido.mesa_mesero_id ?? pedido.mesero_id) === Number(user?.id);
+
   // 1. Platillos listos en barra o pase esperando que el mesero los recoja
   const platillosListosEnPase = pedidos.flatMap((p) => {
     const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
     if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
 
-    // Si el usuario es mesero, solo mostrar items de sus propios pedidos
-    if (user?.rol === 'mesero' && p.mesero_id !== user.id) return [];
+    // El responsable y el mesero que capturó el pedido pueden recogerlo.
+    if (user?.rol === 'mesero' && !puedeAtenderPedido(p)) return [];
 
     return (p.items || [])
       .filter((i) => i.estado_item === 'listo')
@@ -423,7 +441,10 @@ export default function MesasPage() {
         pedidoId: p.id,
         mesaNumero: p.mesa_numero,
         mesaId: p.mesa_id,
-        meseroNombre: p.mesero_nombre,
+        meseroResponsableNombre: p.mesa_mesero_nombre || p.mesero_nombre,
+        meseroAyudanteNombre: Number(p.mesero_id) !== Number(p.mesa_mesero_id ?? p.mesero_id)
+          ? p.mesero_nombre
+          : null,
         pedido_fecha_creacion: p.fecha_creacion,
       }));
   });
@@ -433,8 +454,8 @@ export default function MesasPage() {
     const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
     if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
 
-    // Si el usuario es mesero, solo mostrar items de sus propios pedidos
-    if (user?.rol === 'mesero' && p.mesero_id !== user.id) return [];
+    // Ambos meseros conservan visibilidad mientras los platillos llegan a la mesa.
+    if (user?.rol === 'mesero' && !puedeAtenderPedido(p)) return [];
 
     return (p.items || [])
       .filter((i) => i.estado_item === 'en_entrega')
@@ -443,7 +464,10 @@ export default function MesasPage() {
         pedidoId: p.id,
         mesaNumero: p.mesa_numero,
         mesaId: p.mesa_id,
-        meseroNombre: p.mesero_nombre,
+        meseroResponsableNombre: p.mesa_mesero_nombre || p.mesero_nombre,
+        meseroAyudanteNombre: Number(p.mesero_id) !== Number(p.mesa_mesero_id ?? p.mesero_id)
+          ? p.mesero_nombre
+          : null,
       }));
   });
 
@@ -459,7 +483,7 @@ export default function MesasPage() {
         mapa.set(num, {
           mesaNumero: num,
           mesaId: item.mesaId,
-          meseroNombre: item.meseroNombre,
+          meseroNombre: item.meseroResponsableNombre,
           items: [item],
         });
       }
@@ -478,7 +502,7 @@ export default function MesasPage() {
         mapa.set(num, {
           mesaNumero: num,
           mesaId: item.mesaId,
-          meseroNombre: item.meseroNombre,
+          meseroNombre: item.meseroResponsableNombre,
           items: [item],
         });
       }
@@ -626,6 +650,10 @@ export default function MesasPage() {
                                 </span>
                               </div>
                               <p className="text-xs font-black text-white truncate" title={item.producto_nombre}>{item.cantidad}x {item.producto_nombre}</p>
+                              <p className="text-[9px] text-slate-400 truncate">
+                                Responsable: {item.meseroResponsableNombre}
+                                {item.meseroAyudanteNombre && ` · Apoyo: ${item.meseroAyudanteNombre}`}
+                              </p>
                               {item.observaciones && (
                                 <p className="text-[10px] text-amber-300 truncate font-medium" title={item.observaciones}>Nota: {item.observaciones}</p>
                               )}
@@ -734,6 +762,10 @@ export default function MesasPage() {
                                 </span>
                               </div>
                               <p className="text-xs font-black text-white truncate" title={item.producto_nombre}>{item.cantidad}x {item.producto_nombre}</p>
+                              <p className="text-[9px] text-slate-400 truncate">
+                                Responsable: {item.meseroResponsableNombre}
+                                {item.meseroAyudanteNombre && ` · Apoyo: ${item.meseroAyudanteNombre}`}
+                              </p>
                               {item.observaciones && (
                                 <p className="text-[10px] text-amber-300 truncate font-medium" title={item.observaciones}>Nota: {item.observaciones}</p>
                               )}
@@ -844,19 +876,22 @@ export default function MesasPage() {
               const pedidoMesa = estadoMesa === 'disponible'
                 ? null
                 : pedidos.find((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
+              const pedidoResponsable = pedidos
+                .filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado')
+                .sort((a, b) => new Date(a.fecha_creacion).getTime() - new Date(b.fecha_creacion).getTime())[0];
               const itemsListosMesa = (pedidoMesa?.items || []).filter((i) => i.estado_item === 'listo');
               const itemsEnEntregaMesa = (pedidoMesa?.items || []).filter((i) => i.estado_item === 'en_entrega');
               const totalItemsMesa = (pedidoMesa?.items || []).reduce((sum, i) => sum + i.cantidad, 0);
 
               const atencion = mesasAtendidas.find((a) => a.mesaId === mesa.id);
-              const meseroNombre = atencion?.meseroNombre || pedidoMesa?.mesero_nombre || null;
-              const meseroId = atencion?.meseroId ?? pedidoMesa?.mesero_id ?? null;
+              const captura = mesasEnCaptura.find((c) => c.mesaId === mesa.id);
+              const meseroNombre = atencion?.meseroNombre || pedidoMesa?.mesa_mesero_nombre || pedidoResponsable?.mesa_mesero_nombre || pedidoResponsable?.mesero_nombre || pedidoMesa?.mesero_nombre || null;
+              const meseroId = atencion?.meseroId ?? pedidoMesa?.mesa_mesero_id ?? pedidoResponsable?.mesa_mesero_id ?? pedidoResponsable?.mesero_id ?? pedidoMesa?.mesero_id ?? null;
               const esMiMesa = meseroId === user?.id || (Boolean(user?.nombre) && meseroNombre?.toLowerCase() === user?.nombre.toLowerCase());
+              const meseroAtendiendoNombre = captura?.meseroNombre || meseroNombre;
+              const meseroAtendiendoId = captura?.meseroId ?? meseroId;
+              const atiendeMesaActual = meseroAtendiendoId === user?.id;
 
-              const atendidaPorOtro = atencion && atencion.meseroId !== user?.id && user?.rol === 'mesero';
-              const atendidaPorMi = atencion && atencion.meseroId === user?.id;
-              const atendidaPorAdmin = atencion && user?.rol === 'administrador';
-              
               // Bloquear mesas fuera de servicio para meseros (no para administradores)
               const mesaFueraDeServicio = estadoMesa === 'fuera_de_servicio' && user?.rol !== 'administrador';
               const mesaReservada = estadoMesa === 'reservada' && user?.rol !== 'administrador';
@@ -865,19 +900,19 @@ export default function MesasPage() {
                 <div
                   key={mesa.id}
                   className={`border ${
-                    atendidaPorOtro || mesaFueraDeServicio
+                    captura || mesaFueraDeServicio
                       ? 'border-amber-500/60 bg-amber-950/20 shadow-amber-950/30'
                       : mesaReservada
                         ? 'border-cyan-500/60 bg-cyan-950/20 shadow-cyan-950/30'
                         : config.bg
                   } rounded-3xl p-4 shadow-lg backdrop-blur-md transition-all duration-200 flex flex-col justify-between min-h-52 ${
-                    atendidaPorOtro || mesaFueraDeServicio || mesaReservada ? 'cursor-not-allowed opacity-85' : 'cursor-pointer hover:-translate-y-1'
+                    captura || mesaFueraDeServicio || mesaReservada ? 'cursor-not-allowed opacity-85' : 'cursor-pointer hover:-translate-y-1'
                   } relative group`}
                   onClick={() => {
-                    if (atendidaPorOtro) {
+                    if (captura) {
                       addToast({
-                        title: `Mesa #${mesa.numero} Deshabilitada`,
-                        description: `Esta mesa está siendo atendida en este momento por ${atencion.meseroNombre}.`,
+                        title: `Mesa #${mesa.numero} en atención`,
+                        description: `${captura.meseroNombre} está capturando un pedido en esta mesa.`,
                         type: 'warning',
                         duration: 3500,
                       });
@@ -930,11 +965,11 @@ export default function MesasPage() {
                         </span>
                       </div>
 
-                      {/* Nombre visible del mesero que está atendiendo la mesa */}
-                      {meseroNombre && !mesaFueraDeServicio && !mesaReservada && (
+                      {/* El responsable permanece visible hasta liquidar la cuenta. */}
+                      {meseroAtendiendoNombre && !mesaFueraDeServicio && !mesaReservada && (
                         <div
                           className={`p-1.5 rounded-xl border text-[11px] font-black flex items-center justify-between gap-1 shadow-sm ${
-                            esMiMesa
+                            atiendeMesaActual && !captura
                               ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
                               : 'bg-purple-950/60 border-purple-500/40 text-purple-300'
                           }`}
@@ -945,12 +980,14 @@ export default function MesasPage() {
                               className={`w-3.5 h-3.5 shrink-0 ${esMiMesa ? 'text-emerald-400' : 'text-purple-400'}`}
                             />
                             <span className="truncate">
-                              {esMiMesa ? `Atiendes tú (${meseroNombre})` : `Mesero: ${meseroNombre}`}
+                              {meseroNombre
+                                ? `Responsable: ${meseroNombre}`
+                                : `En atención: ${meseroAtendiendoNombre}`}
                             </span>
                           </span>
-                          {atendidaPorOtro ? (
-                            <span className="text-[9px] bg-amber-500/30 text-amber-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0 animate-pulse">
-                              Bloqueada
+                          {captura ? (
+                            <span className="text-[9px] bg-amber-500/30 text-amber-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0 animate-pulse group-hover:text-yellow-300">
+                              En atención: {captura.meseroNombre}
                             </span>
                           ) : atencion ? (
                             <span className="text-[9px] bg-emerald-500/30 text-emerald-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0 animate-pulse">
@@ -1067,15 +1104,15 @@ export default function MesasPage() {
 
                   {/* Botones de Acción Rápida con Iconify */}
                   <div className="mt-auto flex min-w-0 flex-col items-stretch gap-1.5 border-t border-slate-800/80 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                    {atendidaPorOtro || mesaFueraDeServicio || mesaReservada ? (
+                    {captura || mesaFueraDeServicio || mesaReservada ? (
                       <button
-                        disabled
+                        disabled={Boolean(captura || mesaFueraDeServicio || mesaReservada)}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (atendidaPorOtro) {
+                          if (captura) {
                             addToast({
-                              title: `Mesa #${mesa.numero} Deshabilitada`,
-                              description: `Esta mesa está siendo atendida en este momento por ${atencion.meseroNombre}.`,
+                              title: `Mesa #${mesa.numero} en atención`,
+                              description: `${captura.meseroNombre} está capturando un pedido en esta mesa.`,
                               type: 'warning',
                               duration: 3500,
                             });
@@ -1100,38 +1137,32 @@ export default function MesasPage() {
                             ? 'border-rose-800 bg-rose-950/30 text-rose-400'
                             : mesaReservada
                               ? 'border-cyan-800 bg-cyan-950/30 text-cyan-400'
-                              : 'border-slate-800 bg-slate-900 text-slate-500'
+                              : 'border-slate-800 bg-slate-900 text-slate-500 hover:text-yellow-300'
                         }`}
                         title={
-                          mesaFueraDeServicio
+                          captura
+                            ? `En atención: ${captura.meseroNombre}`
+                            : mesaFueraDeServicio
                             ? 'Mesa fuera de servicio'
-                            : mesaReservada
-                              ? 'Mesa reservada'
-                              : `Mesa bloqueada: ${atencion?.meseroNombre} la está atendiendo`
+                            : 'Mesa reservada'
                         }
                       >
                         <Icon
-                          icon={
-                            mesaFueraDeServicio
-                              ? 'solar:shield-cross-bold'
-                              : mesaReservada
-                                ? 'solar:clock-circle-bold'
-                                : 'solar:lock-keyhole-bold'
-                          }
+                          icon={captura ? 'solar:lock-keyhole-bold' : mesaFueraDeServicio ? 'solar:shield-cross-bold' : 'solar:clock-circle-bold'}
                           className={`w-3.5 h-3.5 ${
-                            mesaFueraDeServicio
+                            captura
+                              ? 'text-amber-400 group-hover:text-yellow-300'
+                              : mesaFueraDeServicio
                               ? 'text-rose-400'
-                              : mesaReservada
-                                ? 'text-cyan-400'
-                                : 'text-amber-400'
+                              : 'text-cyan-400'
                           }`}
                         />
                         <span>
-                          {mesaFueraDeServicio
+                          {captura
+                            ? `En atención: ${captura.meseroNombre}`
+                            : mesaFueraDeServicio
                             ? 'Fuera Servicio'
-                            : mesaReservada
-                              ? 'Reservada'
-                              : 'En Atención'}
+                            : 'Reservada'}
                         </span>
                       </button>
                     ) : (
@@ -1198,6 +1229,8 @@ export default function MesasPage() {
       {modalMesa && (() => {
         const atencionModal = mesasAtendidas.find((a) => a.mesaId === modalMesa.id);
         const modalAtendidaPorOtro = atencionModal && atencionModal.meseroId !== user?.id && user?.rol === 'mesero';
+        const capturaModal = mesasEnCaptura.find((c) => c.mesaId === modalMesa.id);
+        const modalEnCaptura = Boolean(capturaModal);
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in">
@@ -1226,11 +1259,18 @@ export default function MesasPage() {
               </div>
 
               {/* Banner de Mesa Atendida en Modal */}
-              {modalAtendidaPorOtro && (
-                <div className="mb-3 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center gap-2.5 text-xs font-bold animate-pulse">
+              {modalEnCaptura ? (
+                <div className="mb-3 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center gap-2.5 text-xs font-bold">
                   <Icon icon="solar:lock-keyhole-bold" className="w-5 h-5 text-amber-400 shrink-0" />
                   <span>
-                    Esta mesa está siendo atendida en este momento por <strong>{atencionModal.meseroNombre}</strong>.
+                    Esta mesa está en atención por <strong>{capturaModal?.meseroNombre}</strong>, quien está capturando el pedido.
+                  </span>
+                </div>
+              ) : modalAtendidaPorOtro && (
+                <div className="mb-3 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center gap-2.5 text-xs font-bold">
+                  <Icon icon="solar:info-circle-bold" className="w-5 h-5 text-amber-400 shrink-0" />
+                  <span>
+                    Esta mesa está siendo atendida por <strong>{atencionModal.meseroNombre}</strong>. Si envías un nuevo pedido, pasarás a ser el responsable de la mesa.
                   </span>
                 </div>
               )}
@@ -1406,12 +1446,12 @@ export default function MesasPage() {
             {/* Acciones Rápidas */}
             <div className="space-y-2 pt-3 border-t border-slate-800">
               <button
-                disabled={!!modalAtendidaPorOtro}
+                disabled={modalEnCaptura}
                 onClick={() => {
-                  if (modalAtendidaPorOtro) {
+                  if (modalEnCaptura) {
                     addToast({
-                      title: `Mesa #${modalMesa.numero} Deshabilitada`,
-                      description: `Esta mesa está siendo atendida en este momento por ${atencionModal.meseroNombre}.`,
+                      title: `Mesa #${modalMesa.numero} en atención`,
+                      description: `${capturaModal?.meseroNombre} está capturando un pedido en esta mesa.`,
                       type: 'warning',
                       duration: 3500,
                     });
@@ -1420,13 +1460,13 @@ export default function MesasPage() {
                   router.push(`/comanda/${modalMesa.id}`);
                 }}
                 className={`w-full py-2.5 px-4 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition ${
-                  modalAtendidaPorOtro
-                    ? 'bg-slate-800 text-slate-500 border border-slate-700/60 cursor-not-allowed opacity-80'
+                  modalEnCaptura
+                    ? 'bg-slate-800 text-slate-500 border border-slate-700/60 cursor-not-allowed'
                     : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20 cursor-pointer'
                 }`}
               >
-                <Icon icon={modalAtendidaPorOtro ? 'solar:lock-keyhole-bold' : 'solar:pen-new-square-bold'} className="w-4 h-4 text-amber-400" />
-                <span>{modalAtendidaPorOtro ? `Mesa ocupada por ${atencionModal?.meseroNombre}` : 'Abrir / Agregar a Comanda'}</span>
+                <Icon icon={modalEnCaptura ? 'solar:lock-keyhole-bold' : 'solar:pen-new-square-bold'} className="w-4 h-4" />
+                <span>{modalEnCaptura ? 'Mesa en atención' : modalAtendidaPorOtro ? 'Tomar pedido' : 'Abrir / Agregar a Comanda'}</span>
               </button>
 
               <button

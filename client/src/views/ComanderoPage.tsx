@@ -267,7 +267,7 @@ export default function ComanderoPage() {
 
   // Usuario actual y estado de mesas atendidas
   const { user } = useAuthStore();
-  const { mesasAtendidas, setMesasAtendidas } = useTableStore();
+  const { mesasAtendidas, setMesasAtendidas, setMesasEnCaptura } = useTableStore();
 
   const {
     items,
@@ -333,15 +333,56 @@ export default function ComanderoPage() {
   }, [mesaId, addToast, user, router]);
 
   useEffect(() => {
-    const validarMesa = async () => {
-      if (!mesaId) return;
-      
-      // Verificar inmediatamente el estado de la mesa antes de cargar cualquier cosa
+    if (!mesaId) return;
+
+    let cancelado = false;
+    let capturaAdquirida = false;
+    const numMesa = Number(mesaId);
+
+    const handleUpdate = (data?: any) => {
+      if (!data || data.estado === 'listo' || data.estado === 'entregado') {
+        cargarPedidoActivo();
+      }
+    };
+
+    const handlePago = (data: { mesaId: number }) => {
+      if (data?.mesaId === numMesa) setPedidoActivo(null);
+    };
+
+    const handleMesasAtendidas = (list: any[]) => {
+      if (Array.isArray(list)) setMesasAtendidas(list);
+    };
+
+    const handleMesasEnCaptura = (list: any[]) => {
+      if (Array.isArray(list)) setMesasEnCaptura(list);
+    };
+
+    const handleProductoActualizado = async () => {
+      try {
+        const [prodsData, catsData] = await Promise.all([
+          api.getProductos(),
+          api.getCategorias(),
+        ]);
+        setProductos(prodsData);
+        setCategorias(catsData);
+      } catch (err) {
+        console.error('Error al recargar productos y categorías:', err);
+      }
+    };
+
+    socketService.on('item_estado_actualizado', handleUpdate);
+    socketService.on('comanda_creada', handleUpdate);
+    socketService.on('estado_mesa_actualizado', handleUpdate);
+    socketService.on('pago_procesado', handlePago);
+    socketService.on('mesas_atendidas_actualizadas', handleMesasAtendidas);
+    socketService.on('mesas_en_captura_actualizadas', handleMesasEnCaptura);
+    socketService.on('producto_actualizado', handleProductoActualizado);
+
+    const iniciarCaptura = async () => {
       try {
         const mesas = await api.getMesas();
-        const mesaActual = mesas.find((m) => m.id === Number(mesaId));
-        
-        // Bloquear acceso a mesas fuera de servicio o reservadas para meseros
+        const mesaActual = mesas.find((m) => m.id === numMesa);
+
         if (mesaActual && user?.rol !== 'administrador') {
           if (mesaActual.estado === 'fuera_de_servicio') {
             addToast({
@@ -351,7 +392,7 @@ export default function ComanderoPage() {
               duration: 3500,
             });
             router.push('/mesas');
-            return false;
+            return;
           }
           if (mesaActual.estado === 'reservada') {
             addToast({
@@ -361,107 +402,73 @@ export default function ComanderoPage() {
               duration: 3500,
             });
             router.push('/mesas');
-            return false;
+            return;
           }
         }
-        return true;
+
+        const resultado = await socketService.emitWithAck<{ ok: boolean; meseroNombre?: string }>(
+          'mesa:iniciar_captura',
+          {
+            mesaId: numMesa,
+            meseroId: user?.id,
+            meseroNombre: user?.nombre || 'Mesero',
+          }
+        );
+        if (!resultado.ok) {
+          addToast({
+            title: `Mesa #${numMesa} en atención`,
+            description: `Otro mesero (${resultado.meseroNombre || 'Mesero'}) está capturando un pedido en esta mesa. Intente de nuevo más tarde.`,
+            type: 'warning',
+            duration: 4500,
+          });
+          router.push('/mesas');
+          return;
+        }
+
+        capturaAdquirida = true;
+        if (cancelado) {
+          socketService.emit('mesa:terminar_captura', { mesaId: numMesa });
+          return;
+        }
+
+        setMesaId(numMesa);
+        const [prodsData, catsData] = await Promise.all([
+          api.getProductos(),
+          api.getCategorias(),
+        ]);
+        if (cancelado) return;
+        setProductos(prodsData);
+        setCategorias(catsData);
+        setLoading(false);
+        await cargarPedidoActivo();
       } catch (err) {
-        console.error('Error al validar estado de mesa:', err);
-        return false;
+        console.error('Error al iniciar captura de comanda:', err);
+        addToast({
+          title: 'Error de conexión',
+          description: 'No se pudo iniciar la atención de esta mesa. Intente nuevamente.',
+          type: 'warning',
+          duration: 3500,
+        });
+        router.push('/mesas');
       }
     };
 
-    validarMesa().then(puedeContinuar => {
-      if (!puedeContinuar) return;
+    iniciarCaptura();
 
-      if (mesaId) {
-        const numMesa = Number(mesaId);
-        setMesaId(numMesa);
-
-        // Notificar a todos los meseros que este mesero empezó a atender la mesa
-        if (user?.id) {
-          socketService.emit('mesa:iniciar_atencion', {
-            mesaId: numMesa,
-            meseroId: user.id,
-            meseroNombre: user.nombre || 'Mesero',
-          });
-        }
+    return () => {
+      cancelado = true;
+      socketService.off('item_estado_actualizado', handleUpdate);
+      socketService.off('comanda_creada', handleUpdate);
+      socketService.off('estado_mesa_actualizado', handleUpdate);
+      socketService.off('pago_procesado', handlePago);
+      socketService.off('mesas_atendidas_actualizadas', handleMesasAtendidas);
+      socketService.off('mesas_en_captura_actualizadas', handleMesasEnCaptura);
+      socketService.off('producto_actualizado', handleProductoActualizado);
+      if (capturaAdquirida) {
+        socketService.emit('mesa:terminar_captura', { mesaId: numMesa });
       }
-
-      const fetchProductosYCategorias = async () => {
-        try {
-          const [prodsData, catsData] = await Promise.all([
-            api.getProductos(),
-            api.getCategorias(),
-          ]);
-          setProductos(prodsData);
-          setCategorias(catsData);
-        } catch (err) {
-          console.error('Error al cargar menú y categorías:', err);
-          addToast({
-            title: 'Error de conexión',
-            description: 'No se pudo cargar el menú. Verifique su conexión.',
-            type: 'warning',
-            duration: 3000,
-          });
-        } finally {
-          setLoading(false);
-        }
-      };
-      fetchProductosYCategorias();
-      cargarPedidoActivo();
-
-      const handleUpdate = (data?: any) => {
-        if (!data || data.estado === 'listo' || data.estado === 'entregado') {
-          cargarPedidoActivo();
-        }
-      };
-
-      const handlePago = (data: { mesaId: number }) => {
-        if (data?.mesaId === Number(mesaId)) {
-          setPedidoActivo(null);
-        }
-      };
-
-      const handleMesasAtendidas = (list: any[]) => {
-        if (Array.isArray(list)) {
-          setMesasAtendidas(list);
-        }
-      };
-
-      const handleProductoActualizado = async () => {
-        try {
-          const [prodsData, catsData] = await Promise.all([
-            api.getProductos(),
-            api.getCategorias(),
-          ]);
-          setProductos(prodsData);
-          setCategorias(catsData);
-        } catch (err) {
-          console.error('Error al recargar productos y categorías:', err);
-        }
-      };
-
-      socketService.on('item_estado_actualizado', handleUpdate);
-      socketService.on('comanda_creada', handleUpdate);
-      socketService.on('estado_mesa_actualizado', handleUpdate);
-      socketService.on('pago_procesado', handlePago);
-      socketService.on('mesas_atendidas_actualizadas', handleMesasAtendidas);
-      socketService.on('producto_actualizado', handleProductoActualizado);
-
-      return () => {
-        if (mesaId) {
-          socketService.emit('mesa:terminar_atencion', { mesaId: Number(mesaId) });
-        }
-        socketService.off('item_estado_actualizado', handleUpdate);
-        socketService.off('comanda_creada', handleUpdate);
-        socketService.off('estado_mesa_actualizado', handleUpdate);
-        socketService.off('pago_procesado', handlePago);
-        socketService.off('mesas_atendidas_actualizadas', handleMesasAtendidas);
-        socketService.off('producto_actualizado', handleProductoActualizado);
-      };
-    });
-  }, [mesaId, user, setMesaId, cargarPedidoActivo, addToast, setMesasAtendidas, router]);
+    };
+  }, [mesaId, user, setMesaId, cargarPedidoActivo, addToast, setMesasAtendidas, setMesasEnCaptura, router]);
 
   // Bloquear scroll de la página de fondo cuando el modal de personalización esté abierto
   useEffect(() => {
@@ -850,7 +857,36 @@ export default function ComanderoPage() {
         observaciones: i.observaciones || null,
       }));
 
+      const atencionActual = mesasAtendidas.find((atencion) => atencion.mesaId === Number(mesaId));
+      let meseroResponsable = atencionActual
+        ? { id: atencionActual.meseroId, nombre: atencionActual.meseroNombre }
+        : null;
+
+      if (!meseroResponsable) {
+        const pedidosMesa = await api.getPedidos(undefined, undefined, Number(mesaId));
+        const pedidoInicial = pedidosMesa
+          .filter((pedido) => pedido.estado !== 'cancelado' && pedido.cuenta_estado !== 'pagada')
+          .sort((a, b) => new Date(a.fecha_creacion).getTime() - new Date(b.fecha_creacion).getTime())[0];
+        if (pedidoInicial) {
+          meseroResponsable = {
+            id: pedidoInicial.mesa_mesero_id ?? pedidoInicial.mesero_id,
+            nombre: pedidoInicial.mesa_mesero_nombre || pedidoInicial.mesero_nombre,
+          };
+        }
+      }
+
       await api.crearPedido(Number(mesaId), payload, idempotencyKey);
+
+      const responsableParaMesa = meseroResponsable || (user
+        ? { id: user.id, nombre: user.nombre || 'Mesero' }
+        : null);
+      if (responsableParaMesa) {
+        socketService.emit('mesa:iniciar_atencion', {
+          mesaId: Number(mesaId),
+          meseroId: responsableParaMesa.id,
+          meseroNombre: responsableParaMesa.nombre,
+        });
+      }
 
       addToast({
         title: `¡Comanda Marchada con Éxito!`,
@@ -861,9 +897,6 @@ export default function ComanderoPage() {
 
       clearCart();
       await cargarPedidoActivo();
-      if (mesaId) {
-        socketService.emit('mesa:terminar_atencion', { mesaId: Number(mesaId) });
-      }
       router.push('/mesas');
     } catch (err: any) {
       setErrorEnvio(err.message || 'Error al enviar comanda.');
@@ -885,22 +918,13 @@ export default function ComanderoPage() {
         {/* Catálogo de Productos (Columna Izquierda con Scroll Independiente) */}
         <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           {otraAtencion && (
-            <div className="mb-3 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center justify-between gap-3 text-xs font-semibold shadow-lg shrink-0">
+            <div className="mb-3 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center gap-3 text-xs font-semibold shadow-lg shrink-0">
               <div className="flex items-center gap-2">
-                <Icon icon="solar:shield-warning-bold" className="w-5 h-5 text-amber-400 shrink-0 animate-bounce" />
+                <Icon icon="solar:info-circle-bold" className="w-5 h-5 text-amber-400 shrink-0" />
                 <span>
-                  <strong>Aviso de concurrencia:</strong> La Mesa #{mesaId} está siendo atendida en este momento por <strong>{otraAtencion.meseroNombre}</strong>.
+                  Esta mesa es responsabilidad de <strong>{otraAtencion.meseroNombre}</strong>. Puedes ayudar con este pedido; el responsable no cambiará.
                 </span>
               </div>
-              <button
-                onClick={() => {
-                  socketService.emit('mesa:terminar_atencion', { mesaId: numMesa });
-                  router.push('/mesas');
-                }}
-                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition cursor-pointer shrink-0"
-              >
-                Volver a Mesas
-              </button>
             </div>
           )}
 
@@ -908,9 +932,6 @@ export default function ComanderoPage() {
           <div className="flex items-center justify-between gap-3 mb-3 shrink-0">
             <button
               onClick={() => {
-                if (mesaId) {
-                  socketService.emit('mesa:terminar_atencion', { mesaId: Number(mesaId) });
-                }
                 router.push('/mesas');
               }}
               className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-bold transition cursor-pointer shadow-xs"
