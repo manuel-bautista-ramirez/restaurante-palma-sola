@@ -11,8 +11,9 @@ import MenuAdminTab from '@/components/admin/MenuAdminTab';
 import MesasAdminTab from '@/components/admin/MesasAdminTab';
 import ModalPortal from '@/components/ui/ModalPortal';
 import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
+import BackupsAdminTab from '@/components/admin/BackupsAdminTab';
 
-type Tab = 'menu' | 'usuarios' | 'mesas' | 'permisos' | 'sistema' | 'restaurante';
+type Tab = 'menu' | 'usuarios' | 'mesas' | 'permisos' | 'sistema' | 'respaldos' | 'restaurante';
 type Health = Awaited<ReturnType<typeof api.getAdminHealth>>;
 
 const roles: UserInfo['rol'][] = ['administrador', 'mesero', 'cajero', 'cocinero', 'barman'];
@@ -178,6 +179,7 @@ function AdminPageContent() {
               ['usuarios', 'Personal y Cuentas', 'solar:users-group-rounded-bold'],
               ['permisos', 'Roles y permisos', 'solar:shield-keyhole-bold'],
               ['sistema', 'Monitoreo', 'solar:chart-bold'],
+              ['respaldos', 'Respaldos', 'solar:database-bold'],
               ['restaurante', 'Datos Restaurante', 'solar:shop-2-bold'],
             ] as const).map(([value, label, icon]) => (
               <button
@@ -596,6 +598,9 @@ function AdminPageContent() {
               </div>
             </section>
           )}
+
+          {/* TAB: RESPALDOS */}
+          {tab === 'respaldos' && <BackupsAdminTab />}
 
           {/* TAB 5: RESTAURANTE */}
           {tab === 'restaurante' && (

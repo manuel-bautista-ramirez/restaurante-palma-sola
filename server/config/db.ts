@@ -65,4 +65,6 @@ export const checkConnection = async () => {
     }
 };
 
+export const isSqlite = () => isUsingSqlite;
+
 export default dbClient;

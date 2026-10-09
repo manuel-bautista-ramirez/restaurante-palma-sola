@@ -13,6 +13,7 @@ import reportesRoutes from './routes/reportes';
 import ventasRoutes from './routes/ventas';
 import printRoutes from './routes/print';
 import configuracionRoutes from './routes/configuracion';
+import backupRoutes from './routes/backup';
 import { verificarToken, autorizarRol } from './middleware/auth';
 
 import { requestIdMiddleware } from './core/middlewares/requestId';
@@ -34,6 +35,9 @@ app.use(cors({
     },
     credentials: true
 }));
+
+// Respaldos: se monta antes del parser global para admitir archivos grandes
+app.use('/api/admin/backups', backupRoutes);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
