@@ -1,5 +1,40 @@
 @import "tailwindcss";
 
+
+@keyframes redBreathe {
+  0%, 100% { color: #f87171; }  /* red-400 brillante */
+  50%      { color: #991b1b; }  /* red-800 apagado */
+}
+
+.animate-red-breathe {
+  animation: redBreathe 1.2s ease-in-out infinite;
+}
+
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(6, 78, 59, 0.25);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.55);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(52, 211, 153, 0.9);
+}
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(16, 185, 129, 0.55) rgba(6, 78, 59, 0.25);
+}
+
 :root {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }

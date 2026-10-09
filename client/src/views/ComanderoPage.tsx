@@ -288,7 +288,7 @@ export default function ComanderoPage() {
     try {
       const mesas = await api.getMesas();
       const mesaActual = mesas.find((m) => m.id === Number(mesaId));
-      
+
       // Verificar si la mesa está fuera de servicio o reservada (solo para meseros)
       if (mesaActual && user?.rol !== 'administrador') {
         if (mesaActual.estado === 'fuera_de_servicio') {
@@ -312,7 +312,7 @@ export default function ComanderoPage() {
           return;
         }
       }
-      
+
       if (mesaActual && mesaActual.estado === 'disponible') {
         setPedidoActivo(null);
         return;
@@ -497,7 +497,7 @@ export default function ComanderoPage() {
   // Lista de categorías que tienen productos disponibles
   const categoriasConProductos = useMemo(() => {
     const map = new Map<number, { id: number; nombre: string; count: number }>();
-    
+
     // Primero agregar categorías conocidas
     categorias.forEach((c) => {
       map.set(c.id, { id: c.id, nombre: c.nombre, count: 0 });
@@ -813,7 +813,7 @@ export default function ComanderoPage() {
     try {
       const mesas = await api.getMesas();
       const mesaActual = mesas.find((m) => m.id === Number(mesaId));
-      
+
       if (mesaActual && user?.rol !== 'administrador') {
         if (mesaActual.estado === 'fuera_de_servicio') {
           addToast({
@@ -1861,7 +1861,7 @@ export default function ComanderoPage() {
 
         return (
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+            className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) {
                 setProductoNota(null);
