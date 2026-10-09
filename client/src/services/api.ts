@@ -676,8 +676,11 @@ export const api = {
   },
 
   // Cuentas y Pagos
-  async getCuentas(): Promise<any[]> {
-    const response = await fetch(`${API_URL}/cuentas`, {
+  async getCuentas(mesero_id?: number): Promise<any[]> {
+    const params = new URLSearchParams();
+    if (mesero_id) params.append('mesero_id', mesero_id.toString());
+    const query = params.toString() ? `?${params.toString()}` : '';
+    const response = await fetch(`${API_URL}/cuentas${query}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();

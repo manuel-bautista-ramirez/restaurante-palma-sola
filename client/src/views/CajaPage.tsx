@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
@@ -20,6 +20,7 @@ interface Cuenta {
   descuento: number;
   total: number;
   estado: string;
+  mesero_id?: number;
   mesero_nombre?: string;
   cajero_nombre?: string;
   items?: Array<{
@@ -45,6 +46,7 @@ export default function CajaPage() {
   const [cuentas, setCuentas] = useState<Cuenta[]>([]);
   const [loading, setLoading] = useState(true);
   const [cuentaSeleccionada, setCuentaSeleccionada] = useState<Cuenta | null>(null);
+  const [filtroMesero, setFiltroMesero] = useState<string>('todos');
 
   const [pagos, setPagos] = useState<ItemPagoInput[]>([
     { metodo_pago: 'efectivo', monto: 0, efectivo_recibido: 0 },
@@ -91,17 +93,26 @@ export default function CajaPage() {
   const cargarCuentas = useCallback(async () => {
     try {
       const data = await api.getCuentas();
-      // El backend ahora devuelve cuentas consolidadas por mesa
-      setCuentas(data);
+      // Si el usuario autenticado es mesero, solo mostrar cuentas de las mesas que él está atendiendo
+      const cuentasFiltradas = user?.rol === 'mesero'
+        ? data.filter((c: any) => 
+            c.mesero_id === user.id || 
+            (user.nombre && c.mesero_nombre?.toLowerCase() === user.nombre.toLowerCase())
+          )
+        : data;
+
+      setCuentas(cuentasFiltradas);
 
       if (mesaIdParam) {
-        const encontrada = data.find((c: any) => c.mesa_id === Number(mesaIdParam));
+        const encontrada = cuentasFiltradas.find((c: any) => c.mesa_id === Number(mesaIdParam));
         if (encontrada) {
           abrirModalCobro(encontrada);
         } else {
           addToast({
             title: `Mesa #${mesaIdParam}`,
-            description: 'No se encontró cuenta con ítems entregados en esta mesa.',
+            description: user?.rol === 'mesero'
+              ? 'Esta mesa no pertenece a tus mesas atendidas o aún no tiene ítems entregados.'
+              : 'No se encontró cuenta con ítems entregados en esta mesa.',
             type: 'warning',
             duration: 4000,
           });
@@ -112,7 +123,21 @@ export default function CajaPage() {
     } finally {
       setLoading(false);
     }
-  }, [mesaIdParam, addToast]);
+  }, [mesaIdParam, user, addToast]);
+
+  const meserosDisponibles = useMemo(() => {
+    const nombres = new Set<string>();
+    cuentas.forEach((c) => {
+      if (c.mesero_nombre) nombres.add(c.mesero_nombre);
+    });
+    return Array.from(nombres);
+  }, [cuentas]);
+
+  const cuentasMostradas = useMemo(() => {
+    if (user?.rol === 'mesero') return cuentas;
+    if (filtroMesero === 'todos') return cuentas;
+    return cuentas.filter((c) => c.mesero_nombre === filtroMesero);
+  }, [cuentas, filtroMesero, user]);
 
   useEffect(() => {
     cargarCuentas();
@@ -515,14 +540,49 @@ export default function CajaPage() {
               <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-black tracking-tight text-white font-display flex items-center gap-1 sm:gap-2 flex-wrap">
                 <span>Caja</span>
                 <span className="text-[9px] sm:text-[10px] md:text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 sm:px-2 md:px-2.5 py-0.5 rounded-full font-extrabold">
-                  Cuentas: {cuentas.length}
+                  {user?.rol === 'mesero' ? `Mis Cuentas: ${cuentasMostradas.length}` : `Cuentas: ${cuentasMostradas.length}`}
                 </span>
               </h1>
               <p className="text-[9px] sm:text-[10px] md:text-xs text-slate-400 font-medium">
-                Cobro y tickets
+                {user?.rol === 'mesero'
+                  ? 'Cuentas de las mesas que tú estás atendiendo'
+                  : 'Cobro y liquidación de cuentas'}
               </p>
             </div>
           </div>
+
+          {/* Filtro por mesero para Administradores y Cajeros */}
+          {user?.rol !== 'mesero' && meserosDisponibles.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800">
+              <span className="text-[10px] font-bold text-slate-400 px-1.5 flex items-center gap-1">
+                <Icon icon="solar:user-id-bold" className="w-3 h-3 text-purple-400" />
+                Mesero:
+              </span>
+              <button
+                onClick={() => setFiltroMesero('todos')}
+                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all ${
+                  filtroMesero === 'todos'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                Todos
+              </button>
+              {meserosDisponibles.map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setFiltroMesero(m)}
+                  className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all ${
+                    filtroMesero === m
+                      ? 'bg-purple-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Grid de Cuentas Abiertas */}
@@ -531,18 +591,23 @@ export default function CajaPage() {
             <div className="inline-block animate-spin rounded-full h-10 w-10 sm:h-12 sm:w-12 border-b-2 border-emerald-500"></div>
             <p className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-slate-400">Consultando terminal de cuentas...</p>
           </div>
-        ) : cuentas.length === 0 ? (
+        ) : cuentasMostradas.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-4 sm:p-8 bg-slate-900/40 border border-slate-800/80 rounded-2xl sm:rounded-3xl backdrop-blur-sm min-h-0">
             <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl bg-slate-800/60 flex items-center justify-center mb-3 sm:mb-4 text-slate-500">
-              <Icon icon="solar:bill-list-bold" className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-400/60" /> </div>
-            <h3 className="text-base sm:text-xl font-bold text-white font-display">No hay cuentas pendientes</h3>
+              <Icon icon="solar:bill-list-bold" className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-400/60" />
+            </div>
+            <h3 className="text-base sm:text-xl font-bold text-white font-display">
+              {user?.rol === 'mesero' ? 'No tienes cuentas pendientes' : 'No hay cuentas pendientes'}
+            </h3>
             <p className="text-[10px] sm:text-xs text-slate-400 mt-1 max-w-xs sm:max-w-sm">
-              Todas las mesas están al día o no tienen comanda activa generada.
+              {user?.rol === 'mesero'
+                ? 'Solo se muestran las cuentas de las mesas que tú estás atendiendo una vez que tienen platillos entregados.'
+                : 'Todas las mesas están al día o no tienen comanda activa generada.'}
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-5">
-            {cuentas.map((c) => {
+            {cuentasMostradas.map((c) => {
               const esPendienteConfirmacion = c.estado === 'pendiente_confirmacion';
               const mostrarBotonProcesar = user?.rol === 'mesero' && !esPendienteConfirmacion;
               const mostrarBotonConfirmar = (user?.rol === 'cajero' || user?.rol === 'administrador') && esPendienteConfirmacion;
@@ -588,12 +653,19 @@ export default function CajaPage() {
                       </span>
                     </div>
 
-                    {/* Información del mesero si está pendiente de confirmación */}
-                    {esPendienteConfirmacion && c.mesero_nombre && (
-                      <div className="mb-1.5 sm:mb-2 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-amber-950/30 border border-amber-800/40 rounded-lg">
-                        <p className="text-[9px] sm:text-[10px] text-amber-300 font-medium">
-                          Mesero: <span className="font-bold">{c.mesero_nombre}</span>
-                        </p>
+                    {/* Información del mesero asignado */}
+                    {c.mesero_nombre && (
+                      <div className="mb-2 px-2.5 py-1.5 bg-slate-950/70 border border-slate-800/80 rounded-xl flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-1.5 text-slate-300">
+                          <Icon icon="solar:user-id-bold" className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                          <span>Mesero:</span>
+                          <strong className="text-white font-bold">{c.mesero_nombre}</strong>
+                        </span>
+                        {user?.rol === 'mesero' && (
+                          <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                            Atiendes tú
+                          </span>
+                        )}
                       </div>
                     )}
 

@@ -38,7 +38,7 @@ const ESTADOS_CONFIG: Record<
     icon: 'solar:fire-bold',
   },
   servido: {
-    label: 'Sirviendo Pedido',
+    label: 'Pedido Servido',
     bg: 'bg-purple-950/20 hover:bg-purple-900/30 border-purple-500/40 hover:border-purple-400',
     border: 'border-purple-500',
     badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
@@ -99,12 +99,13 @@ export default function MesasPage() {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [procesandoItemIds, setProcesandoItemIds] = useState<Set<number>>(new Set());
 
+  const [soloMisMesas, setSoloMisMesas] = useState(false);
+
   const cargarPedidos = useCallback(async () => {
     try {
-      // Filtrar pedidos por mesero_id solo si el usuario es mesero
-      // Administradores, cocineros, barmans y cajeros ven todos los pedidos
-      const meseroId = user?.rol === 'mesero' ? user.id : undefined;
-      const data = await api.getPedidos(undefined, undefined, undefined, meseroId);
+      // Cargar todas las órdenes activas para que el plano de mesas identifique
+      // el estado global y a qué mesero pertenece cada mesa
+      const data = await api.getPedidos();
       setPedidos(data);
     } catch (err) {
       console.error('Error al cargar pedidos:', err);
@@ -115,7 +116,7 @@ export default function MesasPage() {
         duration: 3000,
       });
     }
-  }, [user, addToast]);
+  }, [addToast]);
 
   useEffect(() => {
     loadMesas();
@@ -205,8 +206,20 @@ export default function MesasPage() {
   const mesasFiltradas = mesas.filter((m) => {
     if (!m) return false;
     const estadoMesa = getEstadoEfectivoMesa(m);
-    if (filtroEstado === 'todos') return true;
-    return estadoMesa === filtroEstado;
+    if (filtroEstado !== 'todos' && estadoMesa !== filtroEstado) return false;
+    
+    if (soloMisMesas && user?.rol === 'mesero') {
+      const atencion = mesasAtendidas.find((a) => a.mesaId === m.id);
+      const ped = pedidos.find((p) => p.mesa_id === m.id && p.estado !== 'cancelado');
+      const esMia = atencion?.meseroId === user.id || ped?.mesero_id === user.id ||
+        (Boolean(user.nombre) && (
+          atencion?.meseroNombre?.toLowerCase() === user.nombre.toLowerCase() ||
+          ped?.mesero_nombre?.toLowerCase() === user.nombre.toLowerCase()
+        ));
+      if (!esMia) return false;
+    }
+
+    return true;
   });
 
   const cambiarEstado = async (mesaId: number, nuevoEstado: Mesa['estado']) => {
@@ -411,6 +424,7 @@ export default function MesasPage() {
         mesaNumero: p.mesa_numero,
         mesaId: p.mesa_id,
         meseroNombre: p.mesero_nombre,
+        pedido_fecha_creacion: p.fecha_creacion,
       }));
   });
 
@@ -514,6 +528,18 @@ export default function MesasPage() {
     if (seconds < 600) return 'text-emerald-400';
     if (seconds < 1200) return 'text-amber-400';
     return 'text-rose-400';
+  };
+
+  const getTimeBetween = (from?: string | null, to?: string | null): { label: string; seconds: number } | null => {
+    if (!from || !to) return null;
+    const diffMs = Math.max(0, parseDate(to) - parseDate(from));
+    const totalSeg = Math.floor(diffMs / 1000);
+    if (totalSeg < 60) return { label: `${totalSeg} seg`, seconds: totalSeg };
+    const min = Math.floor(totalSeg / 60);
+    if (min < 60) return { label: `${min} min`, seconds: totalSeg };
+    const hrs = Math.floor(min / 60);
+    const remMin = min % 60;
+    return { label: `${hrs}h ${remMin}m`, seconds: totalSeg };
   };
   // ---------------------------
 
@@ -786,6 +812,21 @@ export default function MesasPage() {
                 </span>
               </button>
             ))}
+
+            {user?.rol === 'mesero' && (
+              <button
+                onClick={() => setSoloMisMesas(!soloMisMesas)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 border ${
+                  soloMisMesas
+                    ? 'bg-purple-600 text-white border-purple-500 shadow-lg shadow-purple-600/30'
+                    : 'bg-purple-950/30 text-purple-300 border-purple-800/50 hover:bg-purple-900/40'
+                }`}
+                title="Filtrar solo las mesas que tú estás atendiendo"
+              >
+                <Icon icon="solar:user-bold" className="w-3.5 h-3.5" />
+                <span>Mis Mesas</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -808,6 +849,10 @@ export default function MesasPage() {
               const totalItemsMesa = (pedidoMesa?.items || []).reduce((sum, i) => sum + i.cantidad, 0);
 
               const atencion = mesasAtendidas.find((a) => a.mesaId === mesa.id);
+              const meseroNombre = atencion?.meseroNombre || pedidoMesa?.mesero_nombre || null;
+              const meseroId = atencion?.meseroId ?? pedidoMesa?.mesero_id ?? null;
+              const esMiMesa = meseroId === user?.id || (Boolean(user?.nombre) && meseroNombre?.toLowerCase() === user?.nombre.toLowerCase());
+
               const atendidaPorOtro = atencion && atencion.meseroId !== user?.id && user?.rol === 'mesero';
               const atendidaPorMi = atencion && atencion.meseroId === user?.id;
               const atendidaPorAdmin = atencion && user?.rol === 'administrador';
@@ -874,7 +919,7 @@ export default function MesasPage() {
                       </div>
                     </div>
 
-                    {/* Estado Visual y Badge de Atención por Socket */}
+                    {/* Estado Visual y Badge de Mesero que atiende */}
                     <div className="mb-2 flex flex-col gap-1.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span
@@ -885,15 +930,33 @@ export default function MesasPage() {
                         </span>
                       </div>
 
-                      {atendidaPorOtro && (
-                        <div className="p-1.5 rounded-xl bg-amber-500/20 border border-amber-500/60 text-amber-300 text-[11px] font-black flex items-center justify-between gap-1 shadow-sm animate-pulse">
+                      {/* Nombre visible del mesero que está atendiendo la mesa */}
+                      {meseroNombre && !mesaFueraDeServicio && !mesaReservada && (
+                        <div
+                          className={`p-1.5 rounded-xl border text-[11px] font-black flex items-center justify-between gap-1 shadow-sm ${
+                            esMiMesa
+                              ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                              : 'bg-purple-950/60 border-purple-500/40 text-purple-300'
+                          }`}
+                        >
                           <span className="flex items-center gap-1.5 truncate">
-                            <Icon icon="solar:lock-keyhole-bold" className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                            <span className="truncate">Atiende: {atencion.meseroNombre}</span>
+                            <Icon
+                              icon={esMiMesa ? 'solar:user-check-bold' : 'solar:user-id-bold'}
+                              className={`w-3.5 h-3.5 shrink-0 ${esMiMesa ? 'text-emerald-400' : 'text-purple-400'}`}
+                            />
+                            <span className="truncate">
+                              {esMiMesa ? `Atiendes tú (${meseroNombre})` : `Mesero: ${meseroNombre}`}
+                            </span>
                           </span>
-                          <span className="text-[9px] bg-amber-500/30 text-amber-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0">
-                            Bloqueada
-                          </span>
+                          {atendidaPorOtro ? (
+                            <span className="text-[9px] bg-amber-500/30 text-amber-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0 animate-pulse">
+                              Bloqueada
+                            </span>
+                          ) : atencion ? (
+                            <span className="text-[9px] bg-emerald-500/30 text-emerald-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0 animate-pulse">
+                              En comanda
+                            </span>
+                          ) : null}
                         </div>
                       )}
 
@@ -926,20 +989,6 @@ export default function MesasPage() {
                               <span className="truncate">{mesa.cliente_reserva}</span>
                             </div>
                           )}
-                        </div>
-                      )}
-
-                      {atendidaPorMi && (
-                        <div className="p-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-                          <Icon icon="solar:user-check-bold" className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <span className="truncate">Atendiendo tú</span>
-                        </div>
-                      )}
-
-                      {atendidaPorAdmin && (
-                        <div className="p-1.5 rounded-xl bg-purple-500/20 border border-purple-500/40 text-purple-300 text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-                          <Icon icon="solar:user-id-bold" className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                          <span className="truncate">Mesero: {atencion.meseroNombre}</span>
                         </div>
                       )}
                     </div>
@@ -1103,6 +1152,15 @@ export default function MesasPage() {
                       <button
                         onClick={async (e) => {
                           e.stopPropagation();
+                          if (user?.rol === 'mesero' && !esMiMesa && meseroNombre) {
+                            addToast({
+                              title: `Mesa #${mesa.numero} de ${meseroNombre}`,
+                              description: `Esta mesa está siendo atendida por ${meseroNombre}. Solo él o un cajero/administrador puede cobrar esta cuenta.`,
+                              type: 'warning',
+                              duration: 4000,
+                            });
+                            return;
+                          }
                           if (mesa.estado !== 'esperando_pago') {
                             try {
                               await api.updateEstadoMesa(mesa.id, 'esperando_pago');

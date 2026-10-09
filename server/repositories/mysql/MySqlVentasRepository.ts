@@ -7,7 +7,6 @@ import {
     FiltrosVentas,
     ResumenVentas
 } from '../interfaces/IVentasRepository';
-import { RowDataPacket } from 'mysql2';
 
 export class MySqlVentasRepository implements IVentasRepository {
     async findVentas(filtros: FiltrosVentas): Promise<{ ventas: VentaEntity[]; resumen: ResumenVentas }> {
@@ -51,6 +50,11 @@ export class MySqlVentasRepository implements IVentasRepository {
             params.push(filtros.cajeroId);
         }
 
+        if (filtros.meseroId) {
+            whereClauses.push("c.mesero_id = ?");
+            params.push(filtros.meseroId);
+        }
+
         if (filtros.search && filtros.search.trim().length > 0) {
             const searchTerm = `%${filtros.search.trim()}%`;
             whereClauses.push(`(
@@ -90,7 +94,7 @@ export class MySqlVentasRepository implements IVentasRepository {
             ORDER BY c.id DESC
         `;
 
-        const [rows] = await db.query<RowDataPacket[]>(querySql, params);
+        const [rows] = await db.query(querySql, params);
 
         if (!rows || rows.length === 0) {
             return {
@@ -108,7 +112,7 @@ export class MySqlVentasRepository implements IVentasRepository {
 
         const cuentaIds = rows.map((r: any) => r.id);
 
-        const [allPagos] = await db.query<RowDataPacket[]>(`
+        const [allPagos] = await db.query(`
             SELECT 
                 p.id,
                 p.cuenta_id,
@@ -160,7 +164,7 @@ export class MySqlVentasRepository implements IVentasRepository {
 
         const itemsPorPedido = new Map<number, VentaItemEntity[]>();
         if (allPedidoIds.length > 0) {
-            const [allItems] = await db.query<RowDataPacket[]>(`
+            const [allItems] = await db.query(`
                 SELECT 
                     dp.id,
                     dp.pedido_id,
@@ -288,7 +292,7 @@ export class MySqlVentasRepository implements IVentasRepository {
     }
 
     async findVentaById(id: number): Promise<VentaEntity | null> {
-        const [rows] = await db.query<RowDataPacket[]>(`
+        const [rows] = await db.query(`
             SELECT 
                 c.id,
                 c.mesa_id,
@@ -315,7 +319,7 @@ export class MySqlVentasRepository implements IVentasRepository {
         if (!rows || rows.length === 0) return null;
         const r = rows[0];
 
-        const [pagos] = await db.query<RowDataPacket[]>(`
+        const [pagos] = await db.query(`
             SELECT 
                 p.id,
                 p.cuenta_id,
@@ -346,7 +350,7 @@ export class MySqlVentasRepository implements IVentasRepository {
 
         const items: VentaItemEntity[] = [];
         if (pIds.length > 0) {
-            const [rawItems] = await db.query<RowDataPacket[]>(`
+            const [rawItems] = await db.query(`
                 SELECT 
                     dp.id,
                     dp.pedido_id,

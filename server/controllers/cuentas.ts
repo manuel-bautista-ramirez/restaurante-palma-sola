@@ -4,6 +4,23 @@ import { cuentasModel } from '../models/cuentas.js';
 export const getAll = async (req: Request, res: Response) => {
     try {
         const cuentas = await cuentasModel.getAll();
+        
+        // Si el usuario autenticado es mesero, solo retornar cuentas de las mesas que él está atendiendo
+        if (req.user?.rol === 'mesero') {
+            const misCuentas = cuentas.filter((c: any) => 
+                c.mesero_id === req.user.id || 
+                (req.user.nombre && c.mesero_nombre?.toLowerCase() === req.user.nombre.toLowerCase())
+            );
+            return res.json(misCuentas);
+        }
+
+        // Si se pasa query param mesero_id (para administradores y cajeros que filtren)
+        if (req.query.mesero_id) {
+            const meseroId = Number(req.query.mesero_id);
+            const filtradas = cuentas.filter((c: any) => c.mesero_id === meseroId);
+            return res.json(filtradas);
+        }
+
         res.json(cuentas);
     } catch (err) {
         console.error('Error al obtener cuentas:', err);

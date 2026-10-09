@@ -55,6 +55,12 @@ export class SqliteVentasRepository implements IVentasRepository {
             params.push(filtros.cajeroId);
         }
 
+        // Filtro por Mesero
+        if (filtros.meseroId) {
+            whereClauses.push("c.mesero_id = ?");
+            params.push(filtros.meseroId);
+        }
+
         // Filtro por Búsqueda general (Folio, Mesa, Mesero, Cajero)
         if (filtros.search && filtros.search.trim().length > 0) {
             const searchTerm = `%${filtros.search.trim()}%`;

@@ -172,8 +172,8 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                 const total = Math.max(0, newSubtotal - desc);
 
                 await conn.query(
-                    'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ? WHERE id = ?',
-                    [newSubtotal, total, pedidoIds.join(','), mainCuenta.id]
+                    'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ?, mesero_id = COALESCE(mesero_id, ?) WHERE id = ?',
+                    [newSubtotal, total, pedidoIds.join(','), mesero_id, mainCuenta.id]
                 );
 
                 if (existingList.length > 1) {
@@ -182,8 +182,8 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                 }
             } else {
                 await conn.query(
-                    "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids) VALUES (?, ?, ?, 0, ?, 'abierta', ?)",
-                    [mesa_id, pedidoId, subtotal, subtotal, pedidoId.toString()]
+                    "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids, mesero_id) VALUES (?, ?, ?, 0, ?, 'abierta', ?, ?)",
+                    [mesa_id, pedidoId, subtotal, subtotal, pedidoId.toString(), mesero_id]
                 );
             }
 

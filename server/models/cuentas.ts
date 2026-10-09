@@ -9,7 +9,7 @@ export const cuentasModel = {
         try {
             // Sincronizar automáticamente cualquier pedido activo para que siempre tenga cuenta disponible
             const pedidosActivos = await db.query<RowDataPacket[]>(`
-                SELECT p.id AS pedido_id, p.mesa_id
+                SELECT p.id AS pedido_id, p.mesa_id, p.mesero_id
                 FROM pedidos p
                 JOIN mesas m ON p.mesa_id = m.id
                 WHERE p.estado != 'cancelado' AND m.estado != 'disponible'
@@ -35,18 +35,18 @@ export const cuentasModel = {
 
                 // Buscar si ya existe una cuenta abierta para la mesa
                 const existente = await db.query<RowDataPacket[]>(
-                    "SELECT id, estado, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+                    "SELECT id, estado, descuento, pedido_ids, mesero_id FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
                     [ped.mesa_id]
                 );
 
                 if (existente.length === 0) {
-                    // Crear nueva cuenta para la mesa con el pedido_id en el campo pedido_ids
+                    // Crear nueva cuenta para la mesa con el pedido_id en el campo pedido_ids y mesero_id
                     await db.query(
-                        "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids) VALUES (?, ?, ?, 0, ?, 'abierta', ?)",
-                        [ped.mesa_id, ped.pedido_id, subtotal, subtotal, ped.pedido_id.toString()]
+                        "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids, mesero_id) VALUES (?, ?, ?, 0, ?, 'abierta', ?, ?)",
+                        [ped.mesa_id, ped.pedido_id, subtotal, subtotal, ped.pedido_id.toString(), ped.mesero_id]
                     );
                 } else {
-                    // Actualizar cuenta existente agregando el nuevo pedido_id
+                    // Actualizar cuenta existente agregando el nuevo pedido_id y mesero_id
                     const cuenta = existente[0];
                     let pedidoIds = cuenta.pedido_ids ? cuenta.pedido_ids.split(',').map(Number) : [];
                     if (!pedidoIds.includes(ped.pedido_id)) {
@@ -85,12 +85,31 @@ export const cuentasModel = {
                     const newSubtotal = Number(allPedidos[0]?.subtotal || 0);
                     const desc = Number(cuenta.descuento || 0);
                     const total = Math.max(0, newSubtotal - desc);
+                    const meseroIdFinal = cuenta.mesero_id || ped.mesero_id;
 
                     await db.query(
-                        'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ? WHERE id = ?',
-                        [newSubtotal, total, pedidoIds.join(','), cuenta.id]
+                        'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ?, mesero_id = ? WHERE id = ?',
+                        [newSubtotal, total, pedidoIds.join(','), meseroIdFinal, cuenta.id]
                     );
                 }
+            }
+
+            // Asegurar que cualquier cuenta abierta sin mesero_id lo recupere del pedido
+            try {
+                if (isSqlite) {
+                    await db.query(`
+                        UPDATE cuentas
+                        SET mesero_id = (
+                            SELECT p.mesero_id
+                            FROM pedidos p
+                            WHERE p.id = cuentas.pedido_id OR (',' || COALESCE(cuentas.pedido_ids, '') || ',' LIKE '%,' || p.id || ',%')
+                            LIMIT 1
+                        )
+                        WHERE mesero_id IS NULL AND estado != 'pagada'
+                    `);
+                }
+            } catch (fillErr: any) {
+                console.error('Error al actualizar mesero_id en cuentas:', fillErr.message);
             }
         } catch (syncErr: any) {
             console.error('Error sincronizando cuentas activas:', syncErr.message);
@@ -107,11 +126,14 @@ export const cuentasModel = {
                 c.total AS total,
                 c.estado AS estado,
                 c.pedido_ids AS pedido_ids,
-                u.nombre AS mesero_nombre,
+                COALESCE(c.mesero_id, p.mesero_id) AS mesero_id,
+                COALESCE(u.nombre, up.nombre) AS mesero_nombre,
                 u2.nombre AS cajero_nombre
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
+            LEFT JOIN pedidos p ON c.pedido_id = p.id
             LEFT JOIN usuarios u ON c.mesero_id = u.id
+            LEFT JOIN usuarios up ON p.mesero_id = up.id
             LEFT JOIN usuarios u2 ON c.cajero_id = u2.id
             WHERE c.estado != 'pagada'
               AND (
@@ -131,7 +153,7 @@ export const cuentasModel = {
         try {
             // Obtener todos los IDs de pedidos de las cuentas consolidadas
             const pedidoIdsArray = rows.flatMap((r: any) => r.pedido_ids.split(',').map(Number));
-            
+
             if (pedidoIdsArray.length === 0) return [];
 
             const allItems = await db.query<RowDataPacket[]>(`
@@ -168,9 +190,14 @@ export const cuentasModel = {
 
     async getById(id: number) {
         const rows = await db.query<RowDataPacket[]>(`
-            SELECT c.*, m.numero AS mesa_numero
+            SELECT c.*, m.numero AS mesa_numero,
+                   COALESCE(c.mesero_id, p.mesero_id) AS mesero_id,
+                   COALESCE(u.nombre, up.nombre) AS mesero_nombre
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
+            LEFT JOIN pedidos p ON c.pedido_id = p.id
+            LEFT JOIN usuarios u ON c.mesero_id = u.id
+            LEFT JOIN usuarios up ON p.mesero_id = up.id
             WHERE c.id = ?
         `, [id]);
 
@@ -190,9 +217,14 @@ export const cuentasModel = {
 
     async getByMesaId(mesaId: number) {
         const rows = await db.query<RowDataPacket[]>(`
-            SELECT c.*, m.numero AS mesa_numero
+            SELECT c.*, m.numero AS mesa_numero,
+                   COALESCE(c.mesero_id, p.mesero_id) AS mesero_id,
+                   COALESCE(u.nombre, up.nombre) AS mesero_nombre
             FROM cuentas c
             JOIN mesas m ON c.mesa_id = m.id
+            LEFT JOIN pedidos p ON c.pedido_id = p.id
+            LEFT JOIN usuarios u ON c.mesero_id = u.id
+            LEFT JOIN usuarios up ON p.mesero_id = up.id
             WHERE c.mesa_id = ? AND c.estado != 'pagada'
             ORDER BY c.id DESC
             LIMIT 1
@@ -247,7 +279,7 @@ export const cuentasModel = {
 
             await conn.query("UPDATE mesas SET estado = 'esperando_pago' WHERE id = ?", [mesa_id]);
             await conn.commit();
-            
+
             return { id: cuentaId, mesa_id, pedido_id, subtotal, descuento, total };
         } catch (err) {
             await conn.rollback();

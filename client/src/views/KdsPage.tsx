@@ -79,7 +79,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   useEffect(() => {
     cargarComandas();
 
-    const timerInterval = setInterval(() => setCurrentTime(Date.now()), 5000);
+    const timerInterval = setInterval(() => setCurrentTime(Date.now()), 1000);
     const eventName = area === 'cocina' ? 'comanda_cocina' : 'comanda_bar';
 
     const handleNuevaComanda = () => {
@@ -376,8 +376,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                     (i) =>
                       i.estado_item === 'pendiente' ||
                       i.estado_item === 'en_preparacion' ||
-                      i.estado_item === 'servido' ||
-                      i.estado_item === 'listo'
+                      i.estado_item === 'servido'
                   )
                   .sort((a, b) => {
                     const pA = prioridadEstado[a.estado_item] ?? 99;
@@ -425,34 +424,27 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                         const esPendiente = item.estado_item === 'pendiente';
                         const esPreparando = item.estado_item === 'en_preparacion';
                         const esServido = item.estado_item === 'servido';
-                        const esListo = item.estado_item === 'listo';
 
                         // Colores de tarjeta por estado
-                        const cardClass = esListo
-                          ? 'bg-emerald-950/30 border-emerald-500/50 shadow-lg shadow-emerald-900/20'
-                          : esServido
-                            ? 'bg-violet-950/30 border-violet-500/50 shadow-lg shadow-violet-900/20'
-                            : esPreparando
-                              ? 'bg-amber-950/30 border-amber-500/50 shadow-lg shadow-amber-900/20'
-                              : 'bg-slate-950/60 border-slate-800/80';
+                        const cardClass = esServido
+                          ? 'bg-violet-950/30 border-violet-500/50 shadow-lg shadow-violet-900/20'
+                          : esPreparando
+                            ? 'bg-amber-950/30 border-amber-500/50 shadow-lg shadow-amber-900/20'
+                            : 'bg-slate-950/60 border-slate-800/80';
 
-                        const cantBadgeClass = esListo
-                          ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-100'
-                          : esServido
-                            ? 'bg-violet-500/25 border-violet-400/70 text-violet-100'
-                            : esPreparando
-                              ? 'bg-amber-500/25 border-amber-400/70 text-amber-100'
-                              : isCocina
-                                ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
-                                : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300';
+                        const cantBadgeClass = esServido
+                          ? 'bg-violet-500/25 border-violet-400/70 text-violet-100'
+                          : esPreparando
+                            ? 'bg-amber-500/25 border-amber-400/70 text-amber-100'
+                            : isCocina
+                              ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+                              : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300';
 
-                        const iconClass = esListo
-                          ? 'text-emerald-400'
-                          : esServido
-                            ? 'text-violet-400'
-                            : esPreparando
-                              ? 'text-amber-400'
-                              : 'text-slate-400';
+                        const iconClass = esServido
+                          ? 'text-violet-400'
+                          : esPreparando
+                            ? 'text-amber-400'
+                            : 'text-slate-400';
 
                         return (
                           <div
@@ -478,7 +470,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                       </p>
                                     </div>
 
-                                    {/* === BADGE DE ESTADO (4 pasos) === */}
+                                    {/* === BADGE DE ESTADO (3 pasos) === */}
                                     {esPendiente && (
                                       <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md mt-0.5 bg-blue-900/50 text-blue-300 border border-blue-700/50">
                                         <Icon icon="solar:notes-bold" className="w-3 h-3" /> Pedido
@@ -492,11 +484,6 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                     {esServido && (
                                       <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md mt-0.5 bg-violet-500/30 text-violet-200 border border-violet-400/60">
                                         <Icon icon="solar:dish-bold" className="w-3 h-3" /> Sirviendo...
-                                      </span>
-                                    )}
-                                    {esListo && (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md mt-0.5 bg-emerald-500/30 text-emerald-200 border border-emerald-400/60">
-                                        <Icon icon="solar:check-circle-bold" className="w-3 h-3" /> ✓ Mesero Avisado
                                       </span>
                                     )}
 
@@ -528,21 +515,28 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                         );
                                       })()}
 
-                                      {/* Servido: mostrar cuánto tardó en preparar */}
+                                      {/* Sirviendo: esperó X · preparó en X · sirviéndose hace X */}
                                       {esServido && (() => {
+                                        const espera = getTimeBetween(pedido.fecha_creacion, item.fecha_inicio_preparacion);
                                         const prep = getTimeBetween(item.fecha_inicio_preparacion, item.fecha_servido);
-                                        const servido = getTimeSince(item.fecha_servido);
+                                        const sirviendose = getTimeSince(item.fecha_servido);
                                         return (
                                           <>
+                                            {espera && (
+                                              <span className="text-[9px] font-semibold flex items-center gap-0.5 text-slate-400">
+                                                <Icon icon="solar:clock-circle-bold" className="w-2.5 h-2.5" />
+                                                Esperó {espera.label}
+                                              </span>
+                                            )}
                                             {prep && (
                                               <span className={`text-[9px] font-semibold flex items-center gap-0.5 ${getTimeColor(prep.seconds)}`}>
                                                 <Icon icon="solar:fire-bold" className="w-2.5 h-2.5" />
                                                 Preparó en {prep.label}
                                               </span>
                                             )}
-                                            <span className={`text-[9px] font-semibold flex items-center gap-0.5 ${getTimeColor(servido.seconds)}`}>
-                                              <Icon icon="solar:clock-circle-bold" className="w-2.5 h-2.5" />
-                                              Servido hace {servido.label}
+                                            <span className={`text-[9px] font-semibold flex items-center gap-0.5 ${getTimeColor(sirviendose.seconds)}`}>
+                                              <Icon icon="solar:dish-bold" className="w-2.5 h-2.5" />
+                                              Sirviéndose hace {sirviendose.label}
                                             </span>
                                           </>
                                         );
@@ -560,7 +554,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                               )}
                             </div>
 
-                            {/* === BOTONES DE ACCIÓN (4 pasos) === */}
+                            {/* === BOTONES DE ACCIÓN (3 pasos) === */}
                             <div className="mt-auto pt-2">
                               {esPendiente && (
                                 <button
@@ -599,13 +593,6 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                   <Icon icon="solar:bell-bing-bold" className="w-4 h-4" />
                                   🔔 Notificar Mesero
                                 </button>
-                              )}
-
-                              {esListo && (
-                                <div className="w-full py-2.5 px-3 bg-emerald-900/30 border border-emerald-500/30 rounded-xl flex items-center justify-center gap-2 text-emerald-300 text-xs font-bold">
-                                  <Icon icon="solar:bell-bing-bold" className="w-4 h-4 animate-pulse" />
-                                  <span>Mesero en camino...</span>
-                                </div>
                               )}
                             </div>
                           </div>
@@ -688,14 +675,28 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                       Nota: {item.observaciones}
                                     </p>
                                   )}
-                                  {/* === INDICADORES DE TIEMPO (PASE) === */}
-                                  {item.fecha_listo && (() => {
-                                    const t = getTimeSince(item.fecha_listo);
+                                  {/* === INDICADORES DE TIEMPO (PASE) - 3 tiempos === */}
+                                  {(() => {
+                                    const espera = getTimeBetween(pedido.fecha_creacion, item.fecha_inicio_preparacion);
+                                    const prep = getTimeBetween(item.fecha_inicio_preparacion, item.fecha_servido);
+                                    const enBarra = getTimeSince(item.fecha_listo ?? item.fecha_servido);
                                     return (
                                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                                        <span className={`text-[10px] font-semibold flex items-center gap-0.5 ${getTimeColor(t.seconds)}`}>
-                                          <Icon icon="solar:clock-circle-bold" className="w-3 h-3" />
-                                          Esperando mesero hace {t.label}
+                                        {espera && (
+                                          <span className="text-[10px] font-semibold flex items-center gap-0.5 text-slate-400">
+                                            <Icon icon="solar:clock-circle-bold" className="w-3 h-3" />
+                                            Esperó {espera.label}
+                                          </span>
+                                        )}
+                                        {prep && (
+                                          <span className={`text-[10px] font-semibold flex items-center gap-0.5 ${getTimeColor(prep.seconds)}`}>
+                                            <Icon icon="solar:fire-bold" className="w-3 h-3" />
+                                            Preparó en {prep.label}
+                                          </span>
+                                        )}
+                                        <span className={`text-[10px] font-semibold flex items-center gap-0.5 ${getTimeColor(enBarra.seconds)}`}>
+                                          <Icon icon="solar:dish-bold" className="w-3 h-3" />
+                                          En barra hace {enBarra.label}
                                         </span>
                                       </div>
                                     );

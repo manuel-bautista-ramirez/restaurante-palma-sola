@@ -115,7 +115,7 @@ export function useSocketToasts() {
 
       const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
         'servido': {
-          title: '🍽️ Sirviendo Pedido',
+          title: '🍽️ Pedido Servido',
           description: `${data.productoNombre || 'Platillo'} de Mesa #${data.mesaNumero} se está sirviendo en cocina`,
           type: 'info'
         },

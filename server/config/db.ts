@@ -14,7 +14,22 @@ dotenv.config({ path: join(__dirname, '..', '..', '.env') });
 const isProduction = process.env.NODE_ENV === 'production';
 const useSqlite = process.env.DB_CLIENT === 'sqlite' || (!isProduction && process.env.DB_CLIENT !== 'mysql');
 
-let dbClient: any;
+export interface DbConnection {
+    query<T = any>(sql: string, params?: any): Promise<T>;
+    beginTransaction(): Promise<void>;
+    commit(): Promise<void>;
+    rollback(): Promise<void>;
+    release(): void | Promise<void>;
+    [key: string]: any;
+}
+
+export interface DbClient {
+    query<T = any>(sql: string, params?: any): Promise<any>;
+    getConnection(): Promise<DbConnection>;
+    [key: string]: any;
+}
+
+let dbClient: DbClient;
 let isUsingSqlite = false;
 
 if (useSqlite) {

@@ -45,11 +45,12 @@ export interface VentaEntity {
 }
 
 export interface FiltrosVentas {
-    periodo?: 'hoy' | 'ayer' | 'semana' | 'mes' | 'todos';
+    periodo?: 'hoy' | 'ayer' | 'semana' | 'mes' | 'todos' | 'custom';
     fechaInicio?: string;
     fechaFin?: string;
     mesaId?: number;
     cajeroId?: number;
+    meseroId?: number;
     metodoPago?: string;
     search?: string;
     limit?: number;
