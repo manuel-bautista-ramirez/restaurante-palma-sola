@@ -249,7 +249,7 @@ function AdminPageContent() {
 
               {/* Tabla para desktop */}
               <div className="hidden lg:block overflow-auto flex-1 rounded-xl border border-slate-800 bg-slate-900/90">
-                <table className="w-full min-w-[600px] text-left text-xs">
+                <table className="w-full min-w-150 text-left text-xs">
                     <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                       <tr>
                         <th className="px-2 py-1.5">Persona</th>
@@ -380,7 +380,7 @@ function AdminPageContent() {
           {creatingUser && (
             <ModalPortal>
               <div
-                className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+                className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
                 onMouseDown={(event) => { if (event.target === event.currentTarget) setCreatingUser(false); }}
               >
                 <form onSubmit={createUser} className="w-full max-w-lg space-y-4 rounded-3xl border border-slate-700 bg-slate-900 p-5 sm:p-6 shadow-2xl text-white" role="dialog" aria-modal="true" aria-labelledby="create-user-title">
@@ -397,7 +397,7 @@ function AdminPageContent() {
                   {[['nombre', 'Nombre completo'], ['usuario', 'Usuario'], ['password', 'Contraseña']].map(([field, label]) => (
                     <label key={field} className="block text-xs font-semibold text-slate-300">
                       {label}
-                      <input required minLength={field === 'password' ? 8 : 2} maxLength={100} value={newUser[field as keyof typeof newUser]} onChange={(event) => setNewUser({ ...newUser, [field]: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500" />
+                      <input required minLength={field === 'password' ? 8 : 2} maxLength={100} value={newUser[field as keyof typeof newUser]} onChange={(event) => setNewUser({ ...newUser, [field]: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none" />
                     </label>
                   ))}
                   <div>
@@ -434,7 +434,7 @@ function AdminPageContent() {
           {editingUser && (
             <ModalPortal>
               <div
-                className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+                className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
                 onMouseDown={(event) => { if (event.target === event.currentTarget) setEditingUser(null); }}
               >
               <form onSubmit={saveEditedUser} className="w-full max-w-lg space-y-4 rounded-3xl border border-slate-700 bg-slate-900 p-5 sm:p-6 shadow-2xl text-white" role="dialog" aria-modal="true" aria-labelledby="edit-user-title">
@@ -450,7 +450,7 @@ function AdminPageContent() {
                 {error && <div role="alert" className="rounded-xl border border-rose-800 bg-rose-950/50 px-3 py-2 text-xs text-rose-300 font-semibold">{error}</div>}
                 <label className="block text-xs font-semibold text-slate-300">
                   Nombre completo
-                  <input required minLength={2} maxLength={100} value={editUserForm.nombre} onChange={(event) => setEditUserForm({ ...editUserForm, nombre: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500" />
+                  <input required minLength={2} maxLength={100} value={editUserForm.nombre} onChange={(event) => setEditUserForm({ ...editUserForm, nombre: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none" />
                 </label>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
@@ -472,7 +472,7 @@ function AdminPageContent() {
                 </div>
                 <label className="block text-xs font-semibold text-slate-300">
                   Nueva contraseña <span className="text-slate-500">(opcional)</span>
-                  <input type="password" minLength={8} maxLength={128} autoComplete="new-password" value={editUserForm.password} onChange={(event) => setEditUserForm({ ...editUserForm, password: event.target.value })} placeholder="Dejar vacía para no cambiarla" className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm placeholder:text-slate-500 outline-none focus:border-emerald-500" />
+                  <input type="password" minLength={8} maxLength={128} autoComplete="new-password" value={editUserForm.password} onChange={(event) => setEditUserForm({ ...editUserForm, password: event.target.value })} placeholder="Dejar vacía para no cambiarla" className="mt-1 w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm placeholder:text-slate-500 outline-none focus:border-emerald-500" />
                   <span className="mt-1 block text-[11px] text-slate-500">Debe tener al menos 8 caracteres.</span>
                 </label>
                 <label className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2.5 text-xs font-semibold text-slate-300 cursor-pointer">
@@ -545,7 +545,7 @@ function AdminPageContent() {
 
                 {/* Tabla para desktop */}
                 <div className="hidden lg:block">
-                  <table className="w-full min-w-[500px] text-left text-xs">
+                  <table className="w-full min-w-125 text-left text-xs">
                     <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                       <tr>
                         <th className="px-3 py-2">Módulo</th>

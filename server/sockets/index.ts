@@ -163,6 +163,15 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         io.emit('comanda_creada', data);
     });
 
+    // Cuando se cambia un item de un pedido por otro platillo
+    eventBus.onEvent('item:cambiado', (data: any) => {
+        console.log('🔄 Evento item:cambiado emitido por socket:', data);
+        const salaArea = data.area === 'cocina' ? 'cocinero' : 'barman';
+        io.to(salaArea).emit('item_cambiado', data);
+        io.emit('item_estado_actualizado', { ...data, estado: 'cambiado' });
+        io.emit('comanda_creada', data);
+    });
+
     // 3. Cuando cambia el estado de una mesa
     eventBus.onEvent('mesa:estado_cambiado', (data: any) => {
         io.emit('estado_mesa_actualizado', data);

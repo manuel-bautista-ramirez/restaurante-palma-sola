@@ -288,6 +288,56 @@ export class PedidosService {
         }
     }
 
+    async cambiarItem(
+        pedidoId: number,
+        itemId: number,
+        data: { nuevo_producto_id: number; cantidad?: number; observaciones?: string }
+    ): Promise<Result<{ success: boolean; message: string; mesa_id: number; item: any }, AppError>> {
+        try {
+            const pedido = await this.pedidosRepo.findById(pedidoId);
+            if (!pedido) {
+                return err(new NotFoundError(`El pedido #${pedidoId} no existe.`));
+            }
+
+            const item = (pedido.items || []).find(i => i.id === itemId);
+            if (!item) {
+                return err(new NotFoundError(`El ítem #${itemId} no pertenece al pedido #${pedidoId}.`));
+            }
+
+            if (item.estado_item !== 'pendiente') {
+                return err(new BadRequestError(`No se puede cambiar el platillo "${item.producto_nombre}" porque ya se encuentra en estado '${item.estado_item}' (solo se puede cambiar antes de iniciar su preparación).`));
+            }
+
+            const resultado = await this.pedidosRepo.cambiarItem(
+                pedidoId,
+                itemId,
+                data.nuevo_producto_id,
+                data.cantidad,
+                data.observaciones
+            );
+
+            // Emitir evento de ítem cambiado
+            eventBus.emitEvent('item:cambiado', {
+                pedidoId,
+                itemId,
+                mesaId: resultado.mesa_id,
+                mesaNumero: pedido.mesa_numero,
+                productoAnterior: resultado.itemAnteriorNombre,
+                nuevoProducto: resultado.item.producto_nombre,
+                area: resultado.item.area
+            });
+
+            return ok({
+                success: true,
+                message: `Platillo cambiado exitosamente por "${resultado.item.producto_nombre}".`,
+                mesa_id: resultado.mesa_id,
+                item: resultado.item
+            });
+        } catch (cambioErr: any) {
+            return err(cambioErr instanceof AppError ? cambioErr : new BadRequestError(cambioErr.message));
+        }
+    }
+
     async cancelar(id: number): Promise<Result<{ success: boolean; message: string }, AppError>> {
         try {
             const resultado = await this.pedidosRepo.cancelar(id);

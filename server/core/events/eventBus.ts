@@ -23,6 +23,15 @@ export type DomainEvents = {
         productoNombre?: string;
         area?: string;
     };
+    'item:cambiado': {
+        pedidoId: number;
+        itemId: number;
+        mesaId?: number;
+        mesaNumero?: number;
+        productoAnterior?: string;
+        nuevoProducto?: string;
+        area?: string;
+    };
     'pedido:cancelado': { pedidoId: number; mesaId: number };
     'mesa:estado_cambiado': { mesaId: number; estado: string; mesaNumero?: number };
     'pago:procesado': { cuentaId: number; mesaId: number; total: number; pagos: any[]; cajeroId?: number };

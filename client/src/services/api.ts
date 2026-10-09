@@ -763,6 +763,21 @@ export const api = {
     return data;
   },
 
+  async cambiarItemPedido(
+    pedidoId: number,
+    itemId: number,
+    body: { nuevo_producto_id: number; cantidad?: number; observaciones?: string }
+  ): Promise<any> {
+    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/cambiar`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cambiar el platillo del pedido');
+    return data;
+  },
+
   async cancelarPedido(pedidoId: number): Promise<any> {
     const response = await fetch(`${API_URL}/pedidos/${pedidoId}/cancelar`, {
       method: 'PATCH',

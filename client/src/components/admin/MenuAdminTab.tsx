@@ -512,7 +512,7 @@ export default function MenuAdminTab() {
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar..."
-            className="min-w-0 flex-1 bg-transparent outline-none text-white placeholder:text-slate-500"
+            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500"
           />
           {busqueda && (
             <button onClick={() => setBusqueda('')} className="text-slate-500 hover:text-white">
@@ -606,7 +606,7 @@ export default function MenuAdminTab() {
                       <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800">
                         {prod.codigo}
                       </span>
-                      <span className="text-[11px] text-slate-400 truncate max-w-[130px]">
+                      <span className="text-[11px] text-slate-400 truncate max-w-32.5">
                         {prod.categoria_nombre}
                       </span>
                     </div>
@@ -759,7 +759,7 @@ export default function MenuAdminTab() {
 
           {/* Tabla para desktop */}
           <div className="hidden lg:block overflow-auto flex-1 rounded-xl border border-slate-800 bg-slate-900/90">
-            <table className="w-full min-w-[800px] text-left text-xs">
+            <table className="w-full min-w-200 text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                 <tr>
                   <th className="px-2 py-1.5">Producto</th>
@@ -840,7 +840,7 @@ export default function MenuAdminTab() {
       {/* MODAL CREAR / EDITAR PRODUCTO (WIZARD 4 PASOS) */}
       {modalAbierto && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setModalAbierto(false);
           }}
@@ -1008,7 +1008,7 @@ export default function MenuAdminTab() {
                             ? 'Ej. Tacos Gobernador, Ceviche de Camarón, Hamburguesa Palma Sola'
                             : 'Ej. Mojito Cubano, Margarita Clásica, Limonada Mineral'
                         }
-                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500"
+                        className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500"
                       />
                     </div>
 
@@ -1022,7 +1022,7 @@ export default function MenuAdminTab() {
                           value={formData.codigo}
                           onChange={(e) => setFormData({ ...formData, codigo: e.target.value.toUpperCase() })}
                           placeholder="PLA-01"
-                          className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white font-mono uppercase outline-none focus:border-emerald-500"
+                          className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white font-mono uppercase outline-none focus:border-emerald-500"
                         />
                       </div>
 
@@ -1068,7 +1068,7 @@ export default function MenuAdminTab() {
                             value={formData.precio}
                             onChange={(e) => setFormData({ ...formData, precio: e.target.value })}
                             placeholder="0.00"
-                            className="w-full rounded-xl border border-slate-700 bg-slate-950 pl-6 pr-3 py-2 text-xs sm:text-sm text-white font-mono outline-none focus:border-emerald-500 font-bold"
+                            className="w-full rounded-xl border bg-slate-950 pl-6 pr-3 py-2 text-xs sm:text-sm text-white font-mono outline-none focus:border-emerald-500 font-bold"
                           />
                         </div>
                       </div>
@@ -1084,7 +1084,7 @@ export default function MenuAdminTab() {
                         value={formData.descripcion}
                         onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
                         placeholder="Breve reseña para comensales, porciones o detalles de preparación..."
-                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 resize-none"
+                        className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 resize-none"
                       />
                     </div>
                   </div>
@@ -1452,7 +1452,7 @@ export default function MenuAdminTab() {
                   ) : (
                     <button
                       type="submit"
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-black text-white shadow-lg shadow-emerald-950/60 transition flex items-center gap-2 cursor-pointer animate-pulse-glow"
+                      className="px-5 py-2 rounded-xl bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-black text-white shadow-lg shadow-emerald-950/60 transition flex items-center gap-2 cursor-pointer animate-pulse-glow"
                     >
                       <Icon icon="solar:check-circle-bold" className="text-base" />
                       <span>{productoEditando ? 'Guardar Cambios' : 'Confirmar y Crear Platillo'}</span>
@@ -1468,7 +1468,7 @@ export default function MenuAdminTab() {
       {/* MODAL CREAR NUEVA CATEGORÍA */}
       {modalCategoriaAbierto && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setModalCategoriaAbierto(false);
           }}
@@ -1493,7 +1493,7 @@ export default function MenuAdminTab() {
                   value={nuevaCatNombre}
                   onChange={(e) => setNuevaCatNombre(e.target.value)}
                   placeholder="Ej. Mariscos Especiales, Cervezas Artesanales..."
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                  className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
                 />
               </div>
 
@@ -1504,7 +1504,7 @@ export default function MenuAdminTab() {
                   value={nuevaCatDesc}
                   onChange={(e) => setNuevaCatDesc(e.target.value)}
                   placeholder="Breve descripción para la carta..."
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
                 />
               </div>
 

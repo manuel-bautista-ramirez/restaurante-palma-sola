@@ -993,7 +993,7 @@ export default function ComanderoPage() {
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar platillo, bebida, código (ej. TACO, MOJITO)..."
-                className="w-full bg-slate-900/90 border border-slate-800 rounded-2xl pl-10 pr-9 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 font-medium transition shadow-inner"
+                className="w-full bg-slate-900/90 border rounded-2xl pl-10 pr-9 py-2 text-xs placeholder-slate-500 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 font-medium transition shadow-inner"
               />
               {busqueda && (
                 <button
@@ -1196,7 +1196,7 @@ export default function ComanderoPage() {
                         return (
                           <div
                             key={prod.id}
-                            className={`rounded-2xl p-3 flex flex-col justify-between transition-all duration-200 group backdrop-blur-sm relative border min-h-[160px] h-full ${
+                            className={`rounded-2xl p-3 flex flex-col justify-between transition-all duration-200 group backdrop-blur-sm relative border min-h-40 h-full ${
                               isJustAdded
                                 ? 'bg-slate-900 border-emerald-400 ring-2 ring-emerald-400 shadow-2xl shadow-emerald-500/30 scale-[1.02]'
                                 : cantidadEnOrden > 0
@@ -1244,7 +1244,7 @@ export default function ComanderoPage() {
                                 </div>
                               </div>
 
-                              <h4 className="font-extrabold text-xs sm:text-sm text-white leading-snug line-clamp-2 min-h-[2rem] mb-1 group-hover:text-emerald-300 transition-colors">
+                              <h4 className="font-extrabold text-xs sm:text-sm text-white leading-snug line-clamp-2 min-h-8 mb-1 group-hover:text-emerald-300 transition-colors">
                                 {prod.nombre}
                               </h4>
 
@@ -1253,7 +1253,7 @@ export default function ComanderoPage() {
                                   {prod.descripcion}
                                 </p>
                               ) : (
-                                <div className="flex-1 min-h-[0.25rem]" />
+                                <div className="flex-1 min-h-1" />
                               )}
                             </div>
 
@@ -1325,7 +1325,7 @@ export default function ComanderoPage() {
                     return (
                       <div
                         key={prod.id}
-                        className={`rounded-2xl p-3 flex flex-col justify-between transition-all duration-200 group backdrop-blur-sm relative border min-h-[160px] h-full ${
+                        className={`rounded-2xl p-3 flex flex-col justify-between transition-all duration-200 group backdrop-blur-sm relative border min-h-40 h-full ${
                           isJustAdded
                             ? 'bg-slate-900 border-emerald-400 ring-2 ring-emerald-400 shadow-2xl shadow-emerald-500/30 scale-[1.02]'
                             : cantidadEnOrden > 0
@@ -1373,7 +1373,7 @@ export default function ComanderoPage() {
                             </div>
                           </div>
 
-                          <h4 className="font-extrabold text-xs sm:text-sm text-white leading-snug line-clamp-2 min-h-[2rem] mb-1 group-hover:text-emerald-300 transition-colors">
+                          <h4 className="font-extrabold text-xs sm:text-sm text-white leading-snug line-clamp-2 min-h-8 mb-1 group-hover:text-emerald-300 transition-colors">
                             {prod.nombre}
                           </h4>
 
@@ -1382,7 +1382,7 @@ export default function ComanderoPage() {
                               {prod.descripcion}
                             </p>
                           ) : (
-                            <div className="flex-1 min-h-[0.25rem]" />
+                            <div className="flex-1 min-h-1" />
                           )}
                         </div>
 
@@ -1447,7 +1447,7 @@ export default function ComanderoPage() {
         </div>
 
         {/* Panel Lateral: Comanda y Carrito de la Mesa */}
-        <div className="w-full lg:w-96 bg-slate-900/90 border border-slate-800 rounded-3xl p-3.5 sm:p-4 flex flex-col h-full shadow-2xl backdrop-blur-xl shrink-0 overflow-hidden min-h-[480px] lg:min-h-0">
+        <div className="w-full lg:w-96 bg-slate-900/90 border border-slate-800 rounded-3xl p-3.5 sm:p-4 flex flex-col h-full shadow-2xl backdrop-blur-xl shrink-0 overflow-hidden min-h-120 lg:min-h-0">
           {/* Cabecera del Panel Lateral */}
           <div className="flex justify-between items-center pb-3 border-b border-slate-800 mb-3">
             <div className="flex items-center gap-2">

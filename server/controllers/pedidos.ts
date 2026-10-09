@@ -82,6 +82,24 @@ export class PedidosController {
         }
     };
 
+    cambiarItem = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const pedidoId = Number(req.params.pedidoId);
+            const itemId = Number(req.params.itemId);
+            const { nuevo_producto_id, cantidad, observaciones } = req.body;
+
+            const result = await this.pedidosService.cambiarItem(pedidoId, itemId, {
+                nuevo_producto_id: Number(nuevo_producto_id),
+                cantidad: cantidad !== undefined ? Number(cantidad) : undefined,
+                observaciones: observaciones !== undefined ? String(observaciones) : undefined,
+            });
+            if (result.isErr()) return next(result.error);
+            res.json(result.value);
+        } catch (err) {
+            next(err);
+        }
+    };
+
     cancelar = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const result = await this.pedidosService.cancelar(Number(req.params.id));

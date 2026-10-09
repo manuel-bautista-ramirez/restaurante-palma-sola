@@ -377,6 +377,106 @@ export class SqlitePedidosRepository implements IPedidosRepository {
         return { success: true, pedidoCancelado, mesa_id: pedido.mesa_id, liberarMesa };
     }
 
+    async cambiarItem(
+        pedidoId: number,
+        itemId: number,
+        nuevoProductoId: number,
+        cantidad?: number,
+        observaciones?: string | null
+    ): Promise<{ success: boolean; mesa_id: number; item: DetallePedidoEntity; itemAnteriorNombre: string }> {
+        const itemRows = await db.query(
+            `SELECT dp.*, pr.nombre AS producto_nombre
+             FROM detalle_pedido dp
+             JOIN productos pr ON dp.producto_id = pr.id
+             WHERE dp.id = ? AND dp.pedido_id = ?`,
+            [itemId, pedidoId]
+        );
+        if (itemRows.length === 0) {
+            throw new NotFoundError(`El ítem #${itemId} no pertenece al pedido #${pedidoId}.`);
+        }
+
+        const item = itemRows[0];
+        if (item.estado_item !== 'pendiente') {
+            throw new BadRequestError(`No se puede cambiar el platillo porque ya se encuentra en estado '${item.estado_item}' (solo se puede cambiar antes de iniciar su preparación).`);
+        }
+
+        const prodRows = await db.query('SELECT * FROM productos WHERE id = ?', [nuevoProductoId]);
+        if (prodRows.length === 0) {
+            throw new NotFoundError(`El producto con ID ${nuevoProductoId} no existe.`);
+        }
+        const nuevoProd = prodRows[0];
+        if (!nuevoProd.disponible) {
+            throw new BadRequestError(`El platillo "${nuevoProd.nombre}" no está disponible.`);
+        }
+
+        const pedRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [pedidoId]);
+        if (pedRows.length === 0) {
+            throw new NotFoundError(`El pedido #${pedidoId} no existe.`);
+        }
+        const pedido = pedRows[0];
+
+        const nuevaCantidad = (cantidad && cantidad > 0) ? cantidad : item.cantidad;
+        const nuevoPrecio = Number(nuevoProd.precio);
+        const nuevasObservaciones = observaciones !== undefined ? observaciones : item.observaciones;
+
+        await db.query(
+            `UPDATE detalle_pedido
+             SET producto_id = ?, precio_unitario = ?, cantidad = ?, observaciones = ?
+             WHERE id = ? AND pedido_id = ?`,
+            [nuevoProductoId, nuevoPrecio, nuevaCantidad, nuevasObservaciones, itemId, pedidoId]
+        );
+
+        // Recalcular cuentas abiertas de la mesa
+        const cuentasAbiertas = await db.query(
+            "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+            [pedido.mesa_id]
+        );
+
+        for (const c of cuentasAbiertas) {
+            const rawIds = c.pedido_ids
+                ? c.pedido_ids.split(',').map((x: string) => x.trim()).filter(Boolean)
+                : (c.pedido_id ? [c.pedido_id.toString()] : []);
+
+            if (rawIds.length > 0) {
+                const activePedidos = await db.query(
+                    `SELECT id FROM pedidos WHERE id IN (${rawIds.map(() => '?').join(',')}) AND estado != 'cancelado'`,
+                    rawIds.map(Number)
+                );
+                const validIds = activePedidos.map((p: any) => p.id);
+                if (validIds.length > 0) {
+                    const itemSums = await db.query(
+                        `SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (${validIds.map(() => '?').join(',')})`,
+                        validIds
+                    );
+                    const newSubtotal = Number(itemSums[0]?.subtotal || 0);
+                    const newTotal = Math.max(0, newSubtotal - Number(c.descuento || 0));
+                    await db.query(
+                        "UPDATE cuentas SET subtotal = ?, total = ? WHERE id = ?",
+                        [newSubtotal, newTotal, c.id]
+                    );
+                }
+            }
+        }
+
+        return {
+            success: true,
+            mesa_id: pedido.mesa_id,
+            itemAnteriorNombre: item.producto_nombre,
+            item: {
+                id: itemId,
+                pedido_id: pedidoId,
+                producto_id: nuevoProductoId,
+                producto_nombre: nuevoProd.nombre,
+                codigo: nuevoProd.codigo,
+                area: nuevoProd.area,
+                cantidad: nuevaCantidad,
+                precio_unitario: nuevoPrecio,
+                observaciones: nuevasObservaciones,
+                estado_item: item.estado_item,
+            }
+        };
+    }
+
     async cancelar(id: number): Promise<{ success: boolean; mesa_id: number; liberarMesa: boolean }> {
         const pedidoRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [id]);
         if (pedidoRows.length === 0) {

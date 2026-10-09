@@ -350,7 +350,7 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-black/85 p-2 backdrop-blur-md animate-fade-in sm:p-4">
+    <div className="fixed inset-0 z-200 flex items-center justify-center overflow-y-auto bg-black/85 p-2 backdrop-blur-md animate-fade-in sm:p-4">
       <div className="my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-3 text-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl sm:p-5">
         {/* Header Modal */}
         <div className="mb-3 flex shrink-0 items-center justify-between border-b border-slate-800 pb-3 sm:mb-4 sm:pb-4">

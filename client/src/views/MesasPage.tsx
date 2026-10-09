@@ -6,7 +6,7 @@ import { useTableStore } from '@/stores/tableStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
 import { socketService } from '@/services/socket';
-import { api, type Mesa, type Pedido } from '@/services/api';
+import { api, type Mesa, type Pedido, type Producto } from '@/services/api';
 import { Icon } from '@iconify/react';
 import ModalPortal from '@/components/ui/ModalPortal';
 
@@ -108,6 +108,23 @@ export default function MesasPage() {
     cantidad: number;
   } | null>(null);
   const [eliminandoItem, setEliminandoItem] = useState(false);
+
+  const [itemACambiar, setItemACambiar] = useState<{
+    pedidoId: number;
+    itemId: number;
+    nombreProducto: string;
+    cantidad: number;
+    precioUnitario: number;
+    observaciones?: string | null;
+  } | null>(null);
+  const [menuProductos, setMenuProductos] = useState<Producto[]>([]);
+  const [cargandoMenuProductos, setCargandoMenuProductos] = useState(false);
+  const [productoSeleccionadoId, setProductoSeleccionadoId] = useState<number | null>(null);
+  const [nuevaCantidadCambio, setNuevaCantidadCambio] = useState<number>(1);
+  const [nuevasObservacionesCambio, setNuevasObservacionesCambio] = useState<string>('');
+  const [busquedaProductoCambio, setBusquedaProductoCambio] = useState<string>('');
+  const [filtroCategoriaCambio, setFiltroCategoriaCambio] = useState<string>('todos');
+  const [cambiandoItem, setCambiandoItem] = useState(false);
 
   const [soloMisMesas, setSoloMisMesas] = useState(false);
 
@@ -443,6 +460,72 @@ export default function MesasPage() {
       });
     } finally {
       setEliminandoItem(false);
+    }
+  };
+
+  const handleAbrirModalCambiarItem = async (
+    pedidoId: number,
+    itemId: number,
+    nombreProducto: string,
+    cantidad: number,
+    precioUnitario: number,
+    observaciones?: string | null
+  ) => {
+    setItemACambiar({
+      pedidoId,
+      itemId,
+      nombreProducto,
+      cantidad,
+      precioUnitario,
+      observaciones,
+    });
+    setNuevaCantidadCambio(cantidad);
+    setNuevasObservacionesCambio(observaciones || '');
+    setProductoSeleccionadoId(null);
+    setBusquedaProductoCambio('');
+    setFiltroCategoriaCambio('todos');
+
+    if (menuProductos.length === 0) {
+      setCargandoMenuProductos(true);
+      try {
+        const prods = await api.getProductos();
+        setMenuProductos(prods.filter((p) => Boolean(p.disponible)));
+      } catch (err) {
+        console.error('Error al cargar productos para cambio:', err);
+      } finally {
+        setCargandoMenuProductos(false);
+      }
+    }
+  };
+
+  const handleConfirmarCambioItem = async () => {
+    if (!itemACambiar || !productoSeleccionadoId) return;
+
+    setCambiandoItem(true);
+    try {
+      const res = await api.cambiarItemPedido(itemACambiar.pedidoId, itemACambiar.itemId, {
+        nuevo_producto_id: productoSeleccionadoId,
+        cantidad: nuevaCantidadCambio,
+        observaciones: nuevasObservacionesCambio.trim(),
+      });
+      addToast({
+        title: 'Platillo Cambiado 🔄',
+        description: res.message || 'Platillo actualizado en la comanda',
+        type: 'info',
+        duration: 3500,
+      });
+      setItemACambiar(null);
+      await cargarPedidos();
+      await loadMesas();
+    } catch (err: any) {
+      addToast({
+        title: 'No se pudo cambiar el platillo',
+        description: err?.message || 'Ocurrió un error al intentar cambiar el platillo',
+        type: 'warning',
+        duration: 4500,
+      });
+    } finally {
+      setCambiandoItem(false);
     }
   };
 
@@ -1419,27 +1502,47 @@ export default function MesasPage() {
                               </span>
                             </div>
                           ) : (
-                            <div className="flex flex-col items-end gap-1">
+                            <div className="flex flex-col items-end gap-1.5">
                               <span className="px-2 py-0.5 rounded-lg bg-blue-950/60 text-blue-300 border border-blue-800/60 text-[10px] font-extrabold flex items-center gap-1">
                                 <Icon icon="solar:notes-bold" className="w-3 h-3" />
                                 Pendiente
                               </span>
-                              <button
-                                onClick={() =>
-                                  pedidoActivoModal &&
-                                  handleEliminarItem(
-                                    pedidoActivoModal.id,
-                                    item.id,
-                                    item.producto_nombre,
-                                    item.cantidad
-                                  )
-                                }
-                                className="py-1 px-2.5 bg-rose-950/60 hover:bg-rose-900/80 border border-rose-600/40 text-rose-300 hover:text-white font-bold text-[10px] rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm"
-                                title="Eliminar platillo antes de que comience su preparación"
-                              >
-                                <Icon icon="solar:trash-bin-trash-bold" className="w-3.5 h-3.5 text-rose-400" />
-                                <span>Eliminar</span>
-                              </button>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() =>
+                                    pedidoActivoModal &&
+                                    handleAbrirModalCambiarItem(
+                                      pedidoActivoModal.id,
+                                      item.id,
+                                      item.producto_nombre,
+                                      item.cantidad,
+                                      item.precio_unitario,
+                                      item.observaciones
+                                    )
+                                  }
+                                  className="py-1 px-2.5 bg-cyan-950/60 hover:bg-cyan-900/80 border border-cyan-600/40 text-cyan-300 hover:text-white font-bold text-[10px] rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm"
+                                  title="Cambiar este platillo por otro antes de su preparación"
+                                >
+                                  <Icon icon="solar:refresh-square-bold" className="w-3.5 h-3.5 text-cyan-400" />
+                                  <span>Cambiar</span>
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    pedidoActivoModal &&
+                                    handleEliminarItem(
+                                      pedidoActivoModal.id,
+                                      item.id,
+                                      item.producto_nombre,
+                                      item.cantidad
+                                    )
+                                  }
+                                  className="py-1 px-2.5 bg-rose-950/60 hover:bg-rose-900/80 border border-rose-600/40 text-rose-300 hover:text-white font-bold text-[10px] rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm"
+                                  title="Eliminar platillo antes de que comience su preparación"
+                                >
+                                  <Icon icon="solar:trash-bin-trash-bold" className="w-3.5 h-3.5 text-rose-400" />
+                                  <span>Eliminar</span>
+                                </button>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -1562,7 +1665,7 @@ export default function MesasPage() {
       {itemAEliminar && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in"
+            className="fixed inset-0 z-120 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget && !eliminandoItem) setItemAEliminar(null);
             }}
@@ -1653,6 +1756,306 @@ export default function MesasPage() {
           </div>
         </ModalPortal>
       )}
+      {/* MODAL PARA CAMBIAR PLATILLO POR OTRO */}
+      {itemACambiar && (() => {
+        const prodSeleccionado = menuProductos.find((p) => p.id === productoSeleccionadoId);
+        const subtotalActual = itemACambiar.precioUnitario * itemACambiar.cantidad;
+        const subtotalNuevo = prodSeleccionado ? prodSeleccionado.precio * nuevaCantidadCambio : 0;
+        const diferencia = subtotalNuevo - subtotalActual;
+
+        // Categorías únicas
+        const categoriasUnicas = Array.from(
+          new Set(menuProductos.map((p) => p.categoria_nombre).filter(Boolean))
+        ) as string[];
+
+        // Filtrar productos
+        const productosFiltrados = menuProductos.filter((p) => {
+          const coincideBusqueda =
+            !busquedaProductoCambio ||
+            p.nombre.toLowerCase().includes(busquedaProductoCambio.toLowerCase()) ||
+            (p.categoria_nombre && p.categoria_nombre.toLowerCase().includes(busquedaProductoCambio.toLowerCase()));
+          const coincideCat =
+            filtroCategoriaCambio === 'todos' || p.categoria_nombre === filtroCategoriaCambio;
+          return coincideBusqueda && coincideCat;
+        });
+
+        return (
+          <ModalPortal>
+            <div
+              className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-5 animate-fade-in"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget && !cambiandoItem) setItemACambiar(null);
+              }}
+            >
+              <div
+                className="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl relative text-white flex flex-col max-h-[92vh] space-y-4"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="modal-cambiar-item-title"
+              >
+                {/* Encabezado */}
+                <div className="flex items-start gap-3.5 pb-3 border-b border-slate-800 shrink-0">
+                  <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center shrink-0 text-cyan-400">
+                    <Icon icon="solar:refresh-square-bold" className="w-6 h-6" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-[10px] uppercase font-black text-cyan-400 tracking-wider">
+                      Modificar Comanda
+                    </span>
+                    <h3 id="modal-cambiar-item-title" className="text-base sm:text-lg font-black font-display text-white mt-0.5">
+                      Cambiar platillo por otro
+                    </h3>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      Selecciona un nuevo producto del menú para reemplazar el actual.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={cambiandoItem}
+                    onClick={() => setItemACambiar(null)}
+                    className="w-8 h-8 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition disabled:opacity-50 cursor-pointer shrink-0"
+                    aria-label="Cerrar modal"
+                  >
+                    <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Platillo Actual a cambiar */}
+                <div className="p-3 bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-between gap-3 shrink-0">
+                  <div className="min-w-0">
+                    <span className="text-[9px] uppercase font-bold text-slate-500 block">
+                      Platillo actual a sustituir
+                    </span>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="w-6 h-6 rounded-lg bg-slate-800 text-white font-black text-xs flex items-center justify-center font-display shrink-0">
+                        {itemACambiar.cantidad}X
+                      </span>
+                      <p className="text-xs font-bold text-white truncate">
+                        {itemACambiar.nombreProducto}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-[10px] text-slate-400 block font-mono">
+                      ${itemACambiar.precioUnitario.toFixed(2)} c/u
+                    </span>
+                    <span className="text-xs font-black text-slate-300 font-mono">
+                      Total: ${subtotalActual.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Buscador y Filtros de Categorías */}
+                <div className="space-y-2 shrink-0">
+                  <div className="relative">
+                    <Icon icon="solar:magnifer-bold" className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={busquedaProductoCambio}
+                      onChange={(e) => setBusquedaProductoCambio(e.target.value)}
+                      placeholder="Buscar nuevo platillo o bebida..."
+                      className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-cyan-500"
+                    />
+                  </div>
+
+                  {categoriasUnicas.length > 0 && (
+                    <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-none">
+                      <button
+                        type="button"
+                        onClick={() => setFiltroCategoriaCambio('todos')}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer ${
+                          filtroCategoriaCambio === 'todos'
+                            ? 'bg-cyan-600 text-white shadow-sm'
+                            : 'bg-slate-800/80 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Todos ({menuProductos.length})
+                      </button>
+                      {categoriasUnicas.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setFiltroCategoriaCambio(cat)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer ${
+                            filtroCategoriaCambio === cat
+                              ? 'bg-cyan-600 text-white shadow-sm'
+                              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Lista de selección de nuevo producto */}
+                <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 min-h-[160px] max-h-[220px] scrollbar-thin">
+                  {cargandoMenuProductos ? (
+                    <div className="py-8 text-center text-slate-400">
+                      <Icon icon="solar:restart-bold" className="w-6 h-6 mx-auto animate-spin mb-1 text-cyan-400" />
+                      <p className="text-xs">Cargando menú...</p>
+                    </div>
+                  ) : productosFiltrados.length === 0 ? (
+                    <div className="py-8 text-center text-slate-500">
+                      <p className="text-xs">No se encontraron productos disponibles</p>
+                    </div>
+                  ) : (
+                    productosFiltrados.map((prod) => {
+                      const isSelected = productoSeleccionadoId === prod.id;
+                      return (
+                        <div
+                          key={prod.id}
+                          onClick={() => setProductoSeleccionadoId(prod.id)}
+                          className={`p-2.5 rounded-2xl border transition cursor-pointer flex items-center justify-between gap-3 ${
+                            isSelected
+                              ? 'bg-cyan-950/60 border-cyan-500 ring-1 ring-cyan-500 text-white shadow-md'
+                              : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700 text-slate-300'
+                          }`}
+                        >
+                          <div className="min-w-0 flex items-center gap-2.5">
+                            <span
+                              className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+                                isSelected ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-400'
+                              }`}
+                            >
+                              <Icon icon={prod.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'} className="w-4 h-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className={`text-xs font-black truncate ${isSelected ? 'text-cyan-200' : 'text-white'}`}>
+                                {prod.nombre}
+                              </p>
+                              <span className="text-[10px] text-slate-500">
+                                {prod.categoria_nombre || prod.area}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs font-black font-mono text-emerald-400">
+                              ${Number(prod.precio).toFixed(2)}
+                            </span>
+                            <div
+                              className={`w-5 h-5 rounded-lg border flex items-center justify-center transition ${
+                                isSelected ? 'bg-cyan-500 border-cyan-500 text-slate-950' : 'border-slate-700'
+                              }`}
+                            >
+                              {isSelected && <Icon icon="solar:check-read-bold" className="w-3.5 h-3.5" />}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Cantidad y Observaciones */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800 shrink-0">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                      Cantidad
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setNuevaCantidadCambio((c) => Math.max(1, c - 1))}
+                        disabled={nuevaCantidadCambio <= 1}
+                        className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center transition disabled:opacity-40 cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <span className="w-10 text-center font-black font-mono text-base text-white">
+                        {nuevaCantidadCambio}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setNuevaCantidadCambio((c) => c + 1)}
+                        className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center transition cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                      Notas / Modificaciones
+                    </label>
+                    <input
+                      type="text"
+                      value={nuevasObservacionesCambio}
+                      onChange={(e) => setNuevasObservacionesCambio(e.target.value)}
+                      placeholder="Ej. Sin cebolla, término medio..."
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Comparador de Cuentas */}
+                {prodSeleccionado && (
+                  <div className="p-3 bg-slate-950/90 border border-slate-800 rounded-2xl flex items-center justify-between shrink-0">
+                    <div>
+                      <span className="text-[9px] uppercase font-bold text-slate-400 block">
+                        Impacto en la cuenta
+                      </span>
+                      <div className="text-xs text-slate-300 mt-0.5">
+                        Nuevo total: <strong className="font-mono text-cyan-300 font-bold">${subtotalNuevo.toFixed(2)}</strong>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span
+                        className={`text-xs font-black font-mono px-2 py-0.5 rounded-lg border ${
+                          diferencia > 0
+                            ? 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                            : diferencia < 0
+                            ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                            : 'bg-slate-800 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {diferencia > 0
+                          ? `+ $${diferencia.toFixed(2)}`
+                          : diferencia < 0
+                          ? `- $${Math.abs(diferencia).toFixed(2)}`
+                          : 'Mismo precio'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Acciones */}
+                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-800 shrink-0">
+                  <button
+                    type="button"
+                    disabled={cambiandoItem}
+                    onClick={() => setItemACambiar(null)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-slate-300 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!productoSeleccionadoId || cambiandoItem}
+                    onClick={handleConfirmarCambioItem}
+                    className="px-4 py-2.5 rounded-xl bg-linear-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-black transition cursor-pointer shadow-lg shadow-cyan-950/50 flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {cambiandoItem ? (
+                      <>
+                        <Icon icon="solar:restart-bold" className="w-4 h-4 animate-spin" />
+                        <span>Cambiando platillo...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Icon icon="solar:refresh-square-bold" className="w-4 h-4" />
+                        <span>Confirmar Cambio</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </ModalPortal>
+        );
+      })()}
     </div>
   );
 }

@@ -43,5 +43,12 @@ export interface IPedidosRepository {
     /** Marca un ítem como 'entregado' por el mesero. Solo se llama desde este método. */
     marcarEntregado(pedidoId: number, itemId: number): Promise<boolean>;
     eliminarItem(pedidoId: number, itemId: number): Promise<{ success: boolean; pedidoCancelado: boolean; mesa_id: number; liberarMesa: boolean }>;
+    cambiarItem(
+        pedidoId: number,
+        itemId: number,
+        nuevoProductoId: number,
+        cantidad?: number,
+        observaciones?: string | null
+    ): Promise<{ success: boolean; mesa_id: number; item: DetallePedidoEntity; itemAnteriorNombre: string }>;
     cancelar(id: number): Promise<{ success: boolean; mesa_id: number; liberarMesa: boolean }>;
 }
