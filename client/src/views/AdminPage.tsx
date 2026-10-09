@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/authStore';
 import MenuAdminTab from '@/components/admin/MenuAdminTab';
 import MesasAdminTab from '@/components/admin/MesasAdminTab';
 import ModalPortal from '@/components/ui/ModalPortal';
+import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 
 type Tab = 'menu' | 'usuarios' | 'mesas' | 'permisos' | 'sistema' | 'restaurante';
 type Health = Awaited<ReturnType<typeof api.getAdminHealth>>;
@@ -138,7 +139,7 @@ function AdminPageContent() {
   const saveSettings = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      const res = await api.updateConfiguracion({
+      await api.updateConfiguracion({
         nombre_comercial: restaurant.nombre,
         telefono: restaurant.telefono,
         direccion: restaurant.direccion,
@@ -397,12 +398,24 @@ function AdminPageContent() {
                       <input required minLength={field === 'password' ? 8 : 2} maxLength={100} value={newUser[field as keyof typeof newUser]} onChange={(event) => setNewUser({ ...newUser, [field]: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500" />
                     </label>
                   ))}
-                  <label className="block text-xs font-semibold text-slate-300">
-                    Rol
-                    <select value={newUser.rol} onChange={(event) => setNewUser({ ...newUser, rol: event.target.value as UserInfo['rol'] })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500">
-                      {roles.map((role) => <option key={role} value={role}>{role}</option>)}
-                    </select>
-                  </label>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Rol de usuario
+                    </label>
+                    <SelectSearchCreate
+                      size="sm"
+                      multiple={false}
+                      allowCreate={false}
+                      themeColor="emerald"
+                      value={newUser.rol}
+                      onChange={(val) => setNewUser({ ...newUser, rol: val as UserInfo['rol'] })}
+                      options={roles.map((r) => ({
+                        value: r,
+                        label: r.charAt(0).toUpperCase() + r.slice(1),
+                        icon: 'solar:user-bold',
+                      }))}
+                    />
+                  </div>
                   <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-4">
                     <button type="button" onClick={() => setCreatingUser(false)} className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer">
                       Cancelar
@@ -437,12 +450,24 @@ function AdminPageContent() {
                   Nombre completo
                   <input required minLength={2} maxLength={100} value={editUserForm.nombre} onChange={(event) => setEditUserForm({ ...editUserForm, nombre: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500" />
                 </label>
-                <label className="block text-xs font-semibold text-slate-300">
-                  Rol
-                  <select value={editUserForm.rol} onChange={(event) => setEditUserForm({ ...editUserForm, rol: event.target.value as UserInfo['rol'] })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500">
-                    {roles.map((role) => <option key={role} value={role}>{role}</option>)}
-                  </select>
-                </label>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Rol de usuario
+                  </label>
+                  <SelectSearchCreate
+                    size="sm"
+                    multiple={false}
+                    allowCreate={false}
+                    themeColor="emerald"
+                    value={editUserForm.rol}
+                    onChange={(val) => setEditUserForm({ ...editUserForm, rol: val as UserInfo['rol'] })}
+                    options={roles.map((r) => ({
+                      value: r,
+                      label: r.charAt(0).toUpperCase() + r.slice(1),
+                      icon: 'solar:user-bold',
+                    }))}
+                  />
+                </div>
                 <label className="block text-xs font-semibold text-slate-300">
                   Nueva contraseña <span className="text-slate-500">(opcional)</span>
                   <input type="password" minLength={8} maxLength={128} autoComplete="new-password" value={editUserForm.password} onChange={(event) => setEditUserForm({ ...editUserForm, password: event.target.value })} placeholder="Dejar vacía para no cambiarla" className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm placeholder:text-slate-500 outline-none focus:border-emerald-500" />

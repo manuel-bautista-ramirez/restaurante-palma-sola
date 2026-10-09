@@ -96,7 +96,7 @@ export default function MesasPage() {
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [modalMesa, setModalMesa] = useState<Mesa | null>(null);
-  const [currentTime, setCurrentTime] = useState(Date.now());
+  const [currentTime, setCurrentTime] = useState<number>(0);
   const [procesandoItemIds, setProcesandoItemIds] = useState<Set<number>>(new Set());
 
   const cargarPedidos = useCallback(async () => {
@@ -521,7 +521,7 @@ export default function MesasPage() {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 pb-28 overflow-hidden flex flex-col">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4 pb-28 sm:pb-32 overflow-y-auto flex flex-col">
         {/* BANDEJA DE DESPACHO Y CONTROL DE ENTREGA */}
         {(platillosListosEnPase.length > 0 || platillosEnEntrega.length > 0) && (
           <div className="mb-6 bg-linear-to-r from-purple-950/60 via-slate-900/80 to-emerald-950/60 border-2 border-purple-500/50 rounded-3xl p-4 shadow-2xl backdrop-blur-xl animate-toast-slide-in space-y-4">
@@ -796,7 +796,7 @@ export default function MesasPage() {
             <p className="mt-4 text-sm font-semibold text-slate-400">Cargando plano de salón...</p>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 auto-rows-min">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4 auto-rows-min">
             {mesasFiltradas.map((mesa) => {
               const estadoMesa = getEstadoEfectivoMesa(mesa);
               const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;

@@ -4,24 +4,18 @@
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
-/* Eliminar scroll horizontal en móviles - extremadamente agresivo */
+/* Prevenir scroll horizontal a nivel de página sin romper scrollbars internas ni posicionamiento */
 html, body {
-  overflow-x: hidden !important;
-  max-width: 100vw !important;
-  width: 100vw !important;
-  position: relative;
-  overscroll-behavior-x: none !important;
-}
-
-/* Asegurar que todos los elementos no causen scroll horizontal */
-* {
+  overflow-x: clip;
   max-width: 100%;
-  box-sizing: border-box;
+  width: 100%;
+  position: relative;
+  overscroll-behavior-x: none;
 }
 
-/* Prevenir scroll horizontal en todos los contenedores */
-div, section, main, header, footer, nav {
-  overflow-x: hidden !important;
+/* Box sizing estándar */
+*, *::before, *::after {
+  box-sizing: border-box;
 }
 
 /* Para elementos que necesitan scroll horizontal específicamente */
@@ -31,10 +25,12 @@ div, section, main, header, footer, nav {
 }
 
 /* Ocultar scrollbar horizontal en navegación móvil */
-.md\\:hidden::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar,
+.md\:hidden::-webkit-scrollbar {
   display: none;
 }
-.md\\:hidden {
+.no-scrollbar,
+.md\:hidden {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
@@ -152,8 +148,8 @@ html:has(.modal-comanda-producto),
 body:has(.modal-comanda-producto),
 html:has([role="dialog"]),
 body:has([role="dialog"]),
-html:has(.fixed.inset-0),
-body:has(.fixed.inset-0) {
+html:has([data-modal="true"]),
+body:has([data-modal="true"]) {
   overflow: hidden !important;
   overscroll-behavior: contain !important;
 }
@@ -162,7 +158,7 @@ body:has(.fixed.inset-0) {
 body:has(.modal-form-producto) footer,
 body:has(.modal-comanda-producto) footer,
 body:has([role="dialog"]) footer,
-body:has(.fixed.inset-0) footer {
+body:has([data-modal="true"]) footer {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;

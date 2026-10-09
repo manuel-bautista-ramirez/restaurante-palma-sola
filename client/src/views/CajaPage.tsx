@@ -222,7 +222,6 @@ export default function CajaPage() {
   const montoCubiertoExacto = Math.abs(diferencia) < 0.01;
   const esExcedente = diferencia > 0.01;
   const esFaltante = diferencia < -0.01;
-  const saldoRestante = Math.max(0, Number((totalCuenta - totalAbonado).toFixed(2)));
 
   const cambio = pagos.reduce((sum, p) => {
     if (p.metodo_pago === 'efectivo') {

@@ -9,6 +9,8 @@ import {
   type CreateProductoInput,
   type ModificadoresProducto,
 } from '@/services/api';
+import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
+import { getCategoriaIcon } from '@/views/ComanderoPage';
 
 const INGREDIENTES_COCINA_COMUNES = [
   'Cebolla',
@@ -96,11 +98,42 @@ export default function MenuAdminTab() {
   });
 
   const [ingredientesList, setIngredientesList] = useState<string[]>([]);
-  const [inputIngrediente, setInputIngrediente] = useState('');
-
   const [guarnicionesList, setGuarnicionesList] = useState<string[]>([]);
-  const [inputGuarnicion, setInputGuarnicion] = useState('');
   const [tieneGuarniciones, setTieneGuarniciones] = useState(true);
+
+  // Opciones combinadas: Sugerencias base + ingredientes de productos existentes
+  const todasOpcionesIngredientes = useMemo(() => {
+    const set = new Set<string>(
+      formData.area === 'cocina' ? INGREDIENTES_COCINA_COMUNES : INGREDIENTES_BAR_COMUNES
+    );
+    productos.forEach((p) => {
+      const ingrs = Array.isArray(p.ingredientes)
+        ? p.ingredientes
+        : typeof p.ingredientes === 'string'
+        ? JSON.parse(p.ingredientes || '[]')
+        : [];
+      ingrs.forEach((i: string) => {
+        if (i && typeof i === 'string') set.add(i.trim());
+      });
+    });
+    return Array.from(set);
+  }, [formData.area, productos]);
+
+  // Opciones combinadas: Sugerencias base + guarniciones de productos existentes
+  const todasOpcionesGuarniciones = useMemo(() => {
+    const set = new Set<string>(GUARNICIONES_COMUNES);
+    productos.forEach((p) => {
+      const guars = Array.isArray(p.guarniciones)
+        ? p.guarniciones
+        : typeof p.guarniciones === 'string'
+        ? JSON.parse(p.guarniciones || '[]')
+        : [];
+      guars.forEach((g: string) => {
+        if (g && typeof g === 'string') set.add(g.trim());
+      });
+    });
+    return Array.from(set);
+  }, [productos]);
 
   // Bloquear scroll de la página de fondo cuando cualquier modal esté abierto
   useEffect(() => {
@@ -167,13 +200,11 @@ export default function MenuAdminTab() {
     });
 
     setIngredientesList([]);
-    setInputIngrediente('');
     setGuarnicionesList(
       areaDefault === 'cocina'
         ? ['Papas a la francesa', 'Arroz blanco', 'Ensalada fresca']
         : []
     );
-    setInputGuarnicion('');
     setTieneGuarniciones(areaDefault === 'cocina');
     setModalAbierto(true);
     setError('');
@@ -219,9 +250,7 @@ export default function MenuAdminTab() {
     });
 
     setIngredientesList(ingr);
-    setInputIngrediente('');
     setGuarnicionesList(guar);
-    setInputGuarnicion('');
     setTieneGuarniciones(guar.length > 0 || Boolean(mods.permite_doble_guarnicion));
     setModalAbierto(true);
     setError('');
@@ -258,34 +287,6 @@ export default function MenuAdminTab() {
     } catch (err: any) {
       setError(err?.message || 'Error al eliminar el producto');
     }
-  };
-
-  // Manejo de Ingredientes
-  const agregarIngrediente = (ing: string) => {
-    const limpio = ing.trim();
-    if (!limpio) return;
-    if (!ingredientesList.includes(limpio)) {
-      setIngredientesList([...ingredientesList, limpio]);
-    }
-    setInputIngrediente('');
-  };
-
-  const removerIngrediente = (ing: string) => {
-    setIngredientesList(ingredientesList.filter((i) => i !== ing));
-  };
-
-  // Manejo de Guarniciones
-  const agregarGuarnicion = (guar: string) => {
-    const limpio = guar.trim();
-    if (!limpio) return;
-    if (!guarnicionesList.includes(limpio)) {
-      setGuarnicionesList([...guarnicionesList, limpio]);
-    }
-    setInputGuarnicion('');
-  };
-
-  const removerGuarnicion = (guar: string) => {
-    setGuarnicionesList(guarnicionesList.filter((g) => g !== guar));
   };
 
   // Guardar Producto
@@ -336,7 +337,22 @@ export default function MenuAdminTab() {
     }
   };
 
-  // Crear Categoría
+  // Crear Categoría rápida on-the-fly desde SelectSearchCreate
+  const handleCrearCategoriaDirecto = async (nombre: string): Promise<number | void> => {
+    if (!nombre.trim()) return;
+    try {
+      const res = await api.createCategoria(nombre.trim(), '');
+      setMessage(`Categoría "${res.categoria.nombre}" creada con éxito.`);
+      await cargarDatos();
+      setFormData((prev) => ({ ...prev, categoria_id: res.categoria.id }));
+      setTimeout(() => setMessage(''), 3000);
+      return res.categoria.id;
+    } catch (err: any) {
+      setError(err?.message || 'Error al crear categoría');
+    }
+  };
+
+  // Crear Categoría desde modal extendido
   const handleCrearCategoria = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nuevaCatNombre.trim()) return;
@@ -503,19 +519,25 @@ export default function MenuAdminTab() {
           )}
         </label>
 
-        {/* Selector de Categoría */}
-        <select
-          value={filtroCategoria}
-          onChange={(e) => setFiltroCategoria(e.target.value === 'todas' ? 'todas' : Number(e.target.value))}
-          className="rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] text-white outline-none cursor-pointer"
-        >
-          <option value="todas">Todas ({categorias.length})</option>
-          {categorias.map((cat) => (
-            <option key={cat.id} value={cat.id}>
-              {cat.nombre}
-            </option>
-          ))}
-        </select>
+        {/* Selector de Categoría (Filtro con búsqueda, crear deshabilitado) */}
+        <div className="w-36 sm:w-52">
+          <SelectSearchCreate
+            size="xs"
+            multiple={false}
+            allowCreate={false}
+            themeColor="slate"
+            value={filtroCategoria}
+            onChange={(val) => setFiltroCategoria(val === 'todas' ? 'todas' : Number(val))}
+            options={[
+              { value: 'todas', label: `Todas (${categorias.length})`, icon: 'solar:widget-2-bold' },
+              ...categorias.map((cat) => ({
+                value: cat.id,
+                label: cat.nombre,
+                icon: getCategoriaIcon(cat.nombre),
+              })),
+            ]}
+          />
+        </div>
       </div>
 
       {/* Grid de Productos */}
@@ -749,25 +771,6 @@ export default function MenuAdminTab() {
               </thead>
               <tbody>
                 {productosFiltrados.map((prod) => {
-                  const ingr: string[] = Array.isArray(prod.ingredientes)
-                    ? prod.ingredientes
-                    : typeof prod.ingredientes === 'string'
-                    ? JSON.parse(prod.ingredientes || '[]')
-                    : [];
-
-                  const guar: string[] = Array.isArray(prod.guarniciones)
-                    ? prod.guarniciones
-                    : typeof prod.guarniciones === 'string'
-                    ? JSON.parse(prod.guarniciones || '[]')
-                    : [];
-
-                  const mods: ModificadoresProducto =
-                    typeof prod.modificadores === 'object' && prod.modificadores !== null
-                      ? prod.modificadores
-                      : typeof prod.modificadores === 'string'
-                      ? JSON.parse(prod.modificadores || '{}')
-                      : {};
-
                   const esCocina = prod.area === 'cocina';
 
                   return (
@@ -959,22 +962,27 @@ export default function MenuAdminTab() {
                           type="button"
                           onClick={() => setModalCategoriaAbierto(true)}
                           className="text-[9px] text-emerald-400 hover:underline"
-                          title="Nueva categoría"
+                          title="Nueva categoría con descripción"
                         >
-                          + Crear
+                          + Avanzado
                         </button>
                       </div>
-                      <select
+                      <SelectSearchCreate
+                        size="sm"
+                        multiple={false}
+                        allowCreate={true}
+                        createLabelPrefix="Crear categoría"
+                        onCreate={handleCrearCategoriaDirecto}
+                        themeColor="emerald"
                         value={formData.categoria_id}
-                        onChange={(e) => setFormData({ ...formData, categoria_id: Number(e.target.value) })}
-                        className="form-input-compact w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white outline-none cursor-pointer focus:border-emerald-500"
-                      >
-                        {categorias.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.nombre}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => setFormData({ ...formData, categoria_id: Number(val) })}
+                        options={categorias.map((cat) => ({
+                          value: cat.id,
+                          label: cat.nombre,
+                          icon: getCategoriaIcon(cat.nombre),
+                        }))}
+                        placeholder="Seleccionar o escribir nueva..."
+                      />
                     </div>
 
                     <div>
@@ -1048,9 +1056,9 @@ export default function MenuAdminTab() {
 
                 {/* COLUMNA 2: INGREDIENTES, GUARNICIONES Y MODIFICADORES (7 COLS) */}
                 <div className="lg:col-span-7 space-y-2 flex flex-col justify-between">
-                  {/* SECCIÓN INGREDIENTES BASE */}
-                  <div className="form-card-compact p-2.5 rounded-xl border border-emerald-950 bg-emerald-950/20 space-y-1.5">
-                    <div className="flex items-center justify-between flex-wrap gap-1.5">
+                  {/* SECCIÓN INGREDIENTES BASE (SELECT-SEARCH-CREATE) */}
+                  <div className="form-card-compact p-2.5 rounded-xl border border-emerald-950 bg-emerald-950/20 space-y-2 relative z-20">
+                    <div className="flex items-center justify-between flex-wrap gap-1.5 pb-1 border-b border-emerald-900/40">
                       <div className="flex items-center gap-1.5">
                         <div className="w-5 h-5 rounded-md bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs">
                           <Icon icon="solar:leaf-bold" />
@@ -1071,85 +1079,24 @@ export default function MenuAdminTab() {
                       </label>
                     </div>
 
-                    {/* Chips de ingredientes actuales */}
-                    <div className="chips-container-compact flex flex-wrap gap-1 overflow-y-auto p-1 bg-slate-950 rounded-lg border border-slate-800">
-                      {ingredientesList.length === 0 ? (
-                        <span className="text-[10px] text-slate-500 italic py-0.5 px-1">
-                          Sin ingredientes aún. Escribe o usa las sugerencias.
-                        </span>
-                      ) : (
-                        ingredientesList.map((ing) => (
-                          <span
-                            key={ing}
-                            className="inline-flex items-center gap-1 bg-slate-800 text-emerald-300 text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-slate-700 shadow-xs"
-                          >
-                            <span>{ing}</span>
-                            <button
-                              type="button"
-                              onClick={() => removerIngrediente(ing)}
-                              className="text-slate-400 hover:text-rose-400"
-                            >
-                              <Icon icon="solar:close-circle-bold" className="text-[10px]" />
-                            </button>
-                          </span>
-                        ))
-                      )}
-                    </div>
-
-                    {/* Input para agregar ingrediente */}
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={inputIngrediente}
-                        onChange={(e) => setInputIngrediente(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            agregarIngrediente(inputIngrediente);
-                          }
-                        }}
-                        placeholder="Escribe ingrediente y presiona Enter..."
-                        className="form-input-compact flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-0.5 text-xs text-white outline-none focus:border-emerald-500"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => agregarIngrediente(inputIngrediente)}
-                        className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-2.5 py-0.5 text-xs font-bold text-white transition cursor-pointer"
-                      >
-                        + Añadir
-                      </button>
-                    </div>
-
-                    {/* Sugerencias Rápidas en fila horizontal con scroll */}
-                    <div className="suggestions-row-compact flex gap-1 overflow-x-auto no-scrollbar py-0.5">
-                      {(formData.area === 'cocina' ? INGREDIENTES_COCINA_COMUNES : INGREDIENTES_BAR_COMUNES).map(
-                        (item) => (
-                          <button
-                            type="button"
-                            key={item}
-                            onClick={() => agregarIngrediente(item)}
-                            disabled={ingredientesList.includes(item)}
-                            className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-md border transition shrink-0 cursor-pointer ${
-                              ingredientesList.includes(item)
-                                ? 'border-transparent bg-slate-800 text-slate-500 cursor-not-allowed'
-                                : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300'
-                            }`}
-                          >
-                            + {item}
-                          </button>
-                        )
-                      )}
-                    </div>
+                    <SelectSearchCreate
+                      value={ingredientesList}
+                      onChange={setIngredientesList}
+                      options={todasOpcionesIngredientes}
+                      placeholder="Buscar ingrediente o escribir nuevo..."
+                      themeColor="emerald"
+                      helperText="Selecciona de las sugerencias, busca o escribe un ingrediente nuevo y pulsa Enter."
+                    />
                   </div>
 
-                  {/* SECCIÓN GUARNICIONES, GUARNICIÓN DOBLE Y CAMBIOS */}
-                  <div className="form-card-compact p-2.5 rounded-xl border border-amber-950 bg-amber-950/20 space-y-1.5">
-                    <div className="flex items-center justify-between">
+                  {/* SECCIÓN GUARNICIONES, GUARNICIÓN DOBLE Y CAMBIOS (SELECT-SEARCH-CREATE) */}
+                  <div className="form-card-compact p-2.5 rounded-xl border border-amber-950 bg-amber-950/20 space-y-2 relative z-10">
+                    <div className="flex items-center justify-between pb-1 border-b border-amber-900/40">
                       <div className="flex items-center gap-1.5">
                         <div className="w-5 h-5 rounded-md bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs">
                           <Icon icon="solar:plate-bold" />
                         </div>
-                        <h4 className="text-xs font-black text-white">Guarniciones y Modificadores</h4>
+                        <h4 className="text-xs font-black text-white">Guarniciones y Acompañamientos</h4>
                       </div>
 
                       <label className="flex items-center gap-1 text-[11px] font-bold text-amber-300 cursor-pointer">
@@ -1164,77 +1111,18 @@ export default function MenuAdminTab() {
                     </div>
 
                     {tieneGuarniciones ? (
-                      <div className="space-y-1.5">
-                        {/* Chips de guarniciones actuales */}
-                        <div className="chips-container-compact flex flex-wrap gap-1 overflow-y-auto p-1 bg-slate-950 rounded-lg border border-slate-800">
-                          {guarnicionesList.length === 0 ? (
-                            <span className="text-[10px] text-slate-500 italic py-0.5 px-1">
-                              Sin guarniciones. Agrega papas, arroz, ensalada, frijoles...
-                            </span>
-                          ) : (
-                            guarnicionesList.map((guar) => (
-                              <span
-                                key={guar}
-                                className="inline-flex items-center gap-1 bg-amber-950/60 text-amber-300 text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-amber-800/60 shadow-xs"
-                              >
-                                <span>{guar}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => removerGuarnicion(guar)}
-                                  className="text-slate-400 hover:text-rose-400"
-                                >
-                                  <Icon icon="solar:close-circle-bold" className="text-[10px]" />
-                                </button>
-                              </span>
-                            ))
-                          )}
-                        </div>
-
-                        {/* Input para agregar guarnición */}
-                        <div className="flex gap-1.5">
-                          <input
-                            type="text"
-                            value={inputGuarnicion}
-                            onChange={(e) => setInputGuarnicion(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                agregarGuarnicion(inputGuarnicion);
-                              }
-                            }}
-                            placeholder="Ej. Papas a la francesa, Arroz..."
-                            className="form-input-compact flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-0.5 text-xs text-white outline-none focus:border-amber-500"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => agregarGuarnicion(inputGuarnicion)}
-                            className="rounded-lg bg-amber-600 hover:bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white transition cursor-pointer"
-                          >
-                            + Añadir
-                          </button>
-                        </div>
-
-                        {/* Sugerencias de Guarniciones en fila horizontal con scroll */}
-                        <div className="suggestions-row-compact flex gap-1 overflow-x-auto no-scrollbar py-0.5">
-                          {GUARNICIONES_COMUNES.map((item) => (
-                            <button
-                              type="button"
-                              key={item}
-                              onClick={() => agregarGuarnicion(item)}
-                              disabled={guarnicionesList.includes(item)}
-                              className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-md border transition shrink-0 cursor-pointer ${
-                                guarnicionesList.includes(item)
-                                  ? 'border-transparent bg-slate-800 text-slate-500 cursor-not-allowed'
-                                  : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-amber-500/50 hover:text-amber-300'
-                              }`}
-                            >
-                              + {item}
-                            </button>
-                          ))}
-                        </div>
+                      <div className="space-y-2">
+                        <SelectSearchCreate
+                          value={guarnicionesList}
+                          onChange={setGuarnicionesList}
+                          options={todasOpcionesGuarniciones}
+                          placeholder="Buscar guarnición o escribir nueva..."
+                          themeColor="amber"
+                          helperText="Guarniciones disponibles que el comensal puede elegir o cambiar."
+                        />
 
                         {/* Opciones extras: Guarnición Doble y Sustituciones en una sola fila compacta */}
-                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-amber-950/60 text-xs">
+                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-amber-950/60 text-xs">
                           <div className="flex items-center gap-1.5">
                             <label className="flex items-center gap-1 font-bold text-white cursor-pointer">
                               <input
@@ -1245,7 +1133,10 @@ export default function MenuAdminTab() {
                                 }
                                 className="h-3 w-3 accent-amber-500 rounded"
                               />
-                              <span className="text-[11px]">⭐ Doble</span>
+                              <span className="text-[11px] flex items-center gap-1">
+                                <Icon icon="solar:star-fall-bold" className="text-amber-400 text-xs" />
+                                <span>Doble</span>
+                              </span>
                             </label>
 
                             {formData.permite_doble_guarnicion && (
@@ -1288,7 +1179,7 @@ export default function MenuAdminTab() {
                             onChange={(e) => setFormData({ ...formData, permite_cambios: e.target.checked })}
                             className="h-3 w-3 accent-cyan-500 rounded"
                           />
-                          <span className="text-[11px]">🔄 Permitir cambios</span>
+                          <span className="text-[11px]">🔄 Permitir modificaciones</span>
                         </label>
                       </div>
                     )}

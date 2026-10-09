@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import { api, type InventarioItem, type InsumoAlmacen, type MovimientoInventario, type Categoria } from '@/services/api';
+import { api, type InventarioItem, type InsumoAlmacen, type MovimientoInventario } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
 import { Icon } from '@iconify/react';
+import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 
 const ESTADO_STOCK_CONFIG: Record<
   'agotado' | 'bajo' | 'disponible',
@@ -66,7 +66,6 @@ const TIPO_MOVIMIENTO_CONFIG: Record<
 };
 
 export default function InventarioPage() {
-  const router = useRouter();
   const { addToast } = useToastStore();
 
   // Pestaña principal: 'almacen' (materia prima fríos y al tiempo) | 'menu' (platillos/bebidas) | 'movimientos'
@@ -1328,19 +1327,24 @@ export default function InventarioPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-300 mb-1">Unidad de Medida *</label>
-                  <select
+                  <SelectSearchCreate
+                    size="sm"
+                    multiple={false}
+                    allowCreate={true}
+                    createLabelPrefix="Usar unidad"
+                    themeColor="emerald"
                     value={formInsumo.unidad_medida}
-                    onChange={(e) => setFormInsumo({ ...formInsumo, unidad_medida: e.target.value })}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 cursor-pointer"
-                  >
-                    <option value="cajas">Cajas</option>
-                    <option value="kilos">Kilos (kg)</option>
-                    <option value="litros">Litros (L)</option>
-                    <option value="piezas">Piezas / Unidades</option>
-                    <option value="paquetes">Paquetes</option>
-                    <option value="botes">Botes / Galones</option>
-                    <option value="latas">Latas</option>
-                  </select>
+                    onChange={(val) => setFormInsumo({ ...formInsumo, unidad_medida: String(val) })}
+                    options={[
+                      { value: 'cajas', label: 'Cajas' },
+                      { value: 'kilos', label: 'Kilos (kg)' },
+                      { value: 'litros', label: 'Litros (L)' },
+                      { value: 'piezas', label: 'Piezas / Unidades' },
+                      { value: 'paquetes', label: 'Paquetes' },
+                      { value: 'botes', label: 'Botes / Galones' },
+                      { value: 'latas', label: 'Latas' },
+                    ]}
+                  />
                 </div>
 
                 <div>
@@ -1753,17 +1757,19 @@ export default function InventarioPage() {
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-300 mb-1 block">Categoría</label>
-                  <select
+                  <SelectSearchCreate
+                    size="sm"
+                    multiple={false}
+                    allowCreate={false}
+                    themeColor="cyan"
                     value={formBebida.categoria_id}
-                    onChange={(e) => setFormBebida({ ...formBebida, categoria_id: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-cyan-500 cursor-pointer"
-                  >
-                    {categoriasMenu.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.nombre}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormBebida({ ...formBebida, categoria_id: Number(val) })}
+                    options={categoriasMenu.map((cat) => ({
+                      value: cat.id,
+                      label: cat.nombre,
+                      icon: 'solar:folder-with-files-bold',
+                    }))}
+                  />
                 </div>
               </div>
 

@@ -70,7 +70,6 @@ export const initSqliteSchema = (db: Database.Database): void => {
         CREATE INDEX IF NOT EXISTS idx_productos_area ON productos(area);
         CREATE INDEX IF NOT EXISTS idx_productos_disponible ON productos(disponible);
         CREATE INDEX IF NOT EXISTS idx_productos_codigo ON productos(codigo);
-        CREATE INDEX IF NOT EXISTS idx_productos_eliminado ON productos(eliminado);
 
         -- ============================================
         -- TABLA: inventario
@@ -208,6 +207,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
             console.log('🔄 Migrando tabla detalle_pedido en SQLite para incluir estado_item "en_entrega" y "entregado"...');
             db.exec(`
                 PRAGMA foreign_keys = OFF;
+                DROP TABLE IF EXISTS detalle_pedido_migrated;
                 CREATE TABLE detalle_pedido_migrated (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     pedido_id INTEGER NOT NULL,
@@ -265,6 +265,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
                 console.log('🔄 Migrando tabla cuentas para incluir estado pendiente_confirmacion...');
                 db.exec(`
                     PRAGMA foreign_keys = OFF;
+                    DROP TABLE IF EXISTS cuentas_migrated;
                     CREATE TABLE cuentas_migrated (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         mesa_id INTEGER NOT NULL,
@@ -369,9 +370,31 @@ export const initSqliteSchema = (db: Database.Database): void => {
             db.exec("ALTER TABLE productos ADD COLUMN eliminado INTEGER DEFAULT 0");
             console.log('✅ Columna eliminado agregada exitosamente.');
         }
+        db.exec("CREATE INDEX IF NOT EXISTS idx_productos_eliminado ON productos(eliminado)");
     } catch (prodErr: any) {
         if (!prodErr.message.includes('duplicate column')) {
             console.error('Error al agregar columna eliminado:', prodErr.message);
+        }
+    }
+
+    // Migración: asegurar que mesas tenga zona y cliente_reserva
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='mesas'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql) {
+            if (!tableInfo.sql.includes('zona')) {
+                console.log('🔄 Agregando columna zona a mesas...');
+                db.exec("ALTER TABLE mesas ADD COLUMN zona TEXT");
+                console.log('✅ Columna zona agregada exitosamente.');
+            }
+            if (!tableInfo.sql.includes('cliente_reserva')) {
+                console.log('🔄 Agregando columna cliente_reserva a mesas...');
+                db.exec("ALTER TABLE mesas ADD COLUMN cliente_reserva TEXT");
+                console.log('✅ Columna cliente_reserva agregada exitosamente.');
+            }
+        }
+    } catch (mesasColsErr: any) {
+        if (!mesasColsErr.message.includes('duplicate column')) {
+            console.error('Error al agregar columnas zona/cliente_reserva a mesas:', mesasColsErr.message);
         }
     }
 
@@ -382,6 +405,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
             console.log('🔄 Migrando tabla mesas para incluir estado fuera_de_servicio...');
             db.exec(`
                 PRAGMA foreign_keys = OFF;
+                DROP TABLE IF EXISTS mesas_migrated;
                 CREATE TABLE mesas_migrated (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     numero INTEGER NOT NULL UNIQUE,
@@ -390,8 +414,8 @@ export const initSqliteSchema = (db: Database.Database): void => {
                     estado TEXT CHECK(estado IN ('disponible', 'ocupada', 'en_proceso', 'servido', 'esperando_pago', 'pagada', 'reservada', 'fuera_de_servicio')) DEFAULT 'disponible',
                     cliente_reserva TEXT
                 );
-                INSERT INTO mesas_migrated (id, numero, capacidad, zona, estado)
-                    SELECT id, numero, capacidad, zona, estado FROM mesas;
+                INSERT INTO mesas_migrated (id, numero, capacidad, zona, estado, cliente_reserva)
+                    SELECT id, numero, capacidad, zona, estado, cliente_reserva FROM mesas;
                 DROP TABLE mesas;
                 ALTER TABLE mesas_migrated RENAME TO mesas;
                 CREATE INDEX IF NOT EXISTS idx_mesas_numero ON mesas(numero);
@@ -402,20 +426,6 @@ export const initSqliteSchema = (db: Database.Database): void => {
         }
     } catch (mesasEstadoErr: any) {
         console.error('Error durante migración de estados de mesas:', mesasEstadoErr.message);
-    }
-
-    // Migración: agregar columna cliente_reserva a mesas
-    try {
-        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='mesas'").get() as { sql?: string } | undefined;
-        if (tableInfo?.sql && !tableInfo.sql.includes('cliente_reserva')) {
-            console.log('🔄 Agregando columna cliente_reserva a mesas...');
-            db.exec("ALTER TABLE mesas ADD COLUMN cliente_reserva TEXT");
-            console.log('✅ Columna cliente_reserva agregada exitosamente.');
-        }
-    } catch (clienteErr: any) {
-        if (!clienteErr.message.includes('duplicate column')) {
-            console.error('Error al agregar cliente_reserva:', clienteErr.message);
-        }
     }
 
     // Migración: corregir mesas con estado NULL
