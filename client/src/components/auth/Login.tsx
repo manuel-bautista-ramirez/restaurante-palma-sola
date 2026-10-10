@@ -21,7 +21,7 @@ const TEST_USERS: QuickUser[] = [
   { nombre: 'Carlos', usuario: 'mesero1', rol: 'Mesero', badgeColor: 'bg-blue-950/40 text-blue-300 border-blue-800/60 hover:bg-blue-900/60', icon: 'solar:dish-bold' },
   { nombre: 'Ana', usuario: 'cajero1', rol: 'Cajera', badgeColor: 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60 hover:bg-emerald-900/60', icon: 'solar:wallet-money-bold' },
   { nombre: 'Roberto', usuario: 'cocinero1', rol: 'Cocina', badgeColor: 'bg-amber-950/40 text-amber-300 border-amber-800/60 hover:bg-amber-900/60', icon: 'solar:chef-hat-bold' },
-  { nombre: 'Diego', usuario: 'barman1', rol: 'Barman', badgeColor: 'bg-cyan-950/40 text-cyan-300 border-cyan-800/60 hover:bg-cyan-900/60', icon: 'solar:cocktail-bold' },
+  { nombre: 'Diego', usuario: 'barman1', rol: 'Barman', badgeColor: 'bg-cyan-950/40 text-cyan-300 border-cyan-800/60 hover:bg-cyan-900/60', icon: 'solar:wineglass-triangle-bold' },
 ];
 
 export default function Login() {

@@ -10,8 +10,7 @@ export const cambiarEstadoMesaSchema = z.object({
         'pagada',
         'reservada',
         'fuera_de_servicio'
-    ]),
-    cliente_reserva: z.string().optional()
+    ])
 });
 
 export type CambiarEstadoMesaDTO = z.infer<typeof cambiarEstadoMesaSchema>;

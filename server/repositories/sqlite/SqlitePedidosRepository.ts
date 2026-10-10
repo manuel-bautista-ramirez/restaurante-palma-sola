@@ -234,7 +234,7 @@ export class SqlitePedidosRepository implements IPedidosRepository {
             await db.query("UPDATE pedidos SET estado = 'en_preparacion' WHERE id = ? AND estado = 'pendiente'", [pedidoId]);
             const pedRows = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
-                await db.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ? AND estado = 'ocupada'", [pedRows[0].mesa_id]);
+                await db.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ? AND estado IN ('ocupada', 'esperando_pago', 'servido')", [pedRows[0].mesa_id]);
             }
         }
 
@@ -251,11 +251,11 @@ export class SqlitePedidosRepository implements IPedidosRepository {
         );
 
         if (noEntregados[0].total === 0) {
-            // Todos los platillos fueron entregados a la mesa
+            // Todos los platillos fueron entregados a la mesa -> esperando pago
             await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
             const pedRows = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
-                await db.query("UPDATE mesas SET estado = 'servido' WHERE id = ?", [pedRows[0].mesa_id]);
+                await db.query("UPDATE mesas SET estado = 'esperando_pago' WHERE id = ?", [pedRows[0].mesa_id]);
             }
         } else if (pendientesPreparacion[0].total === 0) {
             // Todos los platillos están listos en barra esperando al mesero
@@ -276,7 +276,7 @@ export class SqlitePedidosRepository implements IPedidosRepository {
 
         // Si todos los ítems están entregados, marcar pedido/mesa como servido
         const noEntregados = await db.query(
-            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado', 'servido')",
+            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado')",
             [pedidoId]
         );
 
@@ -285,7 +285,7 @@ export class SqlitePedidosRepository implements IPedidosRepository {
             await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
             const pedRows = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
-                await db.query("UPDATE mesas SET estado = 'servido' WHERE id = ?", [pedRows[0].mesa_id]);
+                await db.query("UPDATE mesas SET estado = 'esperando_pago' WHERE id = ?", [pedRows[0].mesa_id]);
             }
         }
 

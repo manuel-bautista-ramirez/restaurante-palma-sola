@@ -51,8 +51,8 @@ export class MesasController {
 
     updateEstado = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const { estado, cliente_reserva } = req.body;
-            const result = await this.mesasService.updateEstado(Number(req.params.id), estado, cliente_reserva);
+            const { estado } = req.body;
+            const result = await this.mesasService.updateEstado(Number(req.params.id), estado);
             if (result.isErr()) return next(result.error);
             res.json({ message: 'Estado de mesa actualizado', ...result.value });
         } catch (err) {

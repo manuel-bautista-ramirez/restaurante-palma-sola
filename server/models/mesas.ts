@@ -47,19 +47,10 @@ export const mesasModel = {
         return result.affectedRows > 0;
     },
 
-    async updateEstado(id: number, estado: string, clienteReserva?: string) {
-        const updates: string[] = ['estado = ?'];
-        const values: any[] = [estado];
-        
-        if (clienteReserva !== undefined) {
-            updates.push('cliente_reserva = ?');
-            values.push(clienteReserva || null);
-        }
-        
-        values.push(id);
+    async updateEstado(id: number, estado: string) {
         const result = await db.query<ResultSetHeader>(
-            `UPDATE mesas SET ${updates.join(', ')} WHERE id = ?`,
-            values
+            'UPDATE mesas SET estado = ? WHERE id = ?',
+            [estado, id]
         );
         return result.affectedRows > 0;
     },

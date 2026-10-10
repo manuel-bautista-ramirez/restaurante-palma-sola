@@ -80,6 +80,12 @@ const ESTADOS_CONFIG: Record<
   },
 };
 
+const isItemBar = (area?: string | null): boolean => {
+  if (!area) return false;
+  const a = area.toLowerCase().trim();
+  return a === 'bar' || a === 'barra' || a === 'bebida' || a === 'bebidas';
+};
+
 export default function MesasPage() {
   const {
     mesas,
@@ -208,34 +214,122 @@ export default function MesasPage() {
     };
   }, [loadMesas, updateMesaLocal, cargarPedidos, setMesasAtendidas, setMesasEnCaptura]);
 
-  // El estado global de la mesa NO cambia a servido hasta que TODOS los platillos terminen su preparación
+  // Helper para obtener el label dinámico del estado
+  const getEstadoLabel = useCallback((mesa: Mesa, estadoEfectivo: Mesa['estado']): string => {
+    if (!mesa) return ESTADOS_CONFIG[estadoEfectivo]?.label || estadoEfectivo;
+
+    // Los estados administrativos mantienen su label original
+    if (estadoEfectivo === 'fuera_de_servicio' || estadoEfectivo === 'reservada') {
+      return ESTADOS_CONFIG[estadoEfectivo]?.label || estadoEfectivo;
+    }
+
+    // Buscar todos los pedidos no cancelados de esta mesa
+    const pedidosMesa = pedidos.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
+    const todosItemsMesa = pedidosMesa.flatMap((p) => p.items || []);
+
+    if (todosItemsMesa.length > 0) {
+      const todosSirviendo = todosItemsMesa.every((i) => i.estado_item === 'servido');
+      const todosListos = todosItemsMesa.every((i) => i.estado_item === 'listo');
+      const todosEnEntrega = todosItemsMesa.every((i) => i.estado_item === 'en_entrega');
+
+      if (todosSirviendo) return 'Sirviendo';
+      if (todosListos) return 'En barra';
+      if (todosEnEntrega) return 'Llevando';
+
+      // Si hay mezcla de estados, dar prioridad al estado más relevante
+      const tieneListos = todosItemsMesa.some((i) => i.estado_item === 'listo');
+      const tieneEnEntrega = todosItemsMesa.some((i) => i.estado_item === 'en_entrega');
+      const tieneSirviendo = todosItemsMesa.some((i) => i.estado_item === 'servido');
+
+      if (tieneListos) return 'En barra'; // Prioridad: items listos para entregar
+      if (tieneEnEntrega) return 'Llevando'; // Prioridad: items en entrega
+      if (tieneSirviendo) return 'Sirviendo'; // Prioridad: items sirviendo
+    }
+
+    return ESTADOS_CONFIG[estadoEfectivo]?.label || estadoEfectivo;
+  }, [pedidos]);
+
+  // El estado global de la mesa se calcula dinámicamente según el ciclo de vida de sus comandas
   const getEstadoEfectivoMesa = useCallback((mesa: Mesa): Mesa['estado'] => {
     if (!mesa || !mesa.estado) return 'disponible';
 
     // Los estados administrativos se mantienen tal cual
     if (mesa.estado === 'fuera_de_servicio' || mesa.estado === 'reservada') return mesa.estado;
 
-    if (mesa.estado === 'disponible') return 'disponible';
-    if (mesa.estado === 'esperando_pago' || mesa.estado === 'pagada') return mesa.estado;
+    // Buscar todos los pedidos no cancelados de esta mesa
+    const pedidosMesa = pedidos.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
+    const todosItemsMesa = pedidosMesa.flatMap((p) => p.items || []);
 
-    const pedidoMesa = pedidos.find((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
-    if (pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0) {
-      // Si todavía hay platillos pendientes o preparándose, el estado global SIGUE SIENDO 'Preparando'
-      const tieneIncompletos = pedidoMesa.items.some(
-        (i) => i.estado_item === 'pendiente' || i.estado_item === 'en_preparacion'
-      );
-      if (tieneIncompletos) {
-        return 'en_proceso'; // Siempre dice 'Preparando'
+    if (todosItemsMesa.length > 0) {
+      // Verificar si TODOS los items están en el mismo estado
+      const todosSirviendo = todosItemsMesa.every((i) => i.estado_item === 'servido');
+      const todosListos = todosItemsMesa.every((i) => i.estado_item === 'listo');
+      const todosEnEntrega = todosItemsMesa.every((i) => i.estado_item === 'en_entrega');
+      const todosEnPreparacion = todosItemsMesa.every((i) => i.estado_item === 'en_preparacion');
+      const todosPendientes = todosItemsMesa.every((i) => i.estado_item === 'pendiente');
+      const todosEntregados = todosItemsMesa.every((i) => i.estado_item === 'entregado');
+
+      // 1. Si TODOS están sirviendo -> usar estado 'servido' pero con contexto especial
+      if (todosSirviendo) {
+        return 'servido'; // "Sirviendo" (se ajustará el label dinámicamente)
       }
 
-      // Si todos los platillos ya no están en preparación (todos servidos/listos/entregados)
-      const todosCompletados = pedidoMesa.items.every(
-        (i) => i.estado_item === 'servido' || i.estado_item === 'listo' || i.estado_item === 'en_entrega' || i.estado_item === 'entregado'
+      // 2. Si TODOS están listos en barra -> usar estado 'servido' pero con contexto especial
+      if (todosListos) {
+        return 'servido'; // "En barra" (se ajustará el label dinámicamente)
+      }
+
+      // 3. Si TODOS están en entrega -> 'servido' (Sirviendo)
+      if (todosEnEntrega) {
+        return 'servido'; // "Llevando" (se ajustará el label dinámicamente)
+      }
+
+      // 4. Si TODOS están en preparación -> 'en_proceso' (Preparando)
+      if (todosEnPreparacion) {
+        return 'en_proceso'; // "Preparando"
+      }
+
+      // 5. Si TODOS están pendientes -> 'ocupada' (Pedido)
+      if (todosPendientes) {
+        return 'ocupada'; // "Pedido"
+      }
+
+      // 6. Si TODOS fueron entregados -> 'esperando_pago' (Esperando Pago)
+      if (todosEntregados) {
+        return 'esperando_pago'; // "Esperando Pago"
+      }
+
+      // 7. Si hay mezcla de estados, verificar prioridad
+      // Si hay items en entrega -> 'servido' (Sirviendo)
+      const tieneEnEntrega = todosItemsMesa.some((i) => i.estado_item === 'en_entrega');
+      if (tieneEnEntrega) {
+        return 'servido'; // "Sirviendo"
+      }
+
+      // Si hay items listos -> 'servido' (Sirviendo)
+      const tieneListos = todosItemsMesa.some((i) => i.estado_item === 'listo');
+      if (tieneListos) {
+        return 'servido'; // "Sirviendo"
+      }
+
+      // Si hay items en preparación o sirviendo -> 'en_proceso' (Preparando)
+      const tieneEnCocina = todosItemsMesa.some(
+        (i) => i.estado_item === 'en_preparacion' || i.estado_item === 'servido'
       );
-      if (todosCompletados) {
-        return 'servido';
+      if (tieneEnCocina) {
+        return 'en_proceso'; // "Preparando"
+      }
+
+      // Si hay items pendientes -> 'ocupada' (Pedido)
+      const tienePendientes = todosItemsMesa.some((i) => i.estado_item === 'pendiente');
+      if (tienePendientes) {
+        return 'ocupada'; // "Pedido"
       }
     }
+
+    if (mesa.estado === 'disponible') return 'disponible';
+    if (mesa.estado === 'pagada') return 'pagada';
+
     return mesa.estado;
   }, [pedidos]);
 
@@ -751,8 +845,15 @@ export default function MesasPage() {
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 mb-0.5">
-                                <span className="text-[10px] uppercase font-black text-slate-400 flex items-center gap-1 bg-slate-900 border border-slate-800 px-1.5 py-0.5 rounded">
-                                  <Icon icon={item.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'} className="w-3 h-3 text-purple-400" />
+                                <span className={`text-[10px] uppercase font-black flex items-center gap-1 border px-1.5 py-0.5 rounded ${
+                                  isItemBar(item.area)
+                                    ? 'text-cyan-300 bg-cyan-950/80 border-cyan-500/40'
+                                    : 'text-purple-300 bg-purple-950/80 border-purple-500/40'
+                                }`}>
+                                  <Icon
+                                    icon={isItemBar(item.area) ? 'solar:wineglass-triangle-bold' : 'solar:chef-hat-bold'}
+                                    className={`w-3 h-3 ${isItemBar(item.area) ? 'text-cyan-400' : 'text-purple-400'}`}
+                                  />
                                   {item.area}
                                 </span>
                               </div>
@@ -977,15 +1078,15 @@ export default function MesasPage() {
             {mesasFiltradas.map((mesa) => {
               const estadoMesa = getEstadoEfectivoMesa(mesa);
               const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
-              const pedidoMesa = estadoMesa === 'disponible'
-                ? null
-                : pedidos.find((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
-              const pedidoResponsable = pedidos
-                .filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado')
-                .sort((a, b) => new Date(a.fecha_creacion).getTime() - new Date(b.fecha_creacion).getTime())[0];
-              const itemsListosMesa = (pedidoMesa?.items || []).filter((i) => i.estado_item === 'listo');
-              const itemsEnEntregaMesa = (pedidoMesa?.items || []).filter((i) => i.estado_item === 'en_entrega');
-              const totalItemsMesa = (pedidoMesa?.items || []).reduce((sum, i) => sum + i.cantidad, 0);
+              const pedidosMesa = pedidos.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
+              const pedidoMesa = pedidosMesa.length > 0 ? pedidosMesa[0] : null;
+              const pedidoResponsable = pedidosMesa.length > 0 
+                ? pedidosMesa.sort((a, b) => new Date(a.fecha_creacion).getTime() - new Date(b.fecha_creacion).getTime())[0]
+                : null;
+              const todosItemsMesa = pedidosMesa.flatMap((p) => p.items || []);
+              const itemsListosMesa = todosItemsMesa.filter((i) => i.estado_item === 'listo');
+              const itemsEnEntregaMesa = todosItemsMesa.filter((i) => i.estado_item === 'en_entrega');
+              const totalItemsMesa = todosItemsMesa.reduce((sum, i) => sum + i.cantidad, 0);
 
               const atencion = mesasAtendidas.find((a) => a.mesaId === mesa.id);
               const captura = mesasEnCaptura.find((c) => c.mesaId === mesa.id);
@@ -1063,7 +1164,7 @@ export default function MesasPage() {
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold border ${config.badge}`}
                         >
                           <Icon icon={config.icon} className="w-3.5 h-3.5" />
-                          <span>{config.label}</span>
+                          <span>{getEstadoLabel(mesa, estadoMesa)}</span>
                         </span>
                       </div>
 
@@ -1132,12 +1233,27 @@ export default function MesasPage() {
                     </div>
 
                     {/* Alertas de Servicio para esta Mesa */}
-                    {itemsListosMesa.length > 0 && (
-                      <div className="p-1.5 rounded-xl bg-purple-950/60 border border-purple-500/40 text-purple-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse mb-1.5 min-w-0 overflow-hidden">
-                        <Icon icon="solar:bell-bing-bold" className="w-4 h-4 text-purple-400 shrink-0" />
-                        <span className="truncate">¡{itemsListosMesa.length} {itemsListosMesa.length === 1 ? 'platillo listo en barra' : 'platillos listos en barra'}!</span>
-                      </div>
-                    )}
+                    {itemsListosMesa.length > 0 && (() => {
+                      const listosBar = itemsListosMesa.filter((i) => isItemBar(i.area));
+                      const listosCocina = itemsListosMesa.filter((i) => !isItemBar(i.area));
+
+                      return (
+                        <div className="space-y-1 mb-1.5 min-w-0">
+                          {listosBar.length > 0 && (
+                            <div className="p-1.5 rounded-xl bg-cyan-950/70 border border-cyan-500/50 text-cyan-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse min-w-0 overflow-hidden shadow-xs">
+                              <Icon icon="solar:wineglass-triangle-bold" className="w-4 h-4 text-cyan-400 shrink-0" />
+                              <span className="truncate">¡{listosBar.length} {listosBar.length === 1 ? 'bebida lista en barra' : 'bebidas listas en barra'}!</span>
+                            </div>
+                          )}
+                          {listosCocina.length > 0 && (
+                            <div className="p-1.5 rounded-xl bg-purple-950/70 border border-purple-500/50 text-purple-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse min-w-0 overflow-hidden shadow-xs">
+                              <Icon icon="solar:bell-bing-bold" className="w-4 h-4 text-purple-400 shrink-0" />
+                              <span className="truncate">¡{listosCocina.length} {listosCocina.length === 1 ? 'platillo listo en barra' : 'platillos listos en barra'}!</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {itemsEnEntregaMesa.length > 0 && (
                       <div className="p-1.5 rounded-xl bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 text-[11px] font-black flex items-center gap-1.5 mb-2 min-w-0 overflow-hidden">
                         <Icon icon="solar:walking-round-bold" className="w-4 h-4 text-cyan-400 animate-pulse shrink-0" />
@@ -1167,7 +1283,9 @@ export default function MesasPage() {
                               <span className="truncate text-slate-200 font-semibold">{it.producto_nombre}</span>
                               <span
                                 className={`text-[9px] font-black shrink-0 px-1.5 py-0.5 rounded-md ${it.estado_item === 'listo'
-                                  ? 'bg-purple-900/80 text-purple-200 border border-purple-500 animate-pulse'
+                                  ? isItemBar(it.area)
+                                    ? 'bg-cyan-900/80 text-cyan-200 border border-cyan-500 animate-pulse'
+                                    : 'bg-purple-900/80 text-purple-200 border border-purple-500 animate-pulse'
                                   : it.estado_item === 'en_entrega'
                                     ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-500/60 animate-pulse'
                                     : it.estado_item === 'entregado'
@@ -1180,7 +1298,7 @@ export default function MesasPage() {
                                   }`}
                               >
                                 {it.estado_item === 'listo'
-                                  ? '🔔 En barra'
+                                  ? (isItemBar(it.area) ? '🍸 En barra' : '🔔 En barra')
                                   : it.estado_item === 'en_entrega'
                                     ? '🚶 Llevando'
                                     : it.estado_item === 'entregado'
@@ -1277,42 +1395,66 @@ export default function MesasPage() {
                       </button>
                     )}
 
-                    {(mesa.estado === 'esperando_pago' || (pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0)) && (
-                      <button
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          if (user?.rol === 'mesero' && !esMiMesa && meseroNombre) {
-                            addToast({
-                              title: `Mesa #${mesa.numero} de ${meseroNombre}`,
-                              description: `Esta mesa está siendo atendida por ${meseroNombre}. Solo él o un cajero/administrador puede cobrar esta cuenta.`,
-                              type: 'warning',
-                              duration: 4000,
-                            });
-                            return;
-                          }
-                          if (mesa.estado !== 'esperando_pago') {
-                            try {
-                              await api.updateEstadoMesa(mesa.id, 'esperando_pago');
-                              updateMesaLocal(mesa.id, 'esperando_pago');
-                            } catch (err) {
-                              console.error('Error al actualizar estado de mesa:', err);
+                    {Boolean(pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0) && (() => {
+                      const tieneEntregadosMesa = (pedidoMesa?.items || []).some((i) => i.estado_item === 'entregado');
+                      const puedeCobrarTarjeta = (user?.rol !== 'mesero' || esMiMesa) && tieneEntregadosMesa;
+
+                      return (
+                        <button
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            if (user?.rol === 'mesero' && !esMiMesa && meseroNombre) {
                               addToast({
-                                title: 'Error',
-                                description: 'No se pudo actualizar el estado de la mesa. Intente nuevamente.',
+                                title: `Mesa #${mesa.numero} de ${meseroNombre}`,
+                                description: `Esta mesa está siendo atendida por ${meseroNombre}. Solo él o un cajero/administrador puede cobrar esta cuenta.`,
                                 type: 'warning',
-                                duration: 3000,
+                                duration: 4000,
                               });
+                              return;
                             }
+                            if (!tieneEntregadosMesa) {
+                              addToast({
+                                title: `Mesa #${mesa.numero}`,
+                                description: 'No se puede cobrar aún: los platillos y bebidas deben estar entregados a la mesa.',
+                                type: 'warning',
+                                duration: 4000,
+                              });
+                              return;
+                            }
+                            if (mesa.estado !== 'esperando_pago') {
+                              try {
+                                await api.updateEstadoMesa(mesa.id, 'esperando_pago');
+                                updateMesaLocal(mesa.id, 'esperando_pago');
+                              } catch (err) {
+                                console.error('Error al actualizar estado de mesa:', err);
+                                addToast({
+                                  title: 'Error',
+                                  description: 'No se pudo actualizar el estado de la mesa. Intente nuevamente.',
+                                  type: 'warning',
+                                  duration: 3000,
+                                });
+                              }
+                            }
+                            router.push(`/caja?mesaId=${mesa.id}`);
+                          }}
+                          className={`flex w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-xl px-2.5 py-1.5 text-xs font-extrabold shadow-sm transition sm:w-auto ${
+                            puedeCobrarTarjeta
+                              ? 'bg-yellow-500/90 text-slate-950 hover:bg-yellow-400 cursor-pointer'
+                              : 'bg-slate-800/80 text-slate-500 border border-slate-700/50 opacity-60 cursor-not-allowed'
+                          }`}
+                          title={
+                            !puedeCobrarTarjeta
+                              ? !tieneEntregadosMesa
+                                ? 'Falta entregar platillos o bebidas a la mesa antes de cobrar'
+                                : `Mesa a cargo de ${meseroNombre || 'otro mesero'}`
+                              : 'Ir a Caja para Cobrar'
                           }
-                          router.push(`/caja?mesaId=${mesa.id}`);
-                        }}
-                        className="flex w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-xl bg-yellow-500/90 px-2.5 py-1.5 text-xs font-extrabold text-slate-950 shadow-sm transition hover:bg-yellow-400 cursor-pointer sm:w-auto"
-                        title="Ir a Caja para Cobrar"
-                      >
-                        <Icon icon="solar:bill-list-bold" className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate min-w-0">Cobrar</span>
-                      </button>
-                    )}
+                        >
+                          <Icon icon={puedeCobrarTarjeta ? 'solar:bill-list-bold' : 'solar:lock-keyhole-bold'} className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate min-w-0">Cobrar</span>
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
               );
@@ -1409,7 +1551,9 @@ export default function MesasPage() {
                       <div
                         key={item.id}
                         className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${item.estado_item === 'listo'
-                          ? 'bg-purple-950/40 border-purple-500/50 shadow-md shadow-purple-950/50'
+                          ? isItemBar(item.area)
+                            ? 'bg-cyan-950/40 border-cyan-500/50 shadow-md shadow-cyan-950/50'
+                            : 'bg-purple-950/40 border-purple-500/50 shadow-md shadow-purple-950/50'
                           : item.estado_item === 'servido'
                             ? 'bg-slate-950/40 border-slate-800/80 opacity-80'
                             : 'bg-slate-950/80 border-slate-800'
@@ -1430,8 +1574,8 @@ export default function MesasPage() {
                             </p>
                           )}
                           <div className="flex items-center gap-2 mt-1 pl-8">
-                            <span className="text-[10px] text-slate-500 uppercase font-bold flex items-center gap-1">
-                              <Icon icon={item.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'} className="w-3 h-3" />
+                            <span className={`text-[10px] uppercase font-bold flex items-center gap-1 ${isItemBar(item.area) ? 'text-cyan-400' : 'text-slate-500'}`}>
+                              <Icon icon={isItemBar(item.area) ? 'solar:wineglass-triangle-bold' : 'solar:chef-hat-bold'} className="w-3 h-3" />
                               {item.area}
                             </span>
                             <span className="text-[11px] text-emerald-400 font-bold font-mono">
@@ -1449,9 +1593,17 @@ export default function MesasPage() {
                         <div className="shrink-0 flex flex-col items-end gap-1">
                           {item.estado_item === 'listo' ? (
                             <div className="flex flex-col items-end gap-1">
-                              <span className="text-[9px] font-black text-purple-300 uppercase bg-purple-950/80 border border-purple-500/50 px-2 py-0.5 rounded-md animate-pulse flex items-center gap-1">
-                                <Icon icon="solar:bell-bing-bold" className="w-3 h-3 text-purple-400" />
-                                Listo en barra
+                              <span
+                                className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md animate-pulse flex items-center gap-1 ${isItemBar(item.area)
+                                  ? 'text-cyan-300 bg-cyan-950/80 border border-cyan-500/50'
+                                  : 'text-purple-300 bg-purple-950/80 border border-purple-500/50'
+                                  }`}
+                              >
+                                <Icon
+                                  icon={isItemBar(item.area) ? 'solar:wineglass-triangle-bold' : 'solar:bell-bing-bold'}
+                                  className={`w-3 h-3 ${isItemBar(item.area) ? 'text-cyan-400' : 'text-purple-400'}`}
+                                />
+                                {isItemBar(item.area) ? 'Bebida en barra' : 'Listo en barra'}
                               </span>
                               <button
                                 onClick={() => handleLlevarAMesa(pedidoActivoModal.id, item.id, item.producto_nombre, pedidoActivoModal.mesa_numero)}
@@ -1503,12 +1655,13 @@ export default function MesasPage() {
                             </div>
                           ) : (
                             <div className="flex flex-col items-end gap-1.5">
-                              <span className="px-2 py-0.5 rounded-lg bg-blue-950/60 text-blue-300 border border-blue-800/60 text-[10px] font-extrabold flex items-center gap-1">
-                                <Icon icon="solar:notes-bold" className="w-3 h-3" />
+                              <span className="text-[9px] font-black text-blue-300 uppercase bg-blue-950/80 border border-blue-500/50 px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <Icon icon="solar:notes-bold" className="w-3 h-3 text-blue-400" />
                                 Pendiente
                               </span>
                               <div className="flex items-center gap-1.5">
                                 <button
+                                  type="button"
                                   onClick={() =>
                                     pedidoActivoModal &&
                                     handleAbrirModalCambiarItem(
@@ -1520,13 +1673,14 @@ export default function MesasPage() {
                                       item.observaciones
                                     )
                                   }
-                                  className="py-1 px-2.5 bg-cyan-950/60 hover:bg-cyan-900/80 border border-cyan-600/40 text-cyan-300 hover:text-white font-bold text-[10px] rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm"
+                                  className="h-7 px-2.5 bg-cyan-500/10 hover:bg-cyan-500/25 border border-cyan-500/40 hover:border-cyan-400 text-cyan-300 hover:text-white font-bold text-[10px] rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-xs active:scale-95"
                                   title="Cambiar este platillo por otro antes de su preparación"
                                 >
-                                  <Icon icon="solar:refresh-square-bold" className="w-3.5 h-3.5 text-cyan-400" />
+                                  <Icon icon="solar:refresh-circle-bold" className="w-3.5 h-3.5 text-cyan-400" />
                                   <span>Cambiar</span>
                                 </button>
                                 <button
+                                  type="button"
                                   onClick={() =>
                                     pedidoActivoModal &&
                                     handleEliminarItem(
@@ -1536,7 +1690,7 @@ export default function MesasPage() {
                                       item.cantidad
                                     )
                                   }
-                                  className="py-1 px-2.5 bg-rose-950/60 hover:bg-rose-900/80 border border-rose-600/40 text-rose-300 hover:text-white font-bold text-[10px] rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm"
+                                  className="h-7 px-2.5 bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/40 hover:border-rose-400 text-rose-300 hover:text-white font-bold text-[10px] rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-xs active:scale-95"
                                   title="Eliminar platillo antes de que comience su preparación"
                                 >
                                   <Icon icon="solar:trash-bin-trash-bold" className="w-3.5 h-3.5 text-rose-400" />
@@ -1597,29 +1751,66 @@ export default function MesasPage() {
                   <span>{modalEnCaptura ? 'Mesa en atención' : modalAtendidaPorOtro ? 'Tomar pedido' : 'Abrir / Agregar a Comanda'}</span>
                 </button>
 
-                <button
-                  onClick={async () => {
-                    if (modalMesa.estado !== 'esperando_pago' && pedidoActivoModal) {
-                      try {
-                        await api.updateEstadoMesa(modalMesa.id, 'esperando_pago');
-                        updateMesaLocal(modalMesa.id, 'esperando_pago');
-                      } catch (err) {
-                        console.error('Error al actualizar estado de mesa:', err);
-                        addToast({
-                          title: 'Error',
-                          description: 'No se pudo actualizar el estado de la mesa. Intente nuevamente.',
-                          type: 'warning',
-                          duration: 3000,
-                        });
-                      }
-                    }
-                    router.push(`/caja?mesaId=${modalMesa.id}`);
-                  }}
-                  className="w-full py-2.5 px-4 bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-yellow-500/20 transition cursor-pointer"
-                >
-                  <Icon icon="solar:wallet-money-bold" className="w-4 h-4" />
-                  Cobrar / Liquidar Cuenta
-                </button>
+                {(() => {
+                  const tieneItems = Boolean(pedidoActivoModal?.items && pedidoActivoModal.items.length > 0);
+                  const tieneItemsEntregados = Boolean(
+                    pedidoActivoModal?.items?.some((i) => i.estado_item === 'entregado')
+                  );
+
+                  const meseroAsignadoNombre = atencionModal?.meseroNombre || pedidoActivoModal?.mesa_mesero_nombre || pedidoActivoModal?.mesero_nombre;
+                  const meseroAsignadoId = atencionModal?.meseroId ?? pedidoActivoModal?.mesa_mesero_id ?? pedidoActivoModal?.mesero_id;
+                  const esMiMesaModal = !meseroAsignadoId || meseroAsignadoId === user?.id || (Boolean(user?.nombre) && meseroAsignadoNombre?.toLowerCase() === user?.nombre?.toLowerCase());
+                  const tienePermisoMesero = user?.rol !== 'mesero' || esMiMesaModal;
+
+                  const puedeCobrarMesa = tieneItems && tieneItemsEntregados && tienePermisoMesero;
+
+                  let motivoDeshabilitado = 'Esta mesa aún no tiene cuenta activa por cobrar';
+                  let textoBoton = 'Cobrar / Liquidar Cuenta';
+
+                  if (!tieneItems) {
+                    motivoDeshabilitado = 'Esta mesa no tiene consumos registrados';
+                    textoBoton = 'Sin consumos registrados';
+                  } else if (!tienePermisoMesero) {
+                    motivoDeshabilitado = `Mesa a cargo de ${meseroAsignadoNombre || 'otro mesero'}. Solo el mesero responsable, cajero o administrador puede cobrarla.`;
+                    textoBoton = `Atendida por ${meseroAsignadoNombre || 'otro mesero'}`;
+                  } else if (!tieneItemsEntregados) {
+                    motivoDeshabilitado = 'Los platillos o bebidas deben entregarse a la mesa antes de poder cobrar la cuenta en caja';
+                    textoBoton = 'Falta entregar a la mesa';
+                  }
+
+                  return (
+                    <button
+                      disabled={!puedeCobrarMesa}
+                      onClick={async () => {
+                        if (!puedeCobrarMesa) return;
+                        if (modalMesa.estado !== 'esperando_pago' && pedidoActivoModal) {
+                          try {
+                            await api.updateEstadoMesa(modalMesa.id, 'esperando_pago');
+                            updateMesaLocal(modalMesa.id, 'esperando_pago');
+                          } catch (err) {
+                            console.error('Error al actualizar estado de mesa:', err);
+                            addToast({
+                              title: 'Error',
+                              description: 'No se pudo actualizar el estado de la mesa. Intente nuevamente.',
+                              type: 'warning',
+                              duration: 3000,
+                            });
+                          }
+                        }
+                        router.push(`/caja?mesaId=${modalMesa.id}`);
+                      }}
+                      className={`w-full py-2.5 px-4 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition ${
+                        puedeCobrarMesa
+                          ? 'bg-yellow-500 hover:bg-yellow-400 text-slate-950 shadow-yellow-500/20 cursor-pointer active:scale-98'
+                          : 'bg-slate-800/80 text-slate-500 border border-slate-700/60 cursor-not-allowed opacity-60 shadow-none'
+                      }`}
+                      title={puedeCobrarMesa ? 'Cobrar / Liquidar Cuenta en Caja' : motivoDeshabilitado}
+                    >
+                      <Icon icon={puedeCobrarMesa ? 'solar:wallet-money-bold' : 'solar:lock-keyhole-bold'} className="w-4 h-4" />
+                      <span>{textoBoton}</span>
+                    </button>
+                  );
+                })()}
               </div>
 
               {/* Cambio Manual de Estado */}
@@ -1921,7 +2112,7 @@ export default function MesasPage() {
                                   isSelected ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-400'
                                 }`}
                               >
-                                <Icon icon={prod.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'} className="w-4 h-4" />
+                                <Icon icon={isItemBar(prod.area) ? 'solar:wineglass-triangle-bold' : 'solar:chef-hat-bold'} className="w-4 h-4" />
                               </span>
                               <div className="min-w-0">
                                 <p className={`text-xs font-black truncate ${isSelected ? 'text-cyan-200' : 'text-white'}`}>

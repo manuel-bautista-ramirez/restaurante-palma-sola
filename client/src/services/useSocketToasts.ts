@@ -55,9 +55,12 @@ export function useSocketToasts() {
 
       const esResponsable = data.es_responsable === true
         || Number(data.mesero_responsable_id) === Number(user.id);
+      const isBar = data.area === 'bar';
       addToast({
-        title: esResponsable ? `🔔 ¡Pendiente a entregar!` : `🔔 Aviso de apoyo`,
-        description: `${data.nombre} listo en ${data.area === 'cocina' ? 'cocina' : 'barra'} — Mesa #${data.mesa_numero}. ${esResponsable ? `Tú eres el responsable.${data.mesero_ayudante_nombre ? ` ${data.mesero_ayudante_nombre} registró este pedido para apoyarte.` : ''} Recoge y entrega el platillo.` : `El responsable es ${data.mesero_responsable_nombre || 'el mesero asignado'}.`}`,
+        title: esResponsable
+          ? (isBar ? '🍸 ¡Bebida lista en barra!' : '🔔 ¡Pendiente a entregar!')
+          : (isBar ? '🍸 Bebida lista en barra (Apoyo)' : '🔔 Aviso de apoyo'),
+        description: `${data.nombre} listo en ${isBar ? 'barra' : 'cocina'} — Mesa #${data.mesa_numero}. ${esResponsable ? `Tú eres el responsable.${data.mesero_ayudante_nombre ? ` ${data.mesero_ayudante_nombre} registró este pedido para apoyarte.` : ''} Recoge y entrega ${isBar ? 'la bebida' : 'el platillo'}.` : `El responsable es ${data.mesero_responsable_nombre || 'el mesero asignado'}.`}`,
         type: 'ready',
         duration: 8000,
       });
@@ -124,8 +127,8 @@ export function useSocketToasts() {
           type: 'info'
         },
         'listo': {
-          title: '🔔 Platillo Listo en Barra',
-          description: `${data.productoNombre || 'Platillo'} de Mesa #${data.mesaNumero} listo para recoger`,
+          title: data.area === 'bar' ? '🍸 Bebida Lista en Barra' : '🔔 Platillo Listo en Barra',
+          description: `${data.productoNombre || (data.area === 'bar' ? 'Bebida' : 'Platillo')} de Mesa #${data.mesaNumero} listo para recoger`,
           type: 'info'
         },
         'entregado': {

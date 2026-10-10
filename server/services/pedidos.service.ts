@@ -218,12 +218,13 @@ export class PedidosService {
         const pedidoPostEntrega = await this.getById(pedidoId);
         if (pedidoPostEntrega.isOk()) {
             const noEntregados = (pedidoPostEntrega.value.items || []).filter(
-                (i: any) => i.estado_item !== 'entregado' && i.estado_item !== 'servido'
+                (i: any) => i.estado_item !== 'entregado'
             );
             if (noEntregados.length === 0 && pedido.mesa_id) {
+                await this.mesasRepo.updateEstado(pedido.mesa_id, 'esperando_pago');
                 eventBus.emitEvent('mesa:estado_cambiado', {
                     mesaId: pedido.mesa_id,
-                    estado: 'servido',
+                    estado: 'esperando_pago',
                     mesaNumero: pedido.mesa_numero
                 });
             }

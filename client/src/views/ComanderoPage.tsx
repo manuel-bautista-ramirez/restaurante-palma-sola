@@ -93,7 +93,7 @@ export const getCategoriaIcon = (nombre: string): string => {
     n.includes('michelada') ||
     n.includes('caguama')
   ) {
-    return 'solar:cocktail-bold';
+    return 'solar:wineglass-triangle-bold';
   }
 
   // Bebidas, Refrescos, Jugos y Cafetería
@@ -1049,7 +1049,7 @@ export default function ComanderoPage() {
                     : 'text-slate-400 hover:text-cyan-300'
                 }`}
               >
-                <Icon icon="solar:cocktail-bold" className="w-3.5 h-3.5 text-cyan-400" />
+                <Icon icon="solar:wineglass-triangle-bold" className="w-3.5 h-3.5 text-cyan-400" />
                 <span>Bar</span>
                 <span className="text-[10px] font-bold bg-slate-950/60 px-1.5 py-0.2 rounded-full">
                   {conteoBar}
@@ -1224,7 +1224,7 @@ export default function ComanderoPage() {
                                     icon={
                                       prod.area === 'cocina'
                                         ? 'solar:chef-hat-bold'
-                                        : 'solar:cocktail-bold'
+                                        : 'solar:wineglass-triangle-bold'
                                     }
                                     className="w-3 h-3"
                                   />
@@ -1353,7 +1353,7 @@ export default function ComanderoPage() {
                                 icon={
                                   prod.area === 'cocina'
                                     ? 'solar:chef-hat-bold'
-                                    : 'solar:cocktail-bold'
+                                    : 'solar:wineglass-triangle-bold'
                                 }
                                 className="w-3 h-3"
                               />
@@ -1715,7 +1715,9 @@ export default function ComanderoPage() {
                       key={item.id}
                       className={`p-3 rounded-2xl border transition-all ${
                         item.estado_item === 'listo'
-                          ? 'bg-purple-950/40 border-purple-500/60 shadow-md shadow-purple-950/50 ring-1 ring-purple-500/50'
+                          ? item.area === 'bar'
+                            ? 'bg-cyan-950/40 border-cyan-500/60 shadow-md shadow-cyan-950/50 ring-1 ring-cyan-500/50'
+                            : 'bg-purple-950/40 border-purple-500/60 shadow-md shadow-purple-950/50 ring-1 ring-purple-500/50'
                           : item.estado_item === 'servido'
                           ? 'bg-slate-950/40 border-slate-800/80 opacity-80'
                           : 'bg-slate-950/80 border-slate-800'
@@ -1741,7 +1743,7 @@ export default function ComanderoPage() {
                           <div className="flex items-center gap-2 mt-1 pl-8">
                             <span className="text-[10px] text-slate-500 uppercase font-bold flex items-center gap-1">
                               <Icon
-                                icon={item.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cocktail-bold'}
+                                icon={item.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:wineglass-triangle-bold'}
                                 className="w-3 h-3"
                               />
                               {item.area}
@@ -1756,9 +1758,18 @@ export default function ComanderoPage() {
                         <div className="shrink-0 flex flex-col items-end gap-1">
                           {item.estado_item === 'listo' ? (
                             <div className="flex flex-col items-end gap-1">
-                              <span className="text-[9px] font-black text-purple-300 uppercase bg-purple-950/80 border border-purple-500/50 px-2 py-0.5 rounded-md animate-pulse flex items-center gap-1">
-                                <Icon icon="solar:bell-bing-bold" className="w-3 h-3 text-purple-400" />
-                                Listo en barra
+                              <span
+                                className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md animate-pulse flex items-center gap-1 ${
+                                  item.area === 'bar'
+                                    ? 'text-cyan-300 bg-cyan-950/80 border border-cyan-500/50'
+                                    : 'text-purple-300 bg-purple-950/80 border border-purple-500/50'
+                                }`}
+                              >
+                                <Icon
+                                  icon={item.area === 'bar' ? 'solar:wineglass-triangle-bold' : 'solar:bell-bing-bold'}
+                                  className={`w-3 h-3 ${item.area === 'bar' ? 'text-cyan-400' : 'text-purple-400'}`}
+                                />
+                                {item.area === 'bar' ? 'Bebida en barra' : 'Listo en barra'}
                               </span>
                               <button
                                 onClick={() => pedidoActivo && handleLlevarItem(pedidoActivo.id, item.id, item.producto_nombre)}
