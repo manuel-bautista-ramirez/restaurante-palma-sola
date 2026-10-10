@@ -4,7 +4,7 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2';
 export const authModel = {
     async findUserByUsername(usuario: string) {
         const rows = await db.query<RowDataPacket[]>(
-            'SELECT id, nombre, usuario, password_hash, rol, activo FROM usuarios WHERE usuario = ?',
+            'SELECT id, nombre, usuario, password_hash, rol, activo, foto_url FROM usuarios WHERE usuario = ?',
             [usuario]
         );
         return rows.length > 0 ? rows[0] : null;
@@ -28,15 +28,31 @@ export const authModel = {
 
     async getUserById(id: number) {
         const rows = await db.query<RowDataPacket[]>(
-            'SELECT id, nombre, usuario, rol, activo, fecha_creacion FROM usuarios WHERE id = ?',
+            'SELECT id, nombre, usuario, rol, activo, foto_url, fecha_creacion FROM usuarios WHERE id = ?',
             [id]
         );
         return rows.length > 0 ? rows[0] : null;
     },
 
+    async updateUserName(id: number, nombre: string) {
+        const result = await db.query<ResultSetHeader>(
+            'UPDATE usuarios SET nombre = ? WHERE id = ?',
+            [nombre, id]
+        );
+        return result.affectedRows > 0;
+    },
+
+    async updateUserPhoto(id: number, fotoUrl: string) {
+        const result = await db.query<ResultSetHeader>(
+            'UPDATE usuarios SET foto_url = ? WHERE id = ?',
+            [fotoUrl, id]
+        );
+        return result.affectedRows > 0;
+    },
+
     async listUsers() {
         return db.query<RowDataPacket[]>(
-            'SELECT id, nombre, usuario, rol, activo, fecha_creacion FROM usuarios ORDER BY nombre ASC'
+            'SELECT id, nombre, usuario, rol, activo, foto_url, fecha_creacion FROM usuarios ORDER BY nombre ASC'
         );
     },
 

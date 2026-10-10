@@ -51,7 +51,8 @@ export const login = async (req: Request, res: Response) => {
         id: user.id,
         nombre: user.nombre,
         usuario: user.usuario,
-        rol: user.rol
+        rol: user.rol,
+        foto_url: user.foto_url
       }
     });
   } catch (err) {
@@ -103,6 +104,78 @@ export const getMe = async (req: Request, res: Response) => {
   } catch (err) {
     console.error('Error en getMe:', err);
     res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+};
+
+export const updateMe = async (req: Request, res: Response) => {
+  try {
+    const { nombre } = req.body;
+
+    if (!nombre || typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 100) {
+      return res.status(400).json({ error: 'Nombre inválido. Debe tener entre 2 y 100 caracteres.' });
+    }
+
+    const updated = await authModel.updateUserName(req.user.id, nombre.trim());
+    if (!updated) {
+      return res.status(404).json({ error: 'Usuario no encontrado.' });
+    }
+
+    // Actualizar token con el nuevo nombre
+    const token = jwt.sign(
+      { id: req.user.id, nombre: nombre.trim(), usuario: req.user.usuario, rol: req.user.rol },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN as any }
+    );
+
+    res.json({
+      message: 'Perfil actualizado correctamente.',
+      token,
+      user: {
+        id: req.user.id,
+        nombre: nombre.trim(),
+        usuario: req.user.usuario,
+        rol: req.user.rol
+      }
+    });
+  } catch (err) {
+    console.error('Error al actualizar perfil:', err);
+    res.status(500).json({ error: 'Error al actualizar perfil.' });
+  }
+};
+
+export const updateMyPhoto = async (req: Request, res: Response) => {
+  try {
+    const { foto_url } = req.body;
+
+    if (!foto_url || typeof foto_url !== 'string' || foto_url.trim().length === 0) {
+      return res.status(400).json({ error: 'URL de foto inválida.' });
+    }
+
+    // Validar que sea un base64 válido (data:image/...)
+    if (!foto_url.startsWith('data:image/')) {
+      return res.status(400).json({ error: 'La foto debe ser una imagen en formato base64.' });
+    }
+
+    // Validar tamaño máximo (aprox 2MB en base64)
+    if (foto_url.length > 3 * 1024 * 1024) {
+      return res.status(400).json({ error: 'La imagen es muy grande. Máximo 2MB.' });
+    }
+
+    const updated = await authModel.updateUserPhoto(req.user.id, foto_url.trim());
+    if (!updated) {
+      return res.status(404).json({ error: 'Usuario no encontrado.' });
+    }
+
+    // Obtener usuario actualizado
+    const user = await authModel.getUserById(req.user.id);
+
+    res.json({
+      message: 'Foto de perfil actualizada correctamente.',
+      user
+    });
+  } catch (err) {
+    console.error('Error al actualizar foto de perfil:', err);
+    res.status(500).json({ error: 'Error al actualizar foto de perfil.' });
   }
 };
 

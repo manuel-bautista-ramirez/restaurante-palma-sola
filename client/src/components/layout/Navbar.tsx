@@ -7,16 +7,21 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { Icon } from '@iconify/react';
 import { api } from '@/services/api';
+import ModalPortal from '@/components/ui/ModalPortal';
 
 type ConnectionStatus = 'connected' | 'unstable' | 'disconnected';
 
 export default function Navbar() {
   const [mounted, setMounted] = useState(false);
-  const { user, logout } = useAuthStore();
+  const { user, logout, updateCurrentUser } = useAuthStore();
   const pathname = usePathname();
   const router = useRouter();
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connected');
   const [consecutiveFailures, setConsecutiveFailures] = useState(0);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [editName, setEditName] = useState(user?.nombre || '');
+  const [editPhoto, setEditPhoto] = useState(user?.foto_url || '');
+  const [photoPreview, setPhotoPreview] = useState(user?.foto_url || '');
 
   useEffect(() => {
     setMounted(true);
@@ -65,6 +70,55 @@ export default function Navbar() {
   const handleLogout = () => {
     logout();
     router.push('/login');
+  };
+
+  const handleProfileClick = () => {
+    setEditName(user?.nombre || '');
+    setEditPhoto(user?.foto_url || '');
+    setPhotoPreview(user?.foto_url || '');
+    setShowProfileModal(true);
+  };
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Validar tamaño máximo (2MB)
+      if (file.size > 2 * 1024 * 1024) {
+        alert('La imagen es muy grande. Por favor usa una imagen menor a 2MB.');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64 = reader.result as string;
+        setPhotoPreview(base64);
+        setEditPhoto(base64);
+      };
+      reader.onerror = () => {
+        alert('Error al cargar la imagen. Por favor intenta con otra.');
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    try {
+      const result = await api.updateProfile(editName);
+      // Actualizar el token y el usuario en el store
+      api.setToken(result.token);
+      updateCurrentUser(result.user);
+
+      // Si hay una foto nueva, actualizarla
+      if (editPhoto && editPhoto !== user?.foto_url) {
+        const photoResult = await api.updateProfilePhoto(editPhoto);
+        updateCurrentUser(photoResult.user);
+      }
+
+      setShowProfileModal(false);
+    } catch (error) {
+      console.error('Error al guardar perfil:', error);
+      alert('Error al guardar el perfil. Por favor intenta nuevamente.');
+    }
   };
 
   const getConnectionColor = () => {
@@ -138,21 +192,21 @@ export default function Navbar() {
     },
     {
       label: 'Inventario',
-      shortLabel: 'Inventario',
+      shortLabel: 'Inv',
       path: '/inventario',
       icon: 'solar:box-bold',
       roles: ['administrador'],
     },
     {
       label: 'Reportes',
-      shortLabel: 'Reportes',
+      shortLabel: 'Rep',
       path: '/reportes',
       icon: 'solar:chart-bold',
       roles: ['administrador'],
     },
     {
       label: 'Administración',
-      shortLabel: 'Administrador',
+      shortLabel: 'Admin',
       path: '/admin',
       icon: 'solar:settings-bold',
       roles: ['administrador'],
@@ -165,11 +219,11 @@ export default function Navbar() {
 
   return (
     <header className="bg-slate-900/95 backdrop-blur-xl border-b border-slate-800 text-white shadow-xl sticky top-0 z-50 transition-all">
-      <div className="max-w-[1600px] w-full mx-auto px-3 sm:px-4 lg:px-6">
-        <div className="relative flex justify-between items-center h-14 sm:h-16 gap-2 lg:gap-4">
+      <div className="max-w-[1600px] w-full mx-auto px-1.5 sm:px-4 lg:px-6">
+        <div className="relative flex justify-between items-center h-11 sm:h-14 md:h-16 gap-1 sm:gap-2 lg:gap-4">
           {/* Logo y Nombre */}
-          <Link href="/mesas" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 rounded-xl overflow-hidden bg-slate-800 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0 border border-slate-700/60">
+          <Link href="/mesas" className="flex items-center gap-1 sm:gap-2.5 group shrink-0">
+            <div className="w-5 h-5 sm:w-8 sm:h-8 lg:w-9 lg:h-9 rounded-xl overflow-hidden bg-slate-800 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0 border border-slate-700/60">
               <Image
                 src="/wallpapers/logo.jpg"
                 alt="Logo Restaurant Palma Sola"
@@ -179,15 +233,15 @@ export default function Navbar() {
                 style={{ width: 'auto', height: 'auto' }}
               />
             </div>
-            <div className="block">
+            <div className="flex items-center">
               <span className="hidden xl:inline font-black text-sm tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
                 RESTAURANTE PALMA SOLA
               </span>
               <span className="hidden sm:inline xl:hidden font-black text-xs lg:text-sm tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
                 PALMA SOLA
               </span>
-              <span className="inline sm:hidden font-black text-xs tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
-                RPS
+              <span className="inline sm:hidden font-black text-[9px] tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
+                PALMA SOLA
               </span>
             </div>
           </Link>
@@ -204,19 +258,32 @@ export default function Navbar() {
               <Icon icon="solar:danger-circle-bold" className="text-amber-400 text-xs" />
             )}
             <Icon icon={getConnectionIcon()} className={`block w-3.5 h-3.5 shrink-0 self-center ${connectionStatus === 'connected' ? 'text-emerald-400' : connectionStatus === 'unstable' ? 'text-amber-400' : 'text-rose-400'}`} />
-            <span className="text-[11px] font-bold">{connectionStatus === 'connected' ? 'En línea' : connectionStatus === 'unstable' ? 'Inestable' : 'Desconectado'}</span>
+            <span className="text-[11px] font-bold hidden md:inline">{connectionStatus === 'connected' ? 'Sistema Conectado' : connectionStatus === 'unstable' ? 'Inestable' : 'Desconectado'}</span>
+            <span className="text-[9px] font-bold md:hidden">{connectionStatus === 'connected' ? 'Conectado' : connectionStatus === 'unstable' ? 'Inestable' : 'Offline'}</span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Perfil */}
             {mounted && user && (
-              <div className="relative flex items-center gap-1.5 sm:gap-2 pl-1 border-slate-800 shrink-0">
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0 shadow-inner">
-                    <Icon icon="solar:user-bold" className="w-4 h-4 text-emerald-400 shrink-0" />
+              <button
+                onClick={handleProfileClick}
+                className="relative flex items-center gap-0.5 sm:gap-2 shrink-0 cursor-pointer hover:bg-slate-800/50 rounded-lg px-0.5 py-1 transition-colors"
+                title="Ver perfil"
+              >
+                <div className="flex items-center gap-0.5 sm:gap-2">
+                  <div className="w-5 h-5 sm:w-8 sm:h-8 rounded-xl bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0 shadow-inner overflow-hidden">
+                    {user?.foto_url ? (
+                      <img
+                        src={user.foto_url}
+                        alt="Foto de perfil"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Icon icon="solar:user-bold" className="w-3 h-3 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
+                    )}
                   </div>
-                  <div className="flex shrink-0 flex-col justify-center items-start">
-                    <p className="whitespace-nowrap text-xs font-bold text-slate-200">
+                  <div className="hidden sm:flex shrink-0 flex-col justify-center items-start">
+                    <p className="whitespace-nowrap text-xs font-bold text-slate-200 max-w-none truncate">
                       {user.nombre.replace(/\s*\([^)]*\)/g, '')}
                     </p>
                     <p className="text-[10px] uppercase font-extrabold text-emerald-400 tracking-wider">
@@ -224,17 +291,17 @@ export default function Navbar() {
                     </p>
                   </div>
                 </div>
-              </div>
+              </button>
             )}
             {mounted && user && (
               <button
                 onClick={handleLogout}
                 title="Cerrar sesión"
                 aria-label="Cerrar sesión"
-                className="flex shrink-0 items-center justify-center gap-1 rounded-xl border border-rose-500/40 bg-rose-950/50 px-2.5 py-1.5 text-xs font-bold text-rose-300 transition-all hover:border-rose-400/80 hover:bg-rose-900/70 hover:text-white cursor-pointer shadow-sm active:scale-95"
+                className="flex shrink-0 items-center justify-center rounded-xl border border-rose-500/40 bg-rose-950/50 px-1 py-1.5 sm:px-2.5 sm:py-1.5 text-rose-300 transition-all hover:border-rose-400/80 hover:bg-rose-900/70 hover:text-white cursor-pointer shadow-sm active:scale-95"
               >
-                <Icon icon="solar:logout-2-bold" className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline">Salir</span>
+                <Icon icon="solar:logout-2-bold" className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                <span className="hidden sm:inline text-[9px] sm:text-xs font-bold ml-0.5">Salir</span>
               </button>
             )}
           </div>
@@ -280,26 +347,115 @@ export default function Navbar() {
         </nav>
 
         {/* Barra de Navegación Móvil Inferior */}
-        <div className="md:hidden flex items-center justify-start py-2 border-t border-slate-800/80 gap-1.5 overflow-x-auto overflow-y-hidden w-full no-scrollbar allow-scroll-x">
+        <div className="md:hidden flex items-center justify-center py-1.5 border-t border-slate-800/80 gap-1 overflow-x-auto overflow-y-hidden w-full no-scrollbar allow-scroll-x">
           {visibleItems.map((item) => {
             const isActive = pathname?.startsWith(item.path);
             return (
               <Link
                 key={item.path}
                 href={item.path}
-                className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-bold transition-all shrink-0 min-w-fit ${
+                className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-lg text-[9px] font-bold transition-all shrink-0 min-w-fit ${
                   isActive
                     ? 'text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 font-extrabold'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Icon icon={item.icon} className="w-4 h-4" />
+                <Icon icon={item.icon} className="w-3.5 h-3.5" />
                 <span className="truncate">{item.shortLabel}</span>
               </Link>
             );
           })}
         </div>
       </div>
+
+      {/* Modal de Perfil */}
+      {showProfileModal && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-100 flex items-center justify-center bg-black p-4"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setShowProfileModal(false);
+            }}
+          >
+            <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md sm:w-1/2 sm:max-w-2xl p-6 mx-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-white">Perfil</h2>
+              <button
+                onClick={() => setShowProfileModal(false)}
+                className="text-slate-400 hover:text-white transition-colors"
+              >
+                <Icon icon="solar:close-circle-bold" className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {/* Foto de perfil */}
+              <div className="flex flex-col items-center gap-3">
+                <div className="relative group cursor-pointer">
+                  <div className="w-24 h-24 rounded-full bg-slate-800 border-2 border-emerald-500/30 flex items-center justify-center overflow-hidden">
+                    {photoPreview ? (
+                      <img
+                        src={photoPreview}
+                        alt="Foto de perfil"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Icon icon="solar:user-bold" className="w-12 h-12 text-emerald-400" />
+                    )}
+                  </div>
+                  <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Icon icon="solar:camera-bold" className="w-8 h-8 text-white" />
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoChange}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
+                </div>
+                <p className="text-xs text-slate-400">Haz clic para cambiar la foto</p>
+              </div>
+
+              {/* Nombre */}
+              <div>
+                <label className="block text-xs font-bold text-slate-400 mb-1.5">Nombre</label>
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none transition-colors"
+                  placeholder="Tu nombre"
+                />
+              </div>
+
+              {/* Rol (solo lectura) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-400 mb-1.5">Rol</label>
+                <div className="w-full bg-slate-800/50 border border-slate-700 rounded-lg px-3 py-2 text-sm text-emerald-400 font-bold uppercase tracking-wider">
+                  {user?.rol}
+                </div>
+              </div>
+
+              {/* Botones */}
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={() => setShowProfileModal(false)}
+                  className="flex-1 px-4 py-2 rounded-lg border border-slate-600 text-slate-300 font-bold text-sm hover:bg-slate-800 transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={handleSaveProfile}
+                  className="flex-1 px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-500 transition-colors"
+                >
+                  Guardar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        </ModalPortal>
+      )}
     </header>
   );
 }

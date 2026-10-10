@@ -23,6 +23,7 @@ export interface UserInfo {
   nombre: string;
   usuario: string;
   rol: 'administrador' | 'mesero' | 'cajero' | 'cocinero' | 'barman';
+  foto_url?: string | null;
 }
 
 export interface LoginResponse {
@@ -406,6 +407,28 @@ export const api = {
     });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al actualizar usuario');
+  },
+
+  async updateProfile(nombre: string): Promise<{ message: string; token: string; user: UserInfo }> {
+    const response = await fetch(`${API_URL}/auth/me`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ nombre }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al actualizar perfil');
+    return data;
+  },
+
+  async updateProfilePhoto(fotoUrl: string): Promise<{ message: string; user: UserInfo }> {
+    const response = await fetch(`${API_URL}/auth/me/photo`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ foto_url: fotoUrl }),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al actualizar foto de perfil');
+    return data;
   },
 
   async deleteAdminUser(id: number): Promise<{ message: string; softDeleted?: boolean }> {

@@ -16,6 +16,7 @@ export const initSqliteSchema = (db: Database.Database): void => {
             password_hash TEXT NOT NULL,
             rol TEXT CHECK(rol IN ('administrador', 'mesero', 'cajero', 'cocinero', 'barman')) NOT NULL,
             activo INTEGER DEFAULT 1,
+            foto_url TEXT,
             fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX IF NOT EXISTS idx_usuarios_usuario ON usuarios(usuario);
@@ -374,6 +375,20 @@ export const initSqliteSchema = (db: Database.Database): void => {
     } catch (prodErr: any) {
         if (!prodErr.message.includes('duplicate column')) {
             console.error('Error al agregar columna eliminado:', prodErr.message);
+        }
+    }
+
+    // Migración: agregar columna foto_url a usuarios
+    try {
+        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='usuarios'").get() as { sql?: string } | undefined;
+        if (tableInfo?.sql && !tableInfo.sql.includes('foto_url')) {
+            console.log('🔄 Agregando columna foto_url a usuarios...');
+            db.exec("ALTER TABLE usuarios ADD COLUMN foto_url TEXT");
+            console.log('✅ Columna foto_url agregada exitosamente.');
+        }
+    } catch (fotoErr: any) {
+        if (!fotoErr.message.includes('duplicate column')) {
+            console.error('Error al agregar columna foto_url:', fotoErr.message);
         }
     }
 
