@@ -5,7 +5,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import { api, type InventarioItem, type InsumoAlmacen, type MovimientoInventario } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 
 const ESTADO_STOCK_CONFIG: Record<

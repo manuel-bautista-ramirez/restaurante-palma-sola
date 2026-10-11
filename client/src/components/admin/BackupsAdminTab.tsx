@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 import { api, type BackupFileInfo, type BackupPreview } from '@/services/api';
 import ModalPortal from '@/components/ui/ModalPortal';
 

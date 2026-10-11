@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useTableStore } from '@/stores/tableStore';
 import { useCartStore } from '@/stores/cartStore';
 import { useToastStore } from '@/stores/toastStore';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 import ObservacionesTags from '@/components/ui/ObservacionesTags';
 
 export const getCategoriaIcon = (nombre: string): string => {
@@ -1632,7 +1632,7 @@ export default function ComanderoPage() {
               <div className="pt-4 border-t border-slate-800 space-y-3 mt-auto shrink-0">
                 <div className="flex justify-between items-baseline">
                   <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">
-                    Total a Marchar
+                    Total a Enviar
                   </span>
                   <span className="text-2xl font-black text-emerald-400 font-display">
                     ${getTotal().toFixed(2)}
@@ -1649,10 +1649,10 @@ export default function ComanderoPage() {
                 <button
                   onClick={handleEnviarComanda}
                   disabled={items.length === 0 || enviando}
-                  className="w-full py-3.5 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm transition-all duration-200 cursor-pointer"
+                  className="w-full py-2.5 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-xs transition-all duration-200 cursor-pointer"
                 >
-                  <Icon icon="solar:plain-bold" className="w-4 h-4" />
-                  <span>{enviando ? 'Enviando a Cocina/Bar...' : 'Marchar Comanda'}</span>
+                  <Icon icon="solar:plain-bold" className="w-3.5 h-3.5" />
+                  <span>{enviando ? 'Enviando a Cocina/Bar...' : 'Enviar Orden'}</span>
                 </button>
               </div>
             </>
@@ -2007,16 +2007,30 @@ export default function ComanderoPage() {
                         'Sin azúcar',
                         'Agua mineral',
                         'Con popote',
-                      ]).map((txt) => (
-                        <button
-                          key={txt}
-                          type="button"
-                          onClick={() => agregarNotaRapida(txt)}
-                          className="px-1.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-md text-[10px] font-bold text-slate-300 hover:text-white transition text-center truncate cursor-pointer"
-                        >
-                          {txt}
-                        </button>
-                      ))}
+                      ]).map((txt) => {
+                        const getNotaIcon = (nota: string) => {
+                          const n = nota.toLowerCase();
+                          if (n.includes('llevar')) return 'solar:box-bold';
+                          if (n.includes('hielo')) return 'solar:snowflake-bold';
+                          if (n.includes('frío')) return 'solar:thermometer-bold';
+                          if (n.includes('sal') || n.includes('tajín')) return 'solar:fire-bold';
+                          if (n.includes('azúcar')) return 'solar:close-circle-bold';
+                          if (n.includes('agua')) return 'solar:drop-bold';
+                          if (n.includes('popote')) return 'solar:cup-hot-bold';
+                          return 'solar:add-circle-bold';
+                        };
+                        return (
+                          <button
+                            key={txt}
+                            type="button"
+                            onClick={() => agregarNotaRapida(txt)}
+                            className="px-1.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-md text-[10px] font-bold text-slate-300 hover:text-white transition text-center truncate cursor-pointer flex items-center gap-1"
+                          >
+                            <Icon icon={getNotaIcon(txt)} className="w-3 h-3 shrink-0" />
+                            <span>{txt}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>

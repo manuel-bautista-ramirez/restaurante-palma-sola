@@ -1,5 +1,5 @@
 import { useToastStore, type ToastType } from '@/stores/toastStore';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 
 const TOAST_THEMES: Record<
   ToastType,

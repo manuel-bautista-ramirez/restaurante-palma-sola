@@ -9,7 +9,7 @@ import { api, type ItemPagoInput, type VentaTicket } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useSocketCaja } from '@/services/useSocketCaja';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 
 interface Cuenta {
   cuenta_id: number;
@@ -591,7 +591,7 @@ export default function CajaPage() {
         ) : cuentasMostradas.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-4 sm:p-8 bg-slate-900/40 border border-slate-800/80 rounded-2xl sm:rounded-3xl backdrop-blur-sm min-h-0">
             <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl bg-slate-800/60 flex items-center justify-center mb-3 sm:mb-4 text-slate-500">
-              <Icon icon="solar:bill-list-bold" className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-400/60" />
+              <Icon icon="solar:x-circle-bold" className="w-6 h-6 sm:w-8 sm:h-8 text-slate-400/60" />
             </div>
             <h3 className="text-base sm:text-xl font-bold text-white font-display">
               {user?.rol === 'mesero' ? 'No tienes cuentas pendientes' : 'No hay cuentas pendientes'}
@@ -640,9 +640,10 @@ export default function CajaPage() {
                             : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
                         }`}
                       >
-                        <Icon icon="solar:clock-circle-bold" className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+
+                                              <Icon icon="solar:clock-circle-bold" className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                         <span className="hidden sm:inline">
-                          {c.estado === 'pre_cuenta' ? 'Pre-Cuenta' : esPendienteConfirmacion ? '⏳ Esperando Caja' : '✅ Listo para Cobrar'}
+                          {c.estado === 'pre_cuenta' ? 'Pre-Cuenta' : esPendienteConfirmacion ? '⏳ Esperando Caja' : ' Listo para Cobrar'}
                         </span>
                         <span className="sm:hidden">
                           {c.estado === 'pre_cuenta' ? 'Pre' : esPendienteConfirmacion ? '⏳' : '✅'}
@@ -678,7 +679,6 @@ export default function CajaPage() {
                         <div className="my-1.5 sm:my-2 p-2 sm:p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-xl sm:rounded-2xl">
                           <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-black uppercase text-slate-400 pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800">
                             <span className="flex items-center gap-0.5 sm:gap-1">
-                              <Icon icon="solar:check-read-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
                               Entregados: {itemsAgrupados.length}
                             </span>
                             <span className="font-mono text-emerald-400 font-bold">${Number(c.subtotal).toFixed(2)}</span>

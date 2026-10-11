@@ -17,7 +17,7 @@ export function useSocketToasts() {
     const handleComandaCocina = (data: any) => {
       if (user.rol !== 'cocinero') return;
       addToast({
-        title: `¡Nueva Comanda para Cocina! 🔥`,
+        title: `Nueva Comanda para Cocina`,
         description: `Mesa #${data.mesa_numero} • ${data.items?.length || 1} platillo(s) por marchar`,
         type: 'order',
         duration: 6000,
@@ -28,7 +28,7 @@ export function useSocketToasts() {
     const handleComandaBar = (data: any) => {
       if (user.rol !== 'barman') return;
       addToast({
-        title: `¡Nueva Comanda para Bar! 🍸`,
+        title: `Nueva Comanda para Bar`,
         description: `Mesa #${data.mesa_numero} • ${data.items?.length || 1} bebida(s) por preparar`,
         type: 'order',
         duration: 6000,
@@ -58,10 +58,10 @@ export function useSocketToasts() {
       const isBar = data.area === 'bar';
       addToast({
         title: esResponsable
-          ? (isBar ? '🍸 ¡Bebida lista en barra!' : '🔔 ¡Pendiente a entregar!')
-          : (isBar ? '🍸 Bebida lista en barra (Apoyo)' : '🔔 Aviso de apoyo'),
+          ? (isBar ? 'Bebida lista en barra' : 'Pendiente a entregar')
+          : (isBar ? 'Bebida lista en barra (Apoyo)' : 'Aviso de apoyo'),
         description: `${data.nombre} listo en ${isBar ? 'barra' : 'cocina'} — Mesa #${data.mesa_numero}. ${esResponsable ? `Tú eres el responsable.${data.mesero_ayudante_nombre ? ` ${data.mesero_ayudante_nombre} registró este pedido para apoyarte.` : ''} Recoge y entrega ${isBar ? 'la bebida' : 'el platillo'}.` : `El responsable es ${data.mesero_responsable_nombre || 'el mesero asignado'}.`}`,
-        type: 'ready',
+        type: 'success',
         duration: 8000,
       });
     };
@@ -71,7 +71,7 @@ export function useSocketToasts() {
       // Los cajeros ya tienen su confirmación visual directa en pantalla
       if (user.rol === 'cajero') return;
       addToast({
-        title: `¡Pago Registrado en Caja! 💳`,
+        title: `Pago Registrado en Caja`,
         description: `Cuenta #${data.cuentaId || data.cuenta_id} liquidada exitosamente`,
         type: 'success',
         duration: 5000,
@@ -87,17 +87,17 @@ export function useSocketToasts() {
 
       const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
         'en_preparacion': {
-          title: '🔥 Iniciando Preparación',
+          title: 'Iniciando Preparación',
           description: `${data.productoNombre} de Mesa #${data.mesaNumero} está en preparación`,
           type: 'info'
         },
         'servido': {
-          title: '🍽️ Orden Servida',
+          title: 'Orden Servida',
           description: `${data.productoNombre} de Mesa #${data.mesaNumero} servido`,
           type: 'info'
         },
         'entregado': {
-          title: '🎉 Orden Entregada',
+          title: 'Orden Entregada',
           description: `${data.productoNombre} de Mesa #${data.mesaNumero} entregado al cliente`,
           type: 'success'
         }
@@ -122,17 +122,17 @@ export function useSocketToasts() {
 
       const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
         'servido': {
-          title: '🍽️ Pedido Servido',
+          title: 'Sirviendo Pedido',
           description: `${data.productoNombre || 'Platillo'} de Mesa #${data.mesaNumero} se está sirviendo en cocina`,
           type: 'info'
         },
         'listo': {
-          title: data.area === 'bar' ? '🍸 Bebida Lista en Barra' : '🔔 Platillo Listo en Barra',
+          title: data.area === 'bar' ? 'Bebida Lista en Barra' : 'Platillo Listo en Barra',
           description: `${data.productoNombre || (data.area === 'bar' ? 'Bebida' : 'Platillo')} de Mesa #${data.mesaNumero} listo para recoger`,
-          type: 'info'
+          type: 'success'
         },
         'entregado': {
-          title: '🎉 Orden Entregada',
+          title: 'Orden Entregada',
           description: `${data.productoNombre || 'Platillo'} de Mesa #${data.mesaNumero} entregado al cliente`,
           type: 'success'
         }

@@ -7,7 +7,7 @@ import Footer from '@/components/layout/Footer';
 import { api, type Pedido } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { useToastStore } from '@/stores/toastStore';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 
 interface KdsPageProps {
   areaOverride?: 'cocina' | 'bar';
@@ -347,7 +347,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
           comandasEnPreparacion.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm min-h-0">
               <div className="w-16 h-16 rounded-3xl bg-slate-800/60 flex items-center justify-center mb-4 text-slate-500">
-                <Icon icon="solar:check-read-bold" className="w-8 h-8 text-emerald-400/60" />
+                <Icon icon="solar:x-circle-bold" className="w-8 h-8 text-slate-400/60" />
               </div>
               <h3 className="text-xl font-bold text-white font-display">Línea despejada</h3>
               <p className="text-xs text-slate-400 mt-1 max-w-sm">
@@ -363,7 +363,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                 const meseroAyudante = pedido.mesero_id !== responsableId
                   ? pedido.mesero_nombre
                   : null;
-                
+
                 // Prioridad de estados para que cada acción mueva la tarjeta a la derecha sin desplazar la vista:
                 // 1: Pendiente (🔥 Preparar) -> a la izquierda
                 // 2: En Preparación (🍽️ Servir) -> a la derecha de los pendientes
@@ -492,11 +492,6 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                         <Icon icon="solar:fire-bold" className="w-3 h-3" /> Preparando...
                                       </span>
                                     )}
-                                    {esServido && (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md mt-0.5 bg-violet-500/30 text-violet-200 border border-violet-400/60">
-                                        <Icon icon="solar:dish-bold" className="w-3 h-3" /> Sirviendo...
-                                      </span>
-                                    )}
 
                                     {item.codigo && (
                                       <span className="text-[9px] text-slate-500 font-mono block mt-0.5">{item.codigo}</span>
@@ -526,32 +521,6 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                         );
                                       })()}
 
-                                      {/* Sirviendo: esperó X · preparó en X · sirviéndose hace X */}
-                                      {esServido && (() => {
-                                        const espera = getTimeBetween(pedido.fecha_creacion, item.fecha_inicio_preparacion);
-                                        const prep = getTimeBetween(item.fecha_inicio_preparacion, item.fecha_servido);
-                                        const sirviendose = getTimeSince(item.fecha_servido);
-                                        return (
-                                          <>
-                                            {espera && (
-                                              <span className="text-[9px] font-semibold flex items-center gap-0.5 text-slate-400">
-                                                <Icon icon="solar:clock-circle-bold" className="w-2.5 h-2.5" />
-                                                Esperó {espera.label}
-                                              </span>
-                                            )}
-                                            {prep && (
-                                              <span className={`text-[9px] font-semibold flex items-center gap-0.5 ${getTimeColor(prep.seconds)}`}>
-                                                <Icon icon="solar:fire-bold" className="w-2.5 h-2.5" />
-                                                Preparó en {prep.label}
-                                              </span>
-                                            )}
-                                            <span className={`text-[9px] font-semibold flex items-center gap-0.5 ${getTimeColor(sirviendose.seconds)}`}>
-                                              <Icon icon="solar:dish-bold" className="w-2.5 h-2.5" />
-                                              Sirviéndose hace {sirviendose.label}
-                                            </span>
-                                          </>
-                                        );
-                                      })()}
                                     </div>
                                   </div>
                                 </div>
@@ -576,7 +545,8 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                   className="w-full py-2.5 px-3 bg-linear-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-extrabold text-sm rounded-xl shadow-md shadow-amber-600/20 flex items-center justify-center gap-2 transition cursor-pointer"
                                 >
                                   <Icon icon="solar:fire-bold" className="w-4 h-4" />
-                                  🔥 Preparar
+
+                                   Preparar
                                 </button>
                               )}
 
@@ -589,7 +559,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                   className="w-full py-2.5 px-3 bg-linear-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white font-extrabold text-sm rounded-xl shadow-md shadow-violet-600/20 flex items-center justify-center gap-2 transition cursor-pointer"
                                 >
                                   <Icon icon="solar:dish-bold" className="w-4 h-4" />
-                                  🍽️ Servir
+                                  Servir
                                 </button>
                               )}
 
@@ -602,7 +572,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                   className="w-full py-2.5 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-emerald-700/30 flex items-center justify-center gap-2 transition cursor-pointer animate-pulse"
                                 >
                                   <Icon icon="solar:bell-bing-bold" className="w-4 h-4" />
-                                  🔔 Notificar Mesero
+                                   Notificar Mesero
                                 </button>
                               )}
                             </div>

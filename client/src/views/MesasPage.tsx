@@ -7,7 +7,7 @@ import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
 import { socketService } from '@/services/socket';
 import { api, type Mesa, type Pedido, type Producto } from '@/services/api';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 import ModalPortal from '@/components/ui/ModalPortal';
 
 const ESTADOS_CONFIG: Record<
@@ -1080,7 +1080,7 @@ export default function MesasPage() {
               const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
               const pedidosMesa = pedidos.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
               const pedidoMesa = pedidosMesa.length > 0 ? pedidosMesa[0] : null;
-              const pedidoResponsable = pedidosMesa.length > 0 
+              const pedidoResponsable = pedidosMesa.length > 0
                 ? pedidosMesa.sort((a, b) => new Date(a.fecha_creacion).getTime() - new Date(b.fecha_creacion).getTime())[0]
                 : null;
               const todosItemsMesa = pedidosMesa.flatMap((p) => p.items || []);

@@ -6,7 +6,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import { api } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 
 type Periodo = 'dia' | 'semana' | 'quincena' | 'mes';
 

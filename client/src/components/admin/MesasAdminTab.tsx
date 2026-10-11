@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 import { api, type Mesa } from '@/services/api';
 
 export default function MesasAdminTab() {

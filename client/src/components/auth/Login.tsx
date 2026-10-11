@@ -6,7 +6,7 @@ import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 
 interface QuickUser {
   nombre: string;

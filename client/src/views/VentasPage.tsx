@@ -7,7 +7,7 @@ import TicketTermicoModal from '@/components/ui/TicketTermicoModal';
 import { api, VentaTicket, VentasResumen, FiltrosVentas } from '@/services/api';
 import { useSocketCaja } from '@/services/useSocketCaja';
 import { useToastStore } from '@/stores/toastStore';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 
 export default function VentasPage() {
@@ -296,7 +296,7 @@ export default function VentasPage() {
         ) : ventas.length === 0 ? (
           <div className="flex flex-col items-center justify-center space-y-2 rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-center shadow-xl lg:min-h-0 lg:flex-1">
             <div className="w-16 h-16 rounded-3xl bg-slate-800/80 border border-slate-700 text-slate-500 mx-auto flex items-center justify-center">
-              <Icon icon="solar:bill-cross-bold" className="w-8 h-8" />
+              <Icon icon="solar:x-circle-bold" className="w-8 h-8" />
             </div>
             <h3 className="text-base sm:text-lg font-bold text-white font-display">
               No se encontraron ventas

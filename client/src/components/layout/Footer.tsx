@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 
 export default function Footer() {
   const [hasModal, setHasModal] = useState(false);

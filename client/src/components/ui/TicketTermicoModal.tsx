@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 import { VentaTicket, api } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
 

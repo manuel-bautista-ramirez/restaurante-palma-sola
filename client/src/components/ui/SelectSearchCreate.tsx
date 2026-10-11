@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 
 export interface SelectOption {
   value: string | number;

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 import {
   api,
   type Producto,

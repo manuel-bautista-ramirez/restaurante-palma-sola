@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
-import { Icon } from '@iconify/react';
+import Icon from '@/components/ui/Icon';
 import { api } from '@/services/api';
 import ModalPortal from '@/components/ui/ModalPortal';
 
