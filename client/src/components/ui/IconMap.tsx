@@ -138,6 +138,7 @@ export const iconMap: Record<string, string> = {
   'solar:magnifer-linear': 'Search',
   'solar:user-plus-bold': 'UserPlus',
   'solar:pen-bold': 'Pencil',
+  'solar:pen-new-square-bold': 'Pencil',
   'solar:trash-bin-trash-bold': 'Trash2',
   'solar:tag-bold': 'Tag',
   'solar:calendar-date-bold': 'Calendar',

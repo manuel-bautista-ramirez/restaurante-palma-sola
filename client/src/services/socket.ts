@@ -51,6 +51,8 @@ class SocketService {
       // Escuchar cierre de sesión forzosa (usuario desactivado o eliminado por el administrador)
       this.socket.on('sesion_cerrada', (data: any) => {
         console.warn('🔒 Sesión cerrada forzosamente por WebSocket:', data);
+        console.warn('🔒 Usuario actual:', this.currentUserId);
+        console.warn('🔒 Datos del evento:', JSON.stringify(data));
         this.forceLogout(data?.motivo);
       });
 
@@ -84,6 +86,8 @@ class SocketService {
     if (this.socket.connected && (rol !== undefined || userId !== undefined)) {
       this.socket.emit('unirse_sala', { rol: this.currentRole, userId: this.currentUserId });
       console.log(`🔌 Unido a sala: ${this.currentRole} (user_${this.currentUserId})`);
+      console.log(`🔌 Socket connected: ${this.socket.connected}`);
+      console.log(`🔌 Socket ID: ${this.socket.id}`);
     }
 
     return this.socket;

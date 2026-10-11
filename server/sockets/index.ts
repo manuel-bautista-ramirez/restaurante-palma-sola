@@ -4,7 +4,7 @@ import { eventBus } from '../core/events/eventBus.js';
 
 export function setupSockets(httpServer: HttpServer): SocketIOServer {
     const localIP = process.env.LOCAL_IP || 'localhost';
-    
+
     const io = new SocketIOServer(httpServer, {
         // Ruta exclusiva para Socket.IO
         path: '/ws',
@@ -19,7 +19,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
                     `http://${localIP}:3000`,
                     null // Permitir conexiones sin origen (apps móviles, etc.)
                 ];
-                
+
                 // Permitir cualquier IP local (192.168.x.x, 10.x.x.x, 172.16.x.x)
                 if (!origin) {
                     callback(null, true);
@@ -185,6 +185,11 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     // 7. Cuando un usuario es desactivado o eliminado por el administrador
     eventBus.onEvent('usuario:desactivado', (data: { userId: number; motivo?: string }) => {
         console.log(`🔒 Cerrando sesión forzosa por WebSockets para usuario ${data.userId}: ${data.motivo}`);
+        console.log(`🔒 Sala objetivo: user_${data.userId}`);
+        console.log(`🔒 Rooms disponibles:`, Array.from(io.sockets.adapter.rooms.keys()));
+        const room = io.sockets.adapter.rooms.get(`user_${data.userId}`);
+        console.log(`🔒 Sala user_${data.userId} existe:`, !!room);
+        console.log(`🔒 Clientes en sala:`, room ? Array.from(room) : 'Ninguno');
         io.to(`user_${data.userId}`).emit('sesion_cerrada', data);
         io.emit('usuario_inactivo', data);
     });
@@ -350,10 +355,10 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         // Unirse a una sala según el rol
         socket.on('unirse_sala', (data: { rol: string; userId?: number }) => {
             const { rol, userId } = data;
-            
+
             // Unirse a sala por rol
             socket.join(rol);
-            
+
             // Si hay userId, unirse también a sala específica del usuario
             if (userId) {
                 socket.join(`user_${userId}`);
