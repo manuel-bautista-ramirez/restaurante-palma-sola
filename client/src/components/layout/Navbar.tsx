@@ -22,6 +22,9 @@ export default function Navbar() {
   const [editName, setEditName] = useState(user?.nombre || '');
   const [editPhoto, setEditPhoto] = useState(user?.foto_url || '');
   const [photoPreview, setPhotoPreview] = useState(user?.foto_url || '');
+  const [showCropModal, setShowCropModal] = useState(false);
+  const [imageToCrop, setImageToCrop] = useState<string>('');
+  const [cropPosition, setCropPosition] = useState({ x: 0, y: 0, scale: 1 });
 
   useEffect(() => {
     setMounted(true);
@@ -91,14 +94,50 @@ export default function Navbar() {
       const reader = new FileReader();
       reader.onloadend = () => {
         const base64 = reader.result as string;
-        setPhotoPreview(base64);
-        setEditPhoto(base64);
+        setImageToCrop(base64);
+        setCropPosition({ x: 0, y: 0, scale: 1 });
+        setShowCropModal(true);
       };
       reader.onerror = () => {
         alert('Error al cargar la imagen. Por favor intenta con otra.');
       };
       reader.readAsDataURL(file);
     }
+  };
+
+  const handleCropImage = () => {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const img = new Image();
+    img.onload = () => {
+      const size = 200; // Tamaño final de la imagen
+      canvas.width = size;
+      canvas.height = size;
+
+      const cropSize = size / cropPosition.scale;
+      const cropX = (img.width - cropSize) / 2 + cropPosition.x;
+      const cropY = (img.height - cropSize) / 2 + cropPosition.y;
+
+      ctx.drawImage(
+        img,
+        cropX,
+        cropY,
+        cropSize,
+        cropSize,
+        0,
+        0,
+        size,
+        size
+      );
+
+      const croppedBase64 = canvas.toDataURL('image/jpeg', 0.9);
+      setPhotoPreview(croppedBase64);
+      setEditPhoto(croppedBase64);
+      setShowCropModal(false);
+    };
+    img.src = imageToCrop;
   };
 
   const handleSaveProfile = async () => {
@@ -454,6 +493,109 @@ export default function Navbar() {
             </div>
           </div>
         </div>
+        </ModalPortal>
+      )}
+
+      {/* Modal de Recorte de Imagen */}
+      {showCropModal && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/90 p-4"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setShowCropModal(false);
+            }}
+          >
+            <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg p-6 mx-auto">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-lg font-bold text-white">Ajustar Foto de Perfil</h2>
+                <button
+                  onClick={() => setShowCropModal(false)}
+                  className="text-slate-400 hover:text-white transition-colors"
+                >
+                  <Icon icon="solar:close-circle-bold" className="w-6 h-6" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {/* Área de recorte */}
+                <div className="relative w-full aspect-square bg-slate-800 rounded-lg overflow-hidden cursor-move select-none"
+                     onMouseDown={(e) => {
+                       const startX = e.clientX;
+                       const startY = e.clientY;
+                       const startPosX = cropPosition.x;
+                       const startPosY = cropPosition.y;
+
+                       const handleMouseMove = (moveEvent: MouseEvent) => {
+                         const dx = (moveEvent.clientX - startX) / cropPosition.scale;
+                         const dy = (moveEvent.clientY - startY) / cropPosition.scale;
+                         setCropPosition({
+                           ...cropPosition,
+                           x: startPosX + dx,
+                           y: startPosY + dy
+                         });
+                       };
+
+                       const handleMouseUp = () => {
+                         document.removeEventListener('mousemove', handleMouseMove);
+                         document.removeEventListener('mouseup', handleMouseUp);
+                       };
+
+                       document.addEventListener('mousemove', handleMouseMove);
+                       document.addEventListener('mouseup', handleMouseUp);
+                     }}
+                >
+                  <img
+                    src={imageToCrop}
+                    alt="Imagen a recortar"
+                    className="absolute inset-0 w-full h-full object-contain"
+                    style={{
+                      transform: `translate(${cropPosition.x}px, ${cropPosition.y}px) scale(${cropPosition.scale})`,
+                    }}
+                    draggable={false}
+                  />
+                  {/* Marco de recorte circular */}
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div className="w-48 h-48 rounded-full border-4 border-emerald-500 shadow-lg shadow-emerald-500/50"></div>
+                  </div>
+                </div>
+
+                {/* Controles de zoom */}
+                <div className="flex items-center gap-3">
+                  <Icon icon="solar:minus-circle-bold" className="text-slate-400" />
+                  <input
+                    type="range"
+                    min="1"
+                    max="3"
+                    step="0.1"
+                    value={cropPosition.scale}
+                    onChange={(e) => setCropPosition({ ...cropPosition, scale: parseFloat(e.target.value) })}
+                    className="flex-1 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                  />
+                  <Icon icon="solar:add-circle-bold" className="text-slate-400" />
+                </div>
+
+                <p className="text-xs text-slate-400 text-center">
+                  Arrastra la imagen para moverla y usa el slider para hacer zoom
+                </p>
+
+                {/* Botones */}
+                <div className="flex gap-3 pt-2">
+                  <button
+                    onClick={() => setShowCropModal(false)}
+                    className="flex-1 px-4 py-2 rounded-lg border border-slate-600 text-slate-300 font-bold text-sm hover:bg-slate-800 transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    onClick={handleCropImage}
+                    className="flex-1 px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-500 transition-colors"
+                  >
+                    Aplicar Recorte
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </ModalPortal>
       )}
     </header>
