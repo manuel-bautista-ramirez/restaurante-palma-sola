@@ -532,101 +532,82 @@ export default function InventarioPage() {
             </div>
           </div>
 
-          {/* Botones agregar — sólo iconos en mobile */}
-          {tabPrincipal === 'almacen' && (
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => abrirModalNuevoInsumo('frio')}
-                className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
-              >
-                <Icon icon="solar:snowflake-bold" className="text-xs" />
-                <span className="hidden sm:inline">+ Frío</span>
-                <span className="sm:hidden">❄️</span>
-              </button>
-              <button
-                onClick={() => abrirModalNuevoInsumo('tiempo')}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
-              >
-                <Icon icon="solar:box-bold" className="text-xs" />
-                <span className="hidden sm:inline">+ Al Tiempo</span>
-                <span className="sm:hidden">📦</span>
-              </button>
-            </div>
-          )}
         </div>
 
-        {/* Tabs de Navegación Principal — más delgados */}
-        <div className="mb-1.5 flex shrink-0 rounded-lg border border-slate-800 bg-slate-900/90 p-0.5 gap-0.5">
-          <button
-            onClick={() => setTabPrincipal('almacen')}
-            className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              tabPrincipal === 'almacen'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <Icon icon="solar:shop-2-bold" className="text-sm" />
-            <span className="hidden sm:inline">Almacén General</span>
-            <span className="hidden sm:inline px-1 py-0 rounded-full bg-black/30 text-[9px] font-bold">{statsAlmacen.total}</span>
-          </button>
+     {/* Tabs de Navegación Principal + Botones de acción — fila única */}
+<div className="mb-1.5 flex shrink-0 items-center gap-2">
 
-          <button
-            onClick={() => setTabPrincipal('menu')}
-            className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              tabPrincipal === 'menu'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <Icon icon="solar:chef-hat-bold" className="text-sm" />
-            <span className="hidden sm:inline">Platillos y Bebidas</span>
-            <span className="hidden sm:inline px-1 py-0 rounded-full bg-black/30 text-[9px] font-bold">{stockStats.total}</span>
-          </button>
+  {/* Contenedor de Tabs */}
+  <div className="flex flex-1 rounded-lg border border-slate-800 bg-slate-900/90 p-0.5 gap-0.5 min-w-0">
+    <button
+      onClick={() => setTabPrincipal('almacen')}
+      className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+        tabPrincipal === 'almacen'
+          ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+          : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+      }`}
+    >
+      <Icon icon="solar:shop-2-bold" className="text-sm" />
+      <span className="hidden sm:inline">Almacén General</span>
+      <span className="hidden sm:inline px-1 py-0 rounded-full bg-black/30 text-[9px] font-bold">
+        {statsAlmacen.total}
+      </span>
+    </button>
 
-          <button
-            onClick={() => setTabPrincipal('movimientos')}
-            className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              tabPrincipal === 'movimientos'
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <Icon icon="solar:clock-circle-bold" className="text-sm" />
-            <span className="hidden sm:inline">Movimientos</span>
-          </button>
-        </div>
+    <button
+      onClick={() => setTabPrincipal('menu')}
+      className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+        tabPrincipal === 'menu'
+          ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+          : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+      }`}
+    >
+      <Icon icon="solar:chef-hat-bold" className="text-sm" />
+      <span className="hidden sm:inline">Platillos y Bebidas</span>
+      <span className="hidden sm:inline px-1 py-0 rounded-full bg-black/30 text-[9px] font-bold">
+        {stockStats.total}
+      </span>
+    </button>
+
+    <button
+      onClick={() => setTabPrincipal('movimientos')}
+      className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+        tabPrincipal === 'movimientos'
+          ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
+          : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+      }`}
+    >
+      <Icon icon="solar:clock-circle-bold" className="text-sm" />
+      <span className="hidden sm:inline">Movimientos</span>
+    </button>
+  </div>
+
+  {/* Botones agregar — al final de la fila, sólo visibles en tab almacén */}
+  {tabPrincipal === 'almacen' && (
+    <div className="flex items-center gap-1.5 shrink-0">
+      <button
+        onClick={() => abrirModalNuevoInsumo('frio')}
+        className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+      >
+        <Icon icon="solar:snowflake-bold" className="text-xs" />
+        <span className="hidden sm:inline">+ Frío</span>
+      </button>
+      <button
+        onClick={() => abrirModalNuevoInsumo('tiempo')}
+        className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+      >
+        <Icon icon="solar:box-bold" className="text-xs" />
+        <span className="hidden sm:inline">+ Al Tiempo</span>
+      </button>
+    </div>
+  )}
+</div>
 
         {/* ============================================================== */}
         {/* PESTAÑA 1: ALMACÉN GENERAL DE INSUMOS (FRÍOS Y AL TIEMPO)      */}
         {/* ============================================================== */}
         {tabPrincipal === 'almacen' && (
           <div className="flex flex-col flex-1 space-y-1.5">
-            {/* Stats Chips — una sola fila horizontal súper compacta */}
-            <div className="flex shrink-0 items-center gap-1.5 flex-wrap">
-              <div className="flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1">
-                <Icon icon="solar:box-bold" className="text-slate-400 text-sm" />
-                <span className="text-[10px] text-slate-400 font-bold">Total:</span>
-                <span className="text-xs font-black text-white">{statsAlmacen.total}</span>
-              </div>
-              <div className="flex items-center gap-1.5 bg-sky-950/20 border border-sky-500/30 rounded-lg px-2.5 py-1">
-                <Icon icon="solar:snowflake-bold" className="text-sky-400 text-sm" />
-                <span className="text-[10px] text-sky-300 font-bold">Fríos:</span>
-                <span className="text-xs font-black text-sky-400">{statsAlmacen.frios}</span>
-              </div>
-              <div className="flex items-center gap-1.5 bg-amber-950/20 border border-amber-500/30 rounded-lg px-2.5 py-1">
-                <Icon icon="solar:box-minimalistic-bold" className="text-amber-400 text-sm" />
-                <span className="text-[10px] text-amber-300 font-bold">Al Tiempo:</span>
-                <span className="text-xs font-black text-amber-400">{statsAlmacen.tiempo}</span>
-              </div>
-              {statsAlmacen.alertaStock > 0 && (
-                <div className="flex items-center gap-1.5 bg-rose-950/20 border border-rose-500/30 rounded-lg px-2.5 py-1">
-                  <Icon icon="solar:danger-triangle-bold" className="text-rose-400 text-sm" />
-                  <span className="text-[10px] text-rose-300 font-bold">Alerta:</span>
-                  <span className="text-xs font-black text-rose-400">{statsAlmacen.alertaStock}</span>
-                </div>
-              )}
-            </div>
-
             {/* Filtros y Buscador — fila única compacta */}
             <div className="flex items-center gap-1.5 shrink-0">
               <div className="flex items-center gap-1 bg-slate-900/60 border border-slate-800/80 rounded-lg p-0.5">
@@ -649,7 +630,7 @@ export default function InventarioPage() {
                   }`}
                 >
                   <Icon icon="solar:snowflake-bold" className="text-xs" />
-                  <span>❄️ Fríos ({statsAlmacen.frios})</span>
+                  <span>({statsAlmacen.frios})</span>
                 </button>
                 <button
                   onClick={() => setFiltroCategoriaAlmacen('tiempo')}
@@ -660,7 +641,7 @@ export default function InventarioPage() {
                   }`}
                 >
                   <Icon icon="solar:box-bold" className="text-xs" />
-                  <span>📦 Al Tiempo ({statsAlmacen.tiempo})</span>
+                  <span>({statsAlmacen.tiempo})</span>
                 </button>
               </div>
 
