@@ -264,6 +264,7 @@ export default function ComanderoPage() {
   const [cambioA, setCambioA] = useState('');
   const [cambioIngDe, setCambioIngDe] = useState('');
   const [cambioIngA, setCambioIngA] = useState('');
+  const [mostrarPanelMobile, setMostrarPanelMobile] = useState(false);
 
   // Usuario actual y estado de mesas atendidas
   const { user } = useAuthStore();
@@ -406,6 +407,19 @@ export default function ComanderoPage() {
           }
         }
 
+        // Verificar conexión antes de emitir
+        const socket = socketService.connect(user?.rol, user?.id);
+        if (!socket.connected) {
+          addToast({
+            title: 'Sin conexión',
+            description: 'Esperando conexión con el servidor...',
+            type: 'warning',
+            duration: 2000,
+          });
+          // Esperar un momento y reintentar
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+
         const resultado = await socketService.emitWithAck<{ ok: boolean; meseroNombre?: string }>(
           'mesa:iniciar_captura',
           {
@@ -413,7 +427,10 @@ export default function ComanderoPage() {
             meseroId: user?.id,
             meseroNombre: user?.nombre || 'Mesero',
           }
-        );
+        ).catch((err) => {
+          console.error('Error al iniciar captura:', err);
+          throw err;
+        });
         if (!resultado.ok) {
           addToast({
             title: `Mesa #${numMesa} en atención`,
@@ -914,9 +931,9 @@ export default function ComanderoPage() {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <div className="flex-1 max-w-[1650px] w-full mx-auto p-2.5 sm:p-4 flex flex-col lg:flex-row gap-3 sm:gap-4 min-h-0 overflow-y-auto lg:overflow-hidden">
+      <div className="flex-1 max-w-[1650px] w-full mx-auto p-2.5 sm:p-4 flex flex-col lg:flex-row gap-3 sm:gap-4 min-h-0 overflow-hidden">
         {/* Catálogo de Productos (Columna Izquierda con Scroll Independiente) */}
-        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           {otraAtencion && (
             <div className="mb-3 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center gap-3 text-xs font-semibold shadow-lg shrink-0">
               <div className="flex items-center gap-2">
@@ -1065,7 +1082,7 @@ export default function ComanderoPage() {
               <button
                 type="button"
                 onClick={() => scrollCategories('left')}
-                className="absolute left-0 z-30 h-8 w-8 -translate-x-1 rounded-full bg-slate-900/95 border border-emerald-500/50 text-emerald-400 shadow-xl flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-all cursor-pointer active:scale-90"
+                className="absolute left-1 z-30 h-8 w-8 rounded-full bg-slate-900/95 border border-emerald-500/50 text-emerald-400 shadow-xl flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-all cursor-pointer active:scale-90"
                 title="Ver categorías anteriores"
               >
                 <Icon icon="solar:alt-arrow-left-bold" className="w-4 h-4" />
@@ -1076,7 +1093,7 @@ export default function ComanderoPage() {
             <div
               ref={categoryScrollRef}
               onScroll={checkCategoryScroll}
-              className="flex gap-2 overflow-x-auto py-1 px-0.5 no-scrollbar allow-scroll-x scroll-smooth w-full"
+              className="flex gap-2 overflow-x-auto py-1 px-6 no-scrollbar allow-scroll-x scroll-smooth w-full"
             >
               <button
                 onClick={() => setCategoriaActiva('todos')}
@@ -1127,7 +1144,7 @@ export default function ComanderoPage() {
               <button
                 type="button"
                 onClick={() => scrollCategories('right')}
-                className="absolute right-0 z-30 h-8 w-8 translate-x-1 rounded-full bg-slate-900/95 border border-emerald-500/50 text-emerald-400 shadow-xl flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-all cursor-pointer active:scale-90"
+                className="absolute right-1 z-30 h-8 w-8 rounded-full bg-slate-900/95 border border-emerald-500/50 text-emerald-400 shadow-xl flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-all cursor-pointer active:scale-90"
                 title="Ver más categorías"
               >
                 <Icon icon="solar:alt-arrow-right-bold" className="w-4 h-4" />
@@ -1447,7 +1464,7 @@ export default function ComanderoPage() {
         </div>
 
         {/* Panel Lateral: Comanda y Carrito de la Mesa */}
-        <div className="w-full lg:w-96 bg-slate-900/90 border border-slate-800 rounded-3xl p-3.5 sm:p-4 flex flex-col h-full shadow-2xl backdrop-blur-xl shrink-0 overflow-hidden min-h-120 lg:min-h-0">
+        <div className={`w-[90vw] sm:w-[80vw] md:w-[400px] lg:w-96 h-full bg-slate-900/90 border border-slate-800 rounded-none lg:rounded-3xl p-3.5 sm:p-4 flex flex-col shadow-2xl backdrop-blur-xl shrink-0 overflow-hidden fixed inset-y-0 right-0 z-50 lg:static lg:inset-auto lg:z-0 transition-transform duration-300 ${mostrarPanelMobile ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}>
           {/* Cabecera del Panel Lateral */}
           <div className="flex justify-between items-center pb-3 border-b border-slate-800 mb-3">
             <div className="flex items-center gap-2">
@@ -1459,15 +1476,25 @@ export default function ComanderoPage() {
               </h3>
             </div>
 
-            {/* Total acumulado general si existe orden previa */}
-            {itemsActivos.length > 0 && (
-              <span className="text-[11px] text-slate-400 font-bold flex items-center gap-1">
-                <span>Total Mesa:</span>
-                <span className="text-emerald-400 font-mono font-black text-xs">
-                  ${(totalActivo + getTotal()).toFixed(2)}
+            <div className="flex items-center gap-2">
+              {/* Botón cerrar solo en mobile/tablet */}
+              <button
+                onClick={() => setMostrarPanelMobile(false)}
+                className="lg:hidden p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
+              >
+                <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
+              </button>
+
+              {/* Total acumulado general si existe orden previa */}
+              {itemsActivos.length > 0 && (
+                <span className="text-[11px] text-slate-400 font-bold flex items-center gap-1">
+                  <span>Total Mesa:</span>
+                  <span className="text-emerald-400 font-mono font-black text-xs">
+                    ${(totalActivo + getTotal()).toFixed(2)}
+                  </span>
                 </span>
-              </span>
-            )}
+              )}
+            </div>
           </div>
 
           {/* Selector de Pestañas: Nuevo Pedido vs Ya Ordenado */}
@@ -1523,7 +1550,7 @@ export default function ComanderoPage() {
               {itemsActivos.length > 0 && (
                 <button
                   onClick={() => setTabLateral('ordenado')}
-                  className="w-full mb-3 p-2.5 bg-purple-950/40 hover:bg-purple-900/50 border border-purple-500/40 rounded-2xl flex items-center justify-between text-left transition group cursor-pointer"
+                  className="w-full mb-3 p-2.5 bg-purple-950/40 hover:bg-purple-900/50 border border-purple-500/40 rounded-2xl flex items-center justify-between text-left transition group cursor-pointer shrink-0"
                 >
                   <div className="flex items-center gap-2">
                     <div className="w-7 h-7 rounded-lg bg-purple-500/20 text-purple-300 flex items-center justify-center">
@@ -1544,12 +1571,12 @@ export default function ComanderoPage() {
               )}
 
               {/* Lista de Items en Carrito */}
-              <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 scrollbar-thin">
+              <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 scrollbar-thin relative min-h-0">
                 {items.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-500" style={{ marginTop: '20%' }}>
                     <Icon icon="solar:dish-bold" className="w-12 h-12 mb-3 opacity-30 text-slate-400" />
                     <p className="text-sm font-bold text-slate-400">Comanda vacía</p>
-                    <p className="text-xs text-slate-600 mt-1">
+                    <p className="text-xs text-slate-600 mt-1 max-w-[250px]">
                       Toca un platillo o bebida para agregarlo a la orden.
                     </p>
                   </div>
@@ -1845,6 +1872,21 @@ export default function ComanderoPage() {
             </div>
           )}
         </div>
+
+        {/* Botón flotante para abrir panel en mobile/tablet */}
+        <button
+          onClick={() => setMostrarPanelMobile(true)}
+          className="lg:hidden fixed bottom-6 right-6 w-16 h-16 bg-emerald-600 hover:bg-emerald-500 text-white rounded-full shadow-2xl shadow-emerald-600/40 flex items-center justify-center z-40 transition-all duration-300 hover:scale-110 active:scale-95"
+        >
+          <div className="relative">
+            <Icon icon="solar:cart-bold" className="w-7 h-7" />
+            {getItemCount() > 0 && (
+              <span className="absolute -top-2 -right-2 w-6 h-6 bg-rose-500 text-white text-xs font-black rounded-full flex items-center justify-center border-2 border-slate-950">
+                {getItemCount()}
+              </span>
+            )}
+          </div>
+        </button>
       </div>
 
       {/* Modal de Personalización de Platillo / Bebida */}

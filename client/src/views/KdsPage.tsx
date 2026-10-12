@@ -8,6 +8,7 @@ import { api, type Pedido } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { useToastStore } from '@/stores/toastStore';
 import Icon from '@/components/ui/Icon';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface KdsPageProps {
   areaOverride?: 'cocina' | 'bar';
@@ -270,9 +271,10 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 w-full min-w-0 mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto">
+      <main className="flex-1 w-full min-w-0 mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto relative">
         {/* Cabecera del KDS */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-4 mb-3 sm:mb-6">
+        {!loading && comandasEnPreparacion.length === 0 && tabKds === 'preparacion' ? null : (
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-4 mb-3 sm:mb-6">
           <div className="flex items-center gap-2 sm:gap-3">
             <div
               className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl border flex items-center justify-center ${isCocina
@@ -335,25 +337,21 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
             </button>
           </div>
         </div>
+        )}
 
         {/* CONTENIDO SEGÚN PESTAÑA */}
         {loading ? (
-          <div className="text-center py-24">
+          <div className="text-center py-28">
             <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
             <p className="mt-4 text-sm font-semibold text-slate-400">Conectando a la línea de cocina...</p>
           </div>
         ) : tabKds === 'preparacion' ? (
           /* PESTAÑA 1: EN PREPARACIÓN */
           comandasEnPreparacion.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm min-h-0">
-              <div className="w-16 h-16 rounded-3xl bg-slate-800/60 flex items-center justify-center mb-4 text-slate-500">
-                <Icon icon="solar:x-circle-bold" className="w-8 h-8 text-slate-400/60" />
-              </div>
-              <h3 className="text-xl font-bold text-white font-display">Línea despejada</h3>
-              <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                No hay comandas pendientes de cocción. Puedes revisar la pestaña <strong>"En Pase / Barra"</strong> para ver los platillos listos.
-              </p>
-            </div>
+            <EmptyState
+              title="Línea despejada"
+              description="No hay comandas pendientes de cocción. Puedes revisar la pestaña &quot;En Pase / Barra&quot; para ver los platillos listos."
+            />
           ) : (
             <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
               {comandasEnPreparacion.map((pedido) => {
@@ -588,15 +586,11 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
         ) : (
           /* PESTAÑA 2: EN EL PASE (LISTOS ESPERANDO AL MESERO) */
           comandasEnPase.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-900/40 border border-slate-800/80 rounded-3xl backdrop-blur-sm min-h-0">
-              <div className="w-16 h-16 rounded-3xl bg-slate-800/60 flex items-center justify-center mb-4 text-slate-500">
-                <Icon icon="solar:bell-bing-bold" className="w-8 h-8 text-purple-400/60" />
-              </div>
-              <h3 className="text-xl font-bold text-white font-display">No hay platillos en mostrador</h3>
-              <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                Los meseros han retirado y entregado todos los platillos terminados a las mesas.
-              </p>
-            </div>
+            <EmptyState
+              title="No hay platillos en mostrador"
+              description="Los meseros han retirado y entregado todos los platillos terminados a las mesas."
+              icon="solar:bell-bing-bold"
+            />
           ) : (
             <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
               {comandasEnPase.map((pedido) => {

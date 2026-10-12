@@ -10,6 +10,7 @@ import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useSocketCaja } from '@/services/useSocketCaja';
 import Icon from '@/components/ui/Icon';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface Cuenta {
   cuenta_id: number;
@@ -526,9 +527,10 @@ export default function CajaPage() {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-3 md:px-4 lg:px-6 py-2 sm:py-3 md:py-4 lg:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-3 md:px-4 lg:px-6 py-2 sm:py-3 md:py-4 lg:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto relative">
         {/* Cabecera de Caja */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-3 md:gap-4 mb-2 sm:mb-3 md:mb-6">
+        {!loading && cuentasMostradas.length === 0 ? null : (
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-3 md:gap-4 mb-2 sm:mb-3 md:mb-6">
           <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3">
             <div className="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
               <Icon icon="solar:cash-out-bold" className="w-4 h-4 sm:w-5 sm:h-5 md:w-7 md:h-7" />
@@ -581,6 +583,7 @@ export default function CajaPage() {
             </div>
           )}
         </div>
+        )}
 
         {/* Grid de Cuentas Abiertas */}
         {loading ? (
@@ -589,19 +592,12 @@ export default function CajaPage() {
             <p className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-slate-400">Consultando terminal de cuentas...</p>
           </div>
         ) : cuentasMostradas.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-4 sm:p-8 bg-slate-900/40 border border-slate-800/80 rounded-2xl sm:rounded-3xl backdrop-blur-sm min-h-0">
-            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl bg-slate-800/60 flex items-center justify-center mb-3 sm:mb-4 text-slate-500">
-              <Icon icon="solar:x-circle-bold" className="w-6 h-6 sm:w-8 sm:h-8 text-slate-400/60" />
-            </div>
-            <h3 className="text-base sm:text-xl font-bold text-white font-display">
-              {user?.rol === 'mesero' ? 'No tienes cuentas pendientes' : 'No hay cuentas pendientes'}
-            </h3>
-            <p className="text-[10px] sm:text-xs text-slate-400 mt-1 max-w-xs sm:max-w-sm">
-              {user?.rol === 'mesero'
-                ? 'Solo se muestran las cuentas de las mesas que tú estás atendiendo una vez que tienen platillos entregados.'
-                : 'Todas las mesas están al día o no tienen comanda activa generada.'}
-            </p>
-          </div>
+          <EmptyState
+            title={user?.rol === 'mesero' ? 'No tienes cuentas pendientes' : 'No hay cuentas pendientes'}
+            description={user?.rol === 'mesero'
+              ? 'Solo se muestran las cuentas de las mesas que tú estás atendiendo una vez que tienen platillos entregados.'
+              : 'Todas las mesas están al día o no tienen comanda activa generada.'}
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-5">
             {cuentasMostradas.map((c) => {

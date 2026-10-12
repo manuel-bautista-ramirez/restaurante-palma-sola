@@ -39,6 +39,10 @@ class SocketService {
         }
       });
 
+      this.socket.on('connect_error', (error) => {
+        console.error('🔌 Error de conexión WebSocket:', error);
+      });
+
       this.socket.on('disconnect', (reason) => {
         console.log('🔌 Desconectado de WebSockets:', reason);
       });
