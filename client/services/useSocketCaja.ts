@@ -44,13 +44,13 @@ export function useSocketCaja(onCuentaActualizada: () => void) {
 
     // Escuchar cuando se procesa un pago para recargar cuentas
     const handlePagoProcesado = (data: any) => {
-      console.log('🔔 Pago procesado, recargando cuentas...', data);
+      console.log('Pago procesado, recargando cuentas...', data);
       onCuentaActualizada();
     };
 
     // También escuchar cambios de estado de mesas
     const handleEstadoMesaActualizado = (data: any) => {
-      console.log('🔔 Estado de mesa actualizado, recargando cuentas...', data);
+      console.log('Estado de mesa actualizado, recargando cuentas...', data);
       onCuentaActualizada();
     };
 

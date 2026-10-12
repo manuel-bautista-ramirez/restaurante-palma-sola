@@ -238,10 +238,10 @@ export default function Navbar() {
                 RESTAURANTE PALMA SOLA
               </span>
               <span className="hidden sm:inline xl:hidden font-black text-xs lg:text-sm tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
-                PALMA SOLA
+                LA PALMA SOLA
               </span>
               <span className="inline sm:hidden font-black text-[9px] tracking-wider bg-linear-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent font-display whitespace-nowrap">
-                PALMA SOLA
+                LA PALMA SOLA
               </span>
             </div>
           </Link>

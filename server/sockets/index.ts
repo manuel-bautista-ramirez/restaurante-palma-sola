@@ -184,19 +184,19 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
 
     // 7. Cuando un usuario es desactivado o eliminado por el administrador
     eventBus.onEvent('usuario:desactivado', (data: { userId: number; motivo?: string }) => {
-        console.log(`🔒 Cerrando sesión forzosa por WebSockets para usuario ${data.userId}: ${data.motivo}`);
-        console.log(`🔒 Sala objetivo: user_${data.userId}`);
-        console.log(`🔒 Rooms disponibles:`, Array.from(io.sockets.adapter.rooms.keys()));
+        console.log(`Cerrando sesión forzosa por WebSockets para usuario ${data.userId}: ${data.motivo}`);
+        console.log(`Sala objetivo: user_${data.userId}`);
+        console.log(`Rooms disponibles:`, Array.from(io.sockets.adapter.rooms.keys()));
         const room = io.sockets.adapter.rooms.get(`user_${data.userId}`);
-        console.log(`🔒 Sala user_${data.userId} existe:`, !!room);
-        console.log(`🔒 Clientes en sala:`, room ? Array.from(room) : 'Ninguno');
+        console.log(`Sala user_${data.userId} existe:`, !!room);
+        console.log(`Clientes en sala:`, room ? Array.from(room) : 'Ninguno');
         io.to(`user_${data.userId}`).emit('sesion_cerrada', data);
         io.emit('usuario_inactivo', data);
     });
 
     // 8. Cuando se actualiza un producto (suspende/activa)
     eventBus.onEvent('producto:actualizado', (data: any) => {
-        console.log('📡 Evento producto:actualizado recibido:', data);
+        console.log('Evento producto:actualizado recibido:', data);
         io.emit('producto_actualizado', data);
     });
 
@@ -328,7 +328,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             if (!data || !data.mesaId || !data.meseroId) return;
             const mesaId = Number(data.mesaId);
             if (!mesasAtendidas.has(mesaId)) {
-                console.log(`🔒 Mesero "${data.meseroNombre}" (#${data.meseroId}) quedó como responsable de la Mesa #${mesaId}`);
+                console.log(`Mesero "${data.meseroNombre}" (#${data.meseroId}) quedó como responsable de la Mesa #${mesaId}`);
                 mesasAtendidas.set(mesaId, {
                     mesaId,
                     meseroId: Number(data.meseroId),
@@ -346,7 +346,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             if (!data || !data.mesaId) return;
             const mesaId = Number(data.mesaId);
             if (mesasAtendidas.get(mesaId)?.socketId === socket.id) {
-                console.log(`🔓 Mesa #${mesaId} liberada de atención`);
+                console.log(`Mesa #${mesaId} liberada de atención`);
                 mesasAtendidas.delete(mesaId);
                 emitirMesasAtendidas();
             }

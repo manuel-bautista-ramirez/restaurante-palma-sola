@@ -1,16 +1,16 @@
-'use client';
+"use client";
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
-import { useSearchParams } from 'next/navigation';
-import Navbar from '@/components/layout/Navbar';
-import Footer from '@/components/layout/Footer';
-import TicketTermicoModal from '@/components/ui/TicketTermicoModal';
-import { api, type ItemPagoInput, type VentaTicket } from '@/services/api';
-import { useToastStore } from '@/stores/toastStore';
-import { useAuthStore } from '@/stores/authStore';
-import { useSocketCaja } from '@/services/useSocketCaja';
-import Icon from '@/components/ui/Icon';
-import EmptyState from '@/components/ui/EmptyState';
+import { useEffect, useState, useCallback, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
+import TicketTermicoModal from "@/components/ui/TicketTermicoModal";
+import { api, type ItemPagoInput, type VentaTicket } from "@/services/api";
+import { useToastStore } from "@/stores/toastStore";
+import { useAuthStore } from "@/stores/authStore";
+import { useSocketCaja } from "@/services/useSocketCaja";
+import Icon from "@/components/ui/Icon";
+import EmptyState from "@/components/ui/EmptyState";
 
 interface Cuenta {
   cuenta_id: number;
@@ -35,27 +35,45 @@ interface Cuenta {
 }
 
 const METODOS_PAGO_CONFIG = [
-  { id: 'efectivo', label: 'Efectivo', icon: 'solar:banknote-bold', color: 'text-emerald-400' },
-  { id: 'tarjeta', label: 'Tarjeta Crédito/Débito', icon: 'solar:card-bold', color: 'text-blue-400' },
-  { id: 'transferencia', label: 'Transferencia / QR', icon: 'solar:qr-code-bold', color: 'text-purple-400' },
+  {
+    id: "efectivo",
+    label: "Efectivo",
+    icon: "solar:banknote-bold",
+    color: "text-emerald-400",
+  },
+  {
+    id: "tarjeta",
+    label: "Tarjeta Crédito/Débito",
+    icon: "solar:card-bold",
+    color: "text-blue-400",
+  },
+  {
+    id: "transferencia",
+    label: "Transferencia / QR",
+    icon: "solar:qr-code-bold",
+    color: "text-purple-400",
+  },
 ];
 
 export default function CajaPage() {
   const searchParams = useSearchParams();
-  const mesaIdParam = searchParams.get('mesaId');
+  const mesaIdParam = searchParams.get("mesaId");
 
   const [cuentas, setCuentas] = useState<Cuenta[]>([]);
   const [loading, setLoading] = useState(true);
-  const [cuentaSeleccionada, setCuentaSeleccionada] = useState<Cuenta | null>(null);
-  const [filtroMesero, setFiltroMesero] = useState<string>('todos');
+  const [cuentaSeleccionada, setCuentaSeleccionada] = useState<Cuenta | null>(
+    null,
+  );
+  const [filtroMesero, setFiltroMesero] = useState<string>("todos");
 
   const [pagos, setPagos] = useState<ItemPagoInput[]>([
-    { metodo_pago: 'efectivo', monto: 0, efectivo_recibido: 0 },
+    { metodo_pago: "efectivo", monto: 0, efectivo_recibido: 0 },
   ]);
 
   const [procesando, setProcesando] = useState(false);
   const [ticketFinal, setTicketFinal] = useState<VentaTicket | null>(null);
-  const [mostrarConfirmacionPago, setMostrarConfirmacionPago] = useState<Cuenta | null>(null);
+  const [mostrarConfirmacionPago, setMostrarConfirmacionPago] =
+    useState<Cuenta | null>(null);
   const { addToast } = useToastStore();
   const { user } = useAuthStore();
 
@@ -66,7 +84,7 @@ export default function CajaPage() {
     setCuentaSeleccionada({ ...cuenta, items: itemsAgrupados });
     setPagos([
       {
-        metodo_pago: 'efectivo',
+        metodo_pago: "efectivo",
         monto: Number(cuenta.total),
         efectivo_recibido: Number(cuenta.total),
       },
@@ -95,29 +113,33 @@ export default function CajaPage() {
     try {
       const data = await api.getCuentas();
       // Si el usuario autenticado es mesero, solo mostrar cuentas de las mesas que él está atendiendo
-      const cuentasFiltradas = user?.rol === 'mesero'
-        ? data.filter((c: Cuenta) => c.mesero_id === user.id)
-        : data;
+      const cuentasFiltradas =
+        user?.rol === "mesero"
+          ? data.filter((c: Cuenta) => c.mesero_id === user.id)
+          : data;
 
       setCuentas(cuentasFiltradas);
 
       if (mesaIdParam) {
-        const encontrada = cuentasFiltradas.find((c: any) => c.mesa_id === Number(mesaIdParam));
+        const encontrada = cuentasFiltradas.find(
+          (c: any) => c.mesa_id === Number(mesaIdParam),
+        );
         if (encontrada) {
           abrirModalCobro(encontrada);
         } else {
           addToast({
             title: `Mesa #${mesaIdParam}`,
-            description: user?.rol === 'mesero'
-              ? 'Esta mesa no pertenece a tus mesas atendidas o aún no tiene ítems entregados.'
-              : 'No se encontró cuenta con ítems entregados en esta mesa.',
-            type: 'warning',
+            description:
+              user?.rol === "mesero"
+                ? "Esta mesa no pertenece a tus mesas atendidas o aún no tiene ítems entregados."
+                : "No se encontró cuenta con ítems entregados en esta mesa.",
+            type: "warning",
             duration: 4000,
           });
         }
       }
     } catch (err) {
-      console.error('Error al cargar cuentas:', err);
+      console.error("Error al cargar cuentas:", err);
     } finally {
       setLoading(false);
     }
@@ -132,8 +154,8 @@ export default function CajaPage() {
   }, [cuentas]);
 
   const cuentasMostradas = useMemo(() => {
-    if (user?.rol === 'mesero') return cuentas;
-    if (filtroMesero === 'todos') return cuentas;
+    if (user?.rol === "mesero") return cuentas;
+    if (filtroMesero === "todos") return cuentas;
     return cuentas.filter((c) => c.mesero_nombre === filtroMesero);
   }, [cuentas, filtroMesero, user]);
 
@@ -150,19 +172,23 @@ export default function CajaPage() {
     if (!cuentaSeleccionada) return;
 
     // Si solo hay 1 método y cubre el total, dividir automáticamente en 2 partes iguales
-    if (pagos.length === 1 && Math.abs(Number(pagos[0].monto) - totalCuenta) < 0.01) {
+    if (
+      pagos.length === 1 &&
+      Math.abs(Number(pagos[0].monto) - totalCuenta) < 0.01
+    ) {
       const parte1 = Number((totalCuenta / 2).toFixed(2));
       const parte2 = Number((totalCuenta - parte1).toFixed(2));
       setPagos([
         {
           ...pagos[0],
           monto: parte1,
-          efectivo_recibido: pagos[0].metodo_pago === 'efectivo' ? parte1 : undefined,
+          efectivo_recibido:
+            pagos[0].metodo_pago === "efectivo" ? parte1 : undefined,
         },
         {
-          metodo_pago: 'tarjeta',
+          metodo_pago: "tarjeta",
           monto: parte2,
-          referencia: '',
+          referencia: "",
         },
       ]);
       return;
@@ -170,11 +196,14 @@ export default function CajaPage() {
 
     // Si ya hay varios métodos, calcular el saldo restante pendiente de cubrir
     const totalActual = pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0);
-    const restante = Math.max(0, Number((totalCuenta - totalActual).toFixed(2)));
+    const restante = Math.max(
+      0,
+      Number((totalCuenta - totalActual).toFixed(2)),
+    );
 
     setPagos([
       ...pagos,
-      { metodo_pago: 'tarjeta', monto: restante, referencia: '' },
+      { metodo_pago: "tarjeta", monto: restante, referencia: "" },
     ]);
   };
 
@@ -188,13 +217,16 @@ export default function CajaPage() {
 
     const nuevos: ItemPagoInput[] = [];
     for (let i = 0; i < n; i++) {
-      const montoParte = Number((base + (i === 0 ? centavosRestantes : 0)).toFixed(2));
-      const metodoActual = pagos[i]?.metodo_pago || (i === 0 ? 'efectivo' : 'tarjeta');
+      const montoParte = Number(
+        (base + (i === 0 ? centavosRestantes : 0)).toFixed(2),
+      );
+      const metodoActual =
+        pagos[i]?.metodo_pago || (i === 0 ? "efectivo" : "tarjeta");
       nuevos.push({
         metodo_pago: metodoActual,
         monto: montoParte,
-        efectivo_recibido: metodoActual === 'efectivo' ? montoParte : undefined,
-        referencia: pagos[i]?.referencia || '',
+        efectivo_recibido: metodoActual === "efectivo" ? montoParte : undefined,
+        referencia: pagos[i]?.referencia || "",
       });
     }
     setPagos(nuevos);
@@ -202,9 +234,12 @@ export default function CajaPage() {
 
   const ajustarAlRestante = (index: number) => {
     if (!cuentaSeleccionada) return;
-    const otrosTotal = pagos.reduce((sum, p, i) => (i === index ? sum : sum + Number(p.monto || 0)), 0);
+    const otrosTotal = pagos.reduce(
+      (sum, p, i) => (i === index ? sum : sum + Number(p.monto || 0)),
+      0,
+    );
     const restante = Math.max(0, Number((totalCuenta - otrosTotal).toFixed(2)));
-    actualizarPago(index, 'monto', restante);
+    actualizarPago(index, "monto", restante);
   };
 
   const eliminarMetodoPago = (index: number) => {
@@ -212,26 +247,34 @@ export default function CajaPage() {
     const nuevos = pagos.filter((_, i) => i !== index);
     if (nuevos.length === 1) {
       nuevos[0].monto = totalCuenta;
-      if (nuevos[0].metodo_pago === 'efectivo') {
+      if (nuevos[0].metodo_pago === "efectivo") {
         nuevos[0].efectivo_recibido = totalCuenta;
       }
     }
     setPagos(nuevos);
   };
 
-  const actualizarPago = (index: number, campo: keyof ItemPagoInput, valor: any) => {
+  const actualizarPago = (
+    index: number,
+    campo: keyof ItemPagoInput,
+    valor: any,
+  ) => {
     const nuevos = [...pagos];
     const prevMonto = nuevos[index].monto;
     nuevos[index] = { ...nuevos[index], [campo]: valor };
 
-    if (campo === 'metodo_pago' && valor === 'efectivo') {
+    if (campo === "metodo_pago" && valor === "efectivo") {
       nuevos[index].efectivo_recibido = nuevos[index].monto;
     }
 
-    if (campo === 'monto' && nuevos[index].metodo_pago === 'efectivo') {
-      const numValor = typeof valor === 'number' ? valor : parseFloat(valor) || 0;
+    if (campo === "monto" && nuevos[index].metodo_pago === "efectivo") {
+      const numValor =
+        typeof valor === "number" ? valor : parseFloat(valor) || 0;
       const efectivoRecibido = Number(nuevos[index].efectivo_recibido || 0);
-      if (efectivoRecibido === Number(prevMonto) || efectivoRecibido < numValor) {
+      if (
+        efectivoRecibido === Number(prevMonto) ||
+        efectivoRecibido < numValor
+      ) {
         nuevos[index].efectivo_recibido = numValor;
       }
     }
@@ -239,7 +282,9 @@ export default function CajaPage() {
     setPagos(nuevos);
   };
 
-  const totalAbonado = Number(pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0).toFixed(2));
+  const totalAbonado = Number(
+    pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0).toFixed(2),
+  );
   const totalCuenta = Number(Number(cuentaSeleccionada?.total || 0).toFixed(2));
   const diferencia = Number((totalAbonado - totalCuenta).toFixed(2));
   const montoCubiertoExacto = Math.abs(diferencia) < 0.01;
@@ -247,7 +292,7 @@ export default function CajaPage() {
   const esFaltante = diferencia < -0.01;
 
   const cambio = pagos.reduce((sum, p) => {
-    if (p.metodo_pago === 'efectivo') {
+    if (p.metodo_pago === "efectivo") {
       const rec = Number(p.efectivo_recibido || 0);
       const mon = Number(p.monto || 0);
       return sum + Math.max(0, rec - mon);
@@ -255,7 +300,8 @@ export default function CajaPage() {
     return sum;
   }, 0);
 
-  const pagosValidos = montoCubiertoExacto && pagos.every((p) => Number(p.monto) > 0);
+  const pagosValidos =
+    montoCubiertoExacto && pagos.every((p) => Number(p.monto) > 0);
 
   const handleCobrar = async () => {
     if (!cuentaSeleccionada) return;
@@ -265,14 +311,16 @@ export default function CajaPage() {
 
     try {
       // Refresh account state before processing to avoid stale state
-      const cuentaActualizada = await api.getCuentaById(cuentaSeleccionada.cuenta_id);
+      const cuentaActualizada = await api.getCuentaById(
+        cuentaSeleccionada.cuenta_id,
+      );
 
       // Check if account is already processed
-      if (cuentaActualizada.estado === 'pagada') {
+      if (cuentaActualizada.estado === "pagada") {
         addToast({
-          title: 'Cuenta ya liquidada',
-          description: 'Esta cuenta ya ha sido liquidada previamente.',
-          type: 'warning',
+          title: "Cuenta ya liquidada",
+          description: "Esta cuenta ya ha sido liquidada previamente.",
+          type: "warning",
           duration: 4000,
         });
         cargarCuentas();
@@ -281,11 +329,16 @@ export default function CajaPage() {
       }
 
       // Validar que el total no haya cambiado (race condition protection)
-      if (Math.abs(Number(cuentaActualizada.total) - Number(cuentaSeleccionada.total)) > 0.01) {
+      if (
+        Math.abs(
+          Number(cuentaActualizada.total) - Number(cuentaSeleccionada.total),
+        ) > 0.01
+      ) {
         addToast({
-          title: 'Cuenta modificada',
-          description: 'El total de la cuenta ha cambiado. Recargando información...',
-          type: 'warning',
+          title: "Cuenta modificada",
+          description:
+            "El total de la cuenta ha cambiado. Recargando información...",
+          type: "warning",
           duration: 4000,
         });
         cargarCuentas();
@@ -294,18 +347,22 @@ export default function CajaPage() {
       }
 
       // If account is pending confirmation (mesero already charged), cajero confirms it
-      if (cuentaActualizada.estado === 'pendiente_confirmacion') {
+      if (cuentaActualizada.estado === "pendiente_confirmacion") {
         await api.confirmarPago(cuentaSeleccionada.cuenta_id);
 
         // Update mesa to available
         try {
-          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, 'disponible');
+          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, "disponible");
         } catch (err) {
-          console.error('Error al actualizar estado de mesa después de pago:', err);
+          console.error(
+            "Error al actualizar estado de mesa después de pago:",
+            err,
+          );
           addToast({
-            title: 'Advertencia',
-            description: 'Pago procesado pero error al liberar mesa. Contacte a soporte.',
-            type: 'warning',
+            title: "Advertencia",
+            description:
+              "Pago procesado pero error al liberar mesa. Contacte a soporte.",
+            type: "warning",
             duration: 5000,
           });
         }
@@ -313,33 +370,41 @@ export default function CajaPage() {
         addToast({
           title: `¡Pago Confirmado! ✅`,
           description: `Mesa #${cuentaSeleccionada.mesa_numero} liquidada ($${totalCuenta.toFixed(2)})`,
-          type: 'success',
+          type: "success",
           duration: 5000,
         });
 
         setTicketFinal({
           id: cuentaSeleccionada.cuenta_id,
-          folio: `TKT-${String(cuentaSeleccionada.cuenta_id).padStart(5, '0')}`,
+          folio: `TKT-${String(cuentaSeleccionada.cuenta_id).padStart(5, "0")}`,
           mesa_id: cuentaSeleccionada.mesa_id,
           mesa_numero: cuentaSeleccionada.mesa_numero,
-          pedido_ids: cuentaSeleccionada.pedido_ids || '',
-          subtotal: Number(cuentaSeleccionada.subtotal || cuentaSeleccionada.total),
+          pedido_ids: cuentaSeleccionada.pedido_ids || "",
+          subtotal: Number(
+            cuentaSeleccionada.subtotal || cuentaSeleccionada.total,
+          ),
           descuento: Number(cuentaSeleccionada.descuento || 0),
           total: Number(cuentaSeleccionada.total),
-          estado: 'pagada',
+          estado: "pagada",
           fecha_apertura: new Date().toISOString(),
           fecha_cierre: new Date().toISOString(),
-          mesero_nombre: cuentaSeleccionada.mesero_nombre || 'Mesero',
-          cajero_nombre: user?.nombre || 'Cajero',
+          mesero_nombre: cuentaSeleccionada.mesero_nombre || "Mesero",
+          cajero_nombre: user?.nombre || "Cajero",
           pagos: pagos.map((p, idx) => ({
             id: idx + 1,
             cuenta_id: cuentaSeleccionada.cuenta_id,
             cajero_id: user?.id || 1,
-            cajero_nombre: user?.nombre || 'Cajero',
+            cajero_nombre: user?.nombre || "Cajero",
             metodo_pago: p.metodo_pago,
             monto: Number(p.monto),
             efectivo_recibido: Number(p.efectivo_recibido || p.monto),
-            cambio: p.metodo_pago === 'efectivo' ? Math.max(0, Number(p.efectivo_recibido || 0) - Number(p.monto)) : 0,
+            cambio:
+              p.metodo_pago === "efectivo"
+                ? Math.max(
+                    0,
+                    Number(p.efectivo_recibido || 0) - Number(p.monto),
+                  )
+                : 0,
             referencia: p.referencia || null,
             fecha_pago: new Date().toISOString(),
           })),
@@ -359,14 +424,18 @@ export default function CajaPage() {
         return;
       }
 
-      if (user?.rol === 'mesero') {
+      if (user?.rol === "mesero") {
         // Mesero: procesar pago pendiente de confirmación para la cuenta
-        await api.procesarPagoPendiente(cuentaSeleccionada.cuenta_id, pagos, idempotencyKey);
+        await api.procesarPagoPendiente(
+          cuentaSeleccionada.cuenta_id,
+          pagos,
+          idempotencyKey,
+        );
 
         addToast({
-          title: `¡Pago Procesado! 💰`,
+          title: `¡Pago Procesado!`,
           description: `Por favor entregue $${totalCuenta.toFixed(2)} a caja para confirmar la transacción`,
-          type: 'success',
+          type: "success",
           duration: 6000,
         });
 
@@ -374,51 +443,67 @@ export default function CajaPage() {
         cargarCuentas();
       } else {
         // Cajero: procesar pago directo para la cuenta completa
-        await api.procesarPago(cuentaSeleccionada.cuenta_id, pagos, idempotencyKey);
+        await api.procesarPago(
+          cuentaSeleccionada.cuenta_id,
+          pagos,
+          idempotencyKey,
+        );
 
         // Update mesa to available after successful payment
         try {
-          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, 'disponible');
+          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, "disponible");
         } catch (err) {
-          console.error('Error al actualizar estado de mesa después de pago:', err);
+          console.error(
+            "Error al actualizar estado de mesa después de pago:",
+            err,
+          );
           addToast({
-            title: 'Advertencia',
-            description: 'Pago procesado pero error al liberar mesa. Contacte a soporte.',
-            type: 'warning',
+            title: "Advertencia",
+            description:
+              "Pago procesado pero error al liberar mesa. Contacte a soporte.",
+            type: "warning",
             duration: 5000,
           });
         }
 
         addToast({
-          title: `¡Cobro Exitoso! 💳`,
+          title: `¡Cobro Exitoso!`,
           description: `Mesa #${cuentaSeleccionada.mesa_numero} liquidada ($${totalCuenta.toFixed(2)}) y libre para nuevos clientes`,
-          type: 'success',
+          type: "success",
           duration: 5000,
         });
 
         setTicketFinal({
           id: cuentaSeleccionada.cuenta_id,
-          folio: `TKT-${String(cuentaSeleccionada.cuenta_id).padStart(5, '0')}`,
+          folio: `TKT-${String(cuentaSeleccionada.cuenta_id).padStart(5, "0")}`,
           mesa_id: cuentaSeleccionada.mesa_id,
           mesa_numero: cuentaSeleccionada.mesa_numero,
-          pedido_ids: cuentaSeleccionada.pedido_ids || '',
-          subtotal: Number(cuentaSeleccionada.subtotal || cuentaSeleccionada.total),
+          pedido_ids: cuentaSeleccionada.pedido_ids || "",
+          subtotal: Number(
+            cuentaSeleccionada.subtotal || cuentaSeleccionada.total,
+          ),
           descuento: Number(cuentaSeleccionada.descuento || 0),
           total: Number(cuentaSeleccionada.total),
-          estado: 'pagada',
+          estado: "pagada",
           fecha_apertura: new Date().toISOString(),
           fecha_cierre: new Date().toISOString(),
-          mesero_nombre: cuentaSeleccionada.mesero_nombre || 'Mesero',
-          cajero_nombre: user?.nombre || 'Cajero',
+          mesero_nombre: cuentaSeleccionada.mesero_nombre || "Mesero",
+          cajero_nombre: user?.nombre || "Cajero",
           pagos: pagos.map((p, idx) => ({
             id: idx + 1,
             cuenta_id: cuentaSeleccionada.cuenta_id,
             cajero_id: user?.id || 1,
-            cajero_nombre: user?.nombre || 'Cajero',
+            cajero_nombre: user?.nombre || "Cajero",
             metodo_pago: p.metodo_pago,
             monto: Number(p.monto),
             efectivo_recibido: Number(p.efectivo_recibido || p.monto),
-            cambio: p.metodo_pago === 'efectivo' ? Math.max(0, Number(p.efectivo_recibido || 0) - Number(p.monto)) : 0,
+            cambio:
+              p.metodo_pago === "efectivo"
+                ? Math.max(
+                    0,
+                    Number(p.efectivo_recibido || 0) - Number(p.monto),
+                  )
+                : 0,
             referencia: p.referencia || null,
             fecha_pago: new Date().toISOString(),
           })),
@@ -438,17 +523,20 @@ export default function CajaPage() {
       }
     } catch (err: any) {
       // If error is about account already processed, refresh and notify
-      if (err.message?.includes('ya está siendo procesada') || err.message?.includes('ya ha sido liquidada')) {
+      if (
+        err.message?.includes("ya está siendo procesada") ||
+        err.message?.includes("ya ha sido liquidada")
+      ) {
         addToast({
-          title: 'Estado actualizado',
-          description: 'La cuenta ya ha sido procesada. Actualizando lista...',
-          type: 'info',
+          title: "Estado actualizado",
+          description: "La cuenta ya ha sido procesada. Actualizando lista...",
+          type: "info",
           duration: 3000,
         });
         cargarCuentas();
         setCuentaSeleccionada(null);
       } else {
-        alert(err.message || 'Error al procesar cobro');
+        alert(err.message || "Error al procesar cobro");
       }
     } finally {
       setProcesando(false);
@@ -471,13 +559,17 @@ export default function CajaPage() {
 
       // Actualizar estado de la mesa
       try {
-        await api.updateEstadoMesa(cuenta.mesa_id, 'disponible');
+        await api.updateEstadoMesa(cuenta.mesa_id, "disponible");
       } catch (err) {
-        console.error('Error al actualizar estado de mesa después de confirmar pago:', err);
+        console.error(
+          "Error al actualizar estado de mesa después de confirmar pago:",
+          err,
+        );
         addToast({
-          title: 'Advertencia',
-          description: 'Pago confirmado pero error al liberar mesa. Contacte a soporte.',
-          type: 'warning',
+          title: "Advertencia",
+          description:
+            "Pago confirmado pero error al liberar mesa. Contacte a soporte.",
+          type: "warning",
           duration: 5000,
         });
       }
@@ -485,24 +577,24 @@ export default function CajaPage() {
       addToast({
         title: `¡Pago Confirmado! ✅`,
         description: `Mesa #${cuenta.mesa_numero} liquidada exitosamente`,
-        type: 'success',
+        type: "success",
         duration: 4000,
       });
 
       setTicketFinal({
         id: cuenta.cuenta_id,
-        folio: `TKT-${String(cuenta.cuenta_id).padStart(5, '0')}`,
+        folio: `TKT-${String(cuenta.cuenta_id).padStart(5, "0")}`,
         mesa_id: cuenta.mesa_id,
         mesa_numero: cuenta.mesa_numero,
-        pedido_ids: cuenta.pedido_ids || '',
+        pedido_ids: cuenta.pedido_ids || "",
         subtotal: Number(cuenta.subtotal || cuenta.total),
         descuento: Number(cuenta.descuento || 0),
         total: Number(cuenta.total),
-        estado: 'pagada',
+        estado: "pagada",
         fecha_apertura: new Date().toISOString(),
         fecha_cierre: new Date().toISOString(),
-        mesero_nombre: cuenta.mesero_nombre || 'Mesero',
-        cajero_nombre: user?.nombre || 'Cajero',
+        mesero_nombre: cuenta.mesero_nombre || "Mesero",
+        cajero_nombre: user?.nombre || "Cajero",
         pagos: [],
         items: (cuenta.items || []).map((it) => ({
           id: it.id,
@@ -517,7 +609,7 @@ export default function CajaPage() {
       });
       cargarCuentas();
     } catch (err: any) {
-      alert(err.message || 'Error al confirmar pago');
+      alert(err.message || "Error al confirmar pago");
     } finally {
       setProcesando(false);
     }
@@ -527,93 +619,123 @@ export default function CajaPage() {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-3 md:px-4 lg:px-6 py-2 sm:py-3 md:py-4 lg:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto relative">
+   <main
+  className={`mx-auto flex w-full flex-1 overflow-y-auto relative p-3 sm:p-4 lg:px-6 lg:pt-2 ${
+    !loading && cuentasMostradas.length === 0
+      ? "pb-14"
+      : "max-w-7xl flex-col space-y-3 pb-32 sm:pb-36 lg:space-y-1.5 lg:pb-28"
+  }`}
+>
         {/* Cabecera de Caja */}
         {!loading && cuentasMostradas.length === 0 ? null : (
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-3 md:gap-4 mb-2 sm:mb-3 md:mb-6">
-          <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-              <Icon icon="solar:cash-out-bold" className="w-4 h-4 sm:w-5 sm:h-5 md:w-7 md:h-7" />
+            <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                <Icon
+                  icon="solar:cash-out-bold"
+                  className="w-4 h-4 sm:w-5 sm:h-5 md:w-7 md:h-7"
+                />
+              </div>
+              <div>
+                <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-black tracking-tight text-white font-display flex items-center gap-1 sm:gap-2 flex-wrap">
+                  <span>Caja</span>
+                  <span className="text-[9px] sm:text-[10px] md:text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 sm:px-2 md:px-2.5 py-0.5 rounded-full font-extrabold">
+                    {user?.rol === "mesero"
+                      ? `Mis Cuentas: ${cuentasMostradas.length}`
+                      : `Cuentas: ${cuentasMostradas.length}`}
+                  </span>
+                </h1>
+                <p className="text-[9px] sm:text-[10px] md:text-xs text-slate-400 font-medium">
+                  {user?.rol === "mesero"
+                    ? "Cuentas de las mesas que tú estás atendiendo"
+                    : "Cobro y liquidación de cuentas"}
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-black tracking-tight text-white font-display flex items-center gap-1 sm:gap-2 flex-wrap">
-                <span>Caja</span>
-                <span className="text-[9px] sm:text-[10px] md:text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 sm:px-2 md:px-2.5 py-0.5 rounded-full font-extrabold">
-                  {user?.rol === 'mesero' ? `Mis Cuentas: ${cuentasMostradas.length}` : `Cuentas: ${cuentasMostradas.length}`}
-                </span>
-              </h1>
-              <p className="text-[9px] sm:text-[10px] md:text-xs text-slate-400 font-medium">
-                {user?.rol === 'mesero'
-                  ? 'Cuentas de las mesas que tú estás atendiendo'
-                  : 'Cobro y liquidación de cuentas'}
-              </p>
-            </div>
-          </div>
 
-          {/* Filtro por mesero para Administradores y Cajeros */}
-          {user?.rol !== 'mesero' && meserosDisponibles.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800">
-              <span className="text-[10px] font-bold text-slate-400 px-1.5 flex items-center gap-1">
-                <Icon icon="solar:user-id-bold" className="w-3 h-3 text-purple-400" />
-                Mesero:
-              </span>
-              <button
-                onClick={() => setFiltroMesero('todos')}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all ${
-                  filtroMesero === 'todos'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
-              >
-                Todos
-              </button>
-              {meserosDisponibles.map((m) => (
+            {/* Filtro por mesero para Administradores y Cajeros */}
+            {user?.rol !== "mesero" && meserosDisponibles.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800">
+                <span className="text-[10px] font-bold text-slate-400 px-1.5 flex items-center gap-1">
+                  <Icon
+                    icon="solar:user-id-bold"
+                    className="w-3 h-3 text-purple-400"
+                  />
+                  Mesero:
+                </span>
                 <button
-                  key={m}
-                  onClick={() => setFiltroMesero(m)}
+                  onClick={() => setFiltroMesero("todos")}
                   className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all ${
-                    filtroMesero === m
-                      ? 'bg-purple-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    filtroMesero === "todos"
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "text-slate-400 hover:text-white hover:bg-slate-800"
                   }`}
                 >
-                  {m}
+                  Todos
                 </button>
-              ))}
-            </div>
-          )}
-        </div>
+                {meserosDisponibles.map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setFiltroMesero(m)}
+                    className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all ${
+                      filtroMesero === m
+                        ? "bg-purple-600 text-white shadow-sm"
+                        : "text-slate-400 hover:text-white hover:bg-slate-800"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Grid de Cuentas Abiertas */}
         {loading ? (
           <div className="text-center py-16 sm:py-24">
             <div className="inline-block animate-spin rounded-full h-10 w-10 sm:h-12 sm:w-12 border-b-2 border-emerald-500"></div>
-            <p className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-slate-400">Consultando terminal de cuentas...</p>
+            <p className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-slate-400">
+              Consultando terminal de cuentas...
+            </p>
           </div>
         ) : cuentasMostradas.length === 0 ? (
           <EmptyState
-            title={user?.rol === 'mesero' ? 'No tienes cuentas pendientes' : 'No hay cuentas pendientes'}
-            description={user?.rol === 'mesero'
-              ? 'Solo se muestran las cuentas de las mesas que tú estás atendiendo una vez que tienen platillos entregados.'
-              : 'Todas las mesas están al día o no tienen comanda activa generada.'}
+            title={
+              user?.rol === "mesero"
+                ? "No tienes cuentas pendientes"
+                : "No hay cuentas pendientes"
+            }
+            description={
+              user?.rol === "mesero"
+                ? "Solo se muestran las cuentas de las mesas que tú estás atendiendo una vez que tienen platillos entregados."
+                : "Todas las mesas están al día o no tienen comanda activa generada."
+            }
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-5">
             {cuentasMostradas.map((c) => {
-              const esPendienteConfirmacion = c.estado === 'pendiente_confirmacion';
-              const mostrarBotonProcesar = user?.rol === 'mesero' && !esPendienteConfirmacion;
-              const mostrarBotonConfirmar = (user?.rol === 'cajero' || user?.rol === 'administrador') && esPendienteConfirmacion;
-              const mostrarBotonCobrarDirecto = (user?.rol === 'cajero' || user?.rol === 'administrador') && !esPendienteConfirmacion;
-              const numeroPedidos = c.pedido_ids ? c.pedido_ids.split(',').length : 1;
+              const esPendienteConfirmacion =
+                c.estado === "pendiente_confirmacion";
+              const mostrarBotonProcesar =
+                user?.rol === "mesero" && !esPendienteConfirmacion;
+              const mostrarBotonConfirmar =
+                (user?.rol === "cajero" || user?.rol === "administrador") &&
+                esPendienteConfirmacion;
+              const mostrarBotonCobrarDirecto =
+                (user?.rol === "cajero" || user?.rol === "administrador") &&
+                !esPendienteConfirmacion;
+              const numeroPedidos = c.pedido_ids
+                ? c.pedido_ids.split(",").length
+                : 1;
 
               return (
                 <div
                   key={c.cuenta_id}
                   className={`bg-slate-900/90 border rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-xl flex flex-col justify-between backdrop-blur-md transition-all group ${
                     esPendienteConfirmacion
-                      ? 'border-amber-500/50 hover:border-amber-400/60'
-                      : 'border-slate-800 hover:border-emerald-500/40'
+                      ? "border-amber-500/50 hover:border-amber-400/60"
+                      : "border-slate-800 hover:border-emerald-500/40"
                   }`}
                 >
                   <div>
@@ -623,26 +745,38 @@ export default function CajaPage() {
                           Mesa #{c.mesa_numero}
                         </span>
                         <span className="text-[9px] sm:text-[10px] text-slate-400 font-mono font-bold bg-slate-950 px-1.5 sm:px-2 py-0.5 rounded-lg border border-slate-800">
-                          {numeroPedidos > 1 ? `${numeroPedidos} pedidos` : '1 pedido'}
+                          {numeroPedidos > 1
+                            ? `${numeroPedidos} pedidos`
+                            : "1 pedido"}
                         </span>
                       </div>
 
                       <span
                         className={`text-[9px] sm:text-[10px] font-extrabold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border flex items-center gap-0.5 sm:gap-1 ${
-                          c.estado === 'pre_cuenta'
-                            ? 'bg-yellow-950/40 text-yellow-300 border-yellow-800/60'
+                          c.estado === "pre_cuenta"
+                            ? "bg-yellow-950/40 text-yellow-300 border-yellow-800/60"
                             : esPendienteConfirmacion
-                            ? 'bg-amber-950/40 text-amber-300 border-amber-800/60'
-                            : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60'
+                              ? "bg-amber-950/40 text-amber-300 border-amber-800/60"
+                              : "bg-emerald-950/40 text-emerald-300 border-emerald-800/60"
                         }`}
                       >
-
-                                              <Icon icon="solar:clock-circle-bold" className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                        <Icon
+                          icon="solar:clock-circle-bold"
+                          className="w-3 h-3 sm:w-3.5 sm:h-3.5"
+                        />
                         <span className="hidden sm:inline">
-                          {c.estado === 'pre_cuenta' ? 'Pre-Cuenta' : esPendienteConfirmacion ? '⏳ Esperando Caja' : ' Listo para Cobrar'}
+                          {c.estado === "pre_cuenta"
+                            ? "Pre-Cuenta"
+                            : esPendienteConfirmacion
+                              ? "⏳ Esperando Caja"
+                              : " Listo para Cobrar"}
                         </span>
                         <span className="sm:hidden">
-                          {c.estado === 'pre_cuenta' ? 'Pre' : esPendienteConfirmacion ? '⏳' : '✅'}
+                          {c.estado === "pre_cuenta"
+                            ? "Pre"
+                            : esPendienteConfirmacion
+                              ? "⏳"
+                              : "✅"}
                         </span>
                       </span>
                     </div>
@@ -651,11 +785,16 @@ export default function CajaPage() {
                     {c.mesero_nombre && (
                       <div className="mb-2 px-2.5 py-1.5 bg-slate-950/70 border border-slate-800/80 rounded-xl flex items-center justify-between text-xs">
                         <span className="flex items-center gap-1.5 text-slate-300">
-                          <Icon icon="solar:user-id-bold" className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                          <Icon
+                            icon="solar:user-id-bold"
+                            className="w-3.5 h-3.5 text-purple-400 shrink-0"
+                          />
                           <span>Mesero:</span>
-                          <strong className="text-white font-bold">{c.mesero_nombre}</strong>
+                          <strong className="text-white font-bold">
+                            {c.mesero_nombre}
+                          </strong>
                         </span>
-                        {user?.rol === 'mesero' && (
+                        {user?.rol === "mesero" && (
                           <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                             Atiendes tú
                           </span>
@@ -664,44 +803,60 @@ export default function CajaPage() {
                     )}
 
                     {/* Desglose de platillos en la tarjeta de Caja */}
-                    {c.items && c.items.length > 0 && (() => {
-                      const entregados = c.items.filter((it: any) => it.estado_item === 'entregado');
-                      if (entregados.length === 0) return null;
+                    {c.items &&
+                      c.items.length > 0 &&
+                      (() => {
+                        const entregados = c.items.filter(
+                          (it: any) => it.estado_item === "entregado",
+                        );
+                        if (entregados.length === 0) return null;
 
-                      // Agrupar items repetidos
-                      const itemsAgrupados = agruparItemsRepetidos(entregados);
+                        // Agrupar items repetidos
+                        const itemsAgrupados =
+                          agruparItemsRepetidos(entregados);
 
-                      return (
-                        <div className="my-1.5 sm:my-2 p-2 sm:p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-xl sm:rounded-2xl">
-                          <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-black uppercase text-slate-400 pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800">
-                            <span className="flex items-center gap-0.5 sm:gap-1">
-                              Entregados: {itemsAgrupados.length}
-                            </span>
-                            <span className="font-mono text-emerald-400 font-bold">${Number(c.subtotal).toFixed(2)}</span>
-                          </div>
-                          <div className="max-h-20 sm:max-h-28 overflow-y-auto space-y-1 sm:space-y-1.5 scrollbar-thin pr-0.5 sm:pr-1">
-                            {itemsAgrupados.map((it: any, index: number) => (
-                              <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.75rem_minmax(0,1fr)_6rem] items-center text-[10px] sm:text-xs gap-2 sm:gap-3">
-                                <span className="w-8 sm:w-11 text-center font-black text-white bg-slate-800 px-1 sm:px-1.5 py-0.5 sm:py-1 rounded text-[9px] sm:text-[10px] font-display">
+                        return (
+                          <div className="my-1.5 sm:my-2 p-2 sm:p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-xl sm:rounded-2xl">
+                            <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-black uppercase text-slate-400 pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800">
+                              <span className="flex items-center gap-0.5 sm:gap-1">
+                                Entregados: {itemsAgrupados.length}
+                              </span>
+                              <span className="font-mono text-emerald-400 font-bold">
+                                ${Number(c.subtotal).toFixed(2)}
+                              </span>
+                            </div>
+                            <div className="max-h-20 sm:max-h-28 overflow-y-auto space-y-1 sm:space-y-1.5 scrollbar-thin pr-0.5 sm:pr-1">
+                              {itemsAgrupados.map((it: any, index: number) => (
+                                <div
+                                  key={`${it.producto_nombre}-${index}`}
+                                  className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.75rem_minmax(0,1fr)_6rem] items-center text-[10px] sm:text-xs gap-2 sm:gap-3"
+                                >
+                                  <span className="w-8 sm:w-11 text-center font-black text-white bg-slate-800 px-1 sm:px-1.5 py-0.5 sm:py-1 rounded text-[9px] sm:text-[10px] font-display">
                                     {it.cantidad}x
-                                </span>
-                                <span className="text-slate-200 truncate text-[10px] sm:text-xs">{it.producto_nombre}</span>
-                                <div className="text-right min-w-0">
-                                  {it.cantidad > 1 && (
-                                    <span className="text-[8px] sm:text-[9px] text-slate-500 font-mono block">
-                                      ${Number(it.precio_unitario).toFixed(2)} c/u
-                                    </span>
-                                  )}
-                                  <span className="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">
-                                    ${(it.cantidad * it.precio_unitario).toFixed(2)}
                                   </span>
+                                  <span className="text-slate-200 truncate text-[10px] sm:text-xs">
+                                    {it.producto_nombre}
+                                  </span>
+                                  <div className="text-right min-w-0">
+                                    {it.cantidad > 1 && (
+                                      <span className="text-[8px] sm:text-[9px] text-slate-500 font-mono block">
+                                        ${Number(it.precio_unitario).toFixed(2)}{" "}
+                                        c/u
+                                      </span>
+                                    )}
+                                    <span className="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">
+                                      $
+                                      {(
+                                        it.cantidad * it.precio_unitario
+                                      ).toFixed(2)}
+                                    </span>
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })()}
+                        );
+                      })()}
 
                     {/* Desglose Económico */}
                     <div className="space-y-0.5 sm:space-y-1 py-1.5 sm:py-2 text-[10px] sm:text-xs border-y border-slate-800/80 my-2 sm:my-3">
@@ -733,7 +888,10 @@ export default function CajaPage() {
                       onClick={() => abrirModalCobro(c)}
                       className="w-full py-2 sm:py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-xl sm:rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm transition-all duration-200 cursor-pointer"
                     >
-                      <Icon icon="solar:card-transfer-bold" className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <Icon
+                        icon="solar:card-transfer-bold"
+                        className="w-4 h-4 sm:w-5 sm:h-5"
+                      />
                       <span>Procesar Cobro</span>
                     </button>
                   )}
@@ -744,8 +902,13 @@ export default function CajaPage() {
                       disabled={procesando}
                       className="w-full py-2 sm:py-3 bg-linear-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-xl sm:rounded-2xl shadow-lg shadow-amber-600/30 flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm transition-all duration-200 cursor-pointer"
                     >
-                      <Icon icon="solar:check-circle-bold" className="w-4 h-4 sm:w-5 sm:h-5" />
-                      <span>{procesando ? 'Confirmando...' : 'Confirmar Pago'}</span>
+                      <Icon
+                        icon="solar:check-circle-bold"
+                        className="w-4 h-4 sm:w-5 sm:h-5"
+                      />
+                      <span>
+                        {procesando ? "Confirmando..." : "Confirmar Pago"}
+                      </span>
                     </button>
                   )}
 
@@ -754,7 +917,10 @@ export default function CajaPage() {
                       onClick={() => abrirModalCobro(c)}
                       className="w-full py-2 sm:py-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-xl sm:rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm transition-all duration-200 cursor-pointer"
                     >
-                      <Icon icon="solar:card-transfer-bold" className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <Icon
+                        icon="solar:card-transfer-bold"
+                        className="w-4 h-4 sm:w-5 sm:h-5"
+                      />
                       <span>Cobrar Directo</span>
                     </button>
                   )}
@@ -775,65 +941,83 @@ export default function CajaPage() {
                   Cobrar Mesa #{cuentaSeleccionada.mesa_numero}
                 </h3>
                 <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
-                  Total: <strong className="text-emerald-400 font-display text-[10px] sm:text-xs">${totalCuenta.toFixed(2)}</strong>
+                  Total:{" "}
+                  <strong className="text-emerald-400 font-display text-[10px] sm:text-xs">
+                    ${totalCuenta.toFixed(2)}
+                  </strong>
                 </p>
               </div>
               <button
                 onClick={() => setCuentaSeleccionada(null)}
                 className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition"
               >
-                <Icon icon="solar:close-circle-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <Icon
+                  icon="solar:close-circle-bold"
+                  className="w-3.5 h-3.5 sm:w-4 sm:h-4"
+                />
               </button>
             </div>
 
             {/* Desglose Detallado de Productos Consumidos */}
-            {cuentaSeleccionada.items && cuentaSeleccionada.items.length > 0 && (
-              <div className="mb-2 sm:mb-3 p-2 sm:p-2.5 bg-slate-950/80 border border-slate-800 rounded-lg sm:rounded-xl shadow-inner">
-                <div className="flex items-center justify-between pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800/80">
-                  <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-0.5 sm:gap-1">
-                    <Icon icon="solar:bill-list-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
-                    {cuentaSeleccionada.items.length} productos
-                  </span>
-                  <span className="text-[8px] sm:text-[9px] text-slate-400 font-mono">
-                    ${Number(cuentaSeleccionada.subtotal).toFixed(2)}
-                  </span>
-                </div>
+            {cuentaSeleccionada.items &&
+              cuentaSeleccionada.items.length > 0 && (
+                <div className="mb-2 sm:mb-3 p-2 sm:p-2.5 bg-slate-950/80 border border-slate-800 rounded-lg sm:rounded-xl shadow-inner">
+                  <div className="flex items-center justify-between pb-1 sm:pb-1.5 mb-1 sm:mb-1.5 border-b border-slate-800/80">
+                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-0.5 sm:gap-1">
+                      <Icon
+                        icon="solar:bill-list-bold"
+                        className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400"
+                      />
+                      {cuentaSeleccionada.items.length} productos
+                    </span>
+                    <span className="text-[8px] sm:text-[9px] text-slate-400 font-mono">
+                      ${Number(cuentaSeleccionada.subtotal).toFixed(2)}
+                    </span>
+                  </div>
 
-                <div className="space-y-1 sm:space-y-1.5">
-                  {cuentaSeleccionada.items.map((it: any, index: number) => (
-                    <div key={`${it.producto_nombre}-${index}`} className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_5rem] items-center text-[9px] sm:text-[10px] gap-1.5 sm:gap-2 pb-0.5 sm:pb-1 border-b border-slate-900 last:border-0">
-                      <span className="w-8 sm:w-10 text-center font-black text-white bg-slate-800 px-0.5 sm:px-1 py-0.5 rounded text-[8px] sm:text-[9px] font-display">
-                            {it.cantidad}x
-                      </span>
-                      <div className="min-w-0">
-                        <span className="font-bold text-slate-100 truncate block text-[9px] sm:text-[10px]">{it.producto_nombre}</span>
-                        {it.observaciones && (
-                          <p className="text-[7px] sm:text-[8px] text-amber-300/90 mt-0 truncate italic">
-                            {it.observaciones}
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-right min-w-0 font-mono">
-                        <div className="font-bold text-emerald-300 text-[9px] sm:text-[10px]">
-                          ${(it.cantidad * it.precio_unitario).toFixed(2)}
+                  <div className="space-y-1 sm:space-y-1.5">
+                    {cuentaSeleccionada.items.map((it: any, index: number) => (
+                      <div
+                        key={`${it.producto_nombre}-${index}`}
+                        className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_5rem] items-center text-[9px] sm:text-[10px] gap-1.5 sm:gap-2 pb-0.5 sm:pb-1 border-b border-slate-900 last:border-0"
+                      >
+                        <span className="w-8 sm:w-10 text-center font-black text-white bg-slate-800 px-0.5 sm:px-1 py-0.5 rounded text-[8px] sm:text-[9px] font-display">
+                          {it.cantidad}x
+                        </span>
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-100 truncate block text-[9px] sm:text-[10px]">
+                            {it.producto_nombre}
+                          </span>
+                          {it.observaciones && (
+                            <p className="text-[7px] sm:text-[8px] text-amber-300/90 mt-0 truncate italic">
+                              {it.observaciones}
+                            </p>
+                          )}
                         </div>
-                        {it.cantidad > 1 && (
-                          <div className="text-[7px] sm:text-[8px] text-slate-500">
-                            (${Number(it.precio_unitario).toFixed(2)} c/u)
+                        <div className="text-right min-w-0 font-mono">
+                          <div className="font-bold text-emerald-300 text-[9px] sm:text-[10px]">
+                            ${(it.cantidad * it.precio_unitario).toFixed(2)}
                           </div>
-                        )}
+                          {it.cantidad > 1 && (
+                            <div className="text-[7px] sm:text-[8px] text-slate-500">
+                              (${Number(it.precio_unitario).toFixed(2)} c/u)
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
             {/* Formulario de Pagos Divididos */}
             <div className="space-y-1.5 sm:space-y-2 mb-2 sm:mb-3">
               <div className="flex justify-between items-center flex-wrap gap-1">
                 <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-0.5 sm:gap-1">
-                  <Icon icon="solar:wallet-money-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
+                  <Icon
+                    icon="solar:wallet-money-bold"
+                    className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400"
+                  />
                   Métodos de Pago
                 </span>
                 <div className="flex items-center gap-1">
@@ -844,7 +1028,10 @@ export default function CajaPage() {
                       title="Dividir en partes iguales entre los métodos actuales"
                       className="text-[8px] sm:text-[9px] font-bold text-teal-300 hover:text-white flex items-center gap-0.5 bg-teal-950/40 border border-teal-800/60 px-1.5 sm:px-2 py-0.5 rounded-lg transition cursor-pointer"
                     >
-                      <Icon icon="solar:pie-chart-bold" className="w-2.5 h-2.5" />
+                      <Icon
+                        icon="solar:pie-chart-bold"
+                        className="w-2.5 h-2.5"
+                      />
                       <span>Partes Iguales ({pagos.length})</span>
                     </button>
                   )}
@@ -853,16 +1040,23 @@ export default function CajaPage() {
                     onClick={agregarMetodoPago}
                     className="text-[9px] sm:text-[10px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-0.5 bg-emerald-950/40 border border-emerald-800/60 px-1.5 sm:px-2 py-0.5 rounded-lg transition cursor-pointer"
                   >
-                    <Icon icon="solar:add-circle-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                    <Icon
+                      icon="solar:add-circle-bold"
+                      className="w-2.5 h-2.5 sm:w-3 sm:h-3"
+                    />
                     <span>Dividir</span>
                   </button>
                 </div>
               </div>
 
               {pagos.map((p, idx) => {
-                const cambioFila = p.metodo_pago === 'efectivo'
-                  ? Math.max(0, Number(p.efectivo_recibido || 0) - Number(p.monto || 0))
-                  : 0;
+                const cambioFila =
+                  p.metodo_pago === "efectivo"
+                    ? Math.max(
+                        0,
+                        Number(p.efectivo_recibido || 0) - Number(p.monto || 0),
+                      )
+                    : 0;
 
                 return (
                   <div
@@ -872,7 +1066,9 @@ export default function CajaPage() {
                     <div className="flex gap-1 sm:gap-1.5 items-center">
                       <select
                         value={p.metodo_pago}
-                        onChange={(e) => actualizarPago(idx, 'metodo_pago', e.target.value)}
+                        onChange={(e) =>
+                          actualizarPago(idx, "metodo_pago", e.target.value)
+                        }
                         className="flex-1 bg-slate-900 border border-slate-800 text-white rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
                       >
                         {METODOS_PAGO_CONFIG.map((m) => (
@@ -890,7 +1086,13 @@ export default function CajaPage() {
                           type="number"
                           step="0.01"
                           value={p.monto}
-                          onChange={(e) => actualizarPago(idx, 'monto', parseFloat(e.target.value) || 0)}
+                          onChange={(e) =>
+                            actualizarPago(
+                              idx,
+                              "monto",
+                              parseFloat(e.target.value) || 0,
+                            )
+                          }
                           placeholder="Monto"
                           className="w-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-0.5 sm:py-1 bg-slate-900 border border-slate-800 rounded-lg text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
@@ -911,16 +1113,21 @@ export default function CajaPage() {
                             onClick={() => eliminarMetodoPago(idx)}
                             className="p-0.5 sm:p-1 text-slate-500 hover:text-rose-400 rounded-lg transition cursor-pointer"
                           >
-                            <Icon icon="solar:trash-bin-trash-bold" className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                            <Icon
+                              icon="solar:trash-bin-trash-bold"
+                              className="w-2.5 h-2.5 sm:w-3 sm:h-3"
+                            />
                           </button>
                         </>
                       )}
                     </div>
 
                     {/* Campo extra para efectivo: cálculo de cambio */}
-                    {p.metodo_pago === 'efectivo' && (
+                    {p.metodo_pago === "efectivo" && (
                       <div className="flex items-center gap-1 sm:gap-1.5 pt-0.5 sm:pt-1 border-t border-slate-900 text-[9px] sm:text-[10px]">
-                        <span className="text-slate-400 font-medium">Efectivo recibido:</span>
+                        <span className="text-slate-400 font-medium">
+                          Efectivo recibido:
+                        </span>
                         <div className="relative flex-1">
                           <span className="absolute inset-y-0 left-0 pl-1.5 sm:pl-2 flex items-center text-slate-500 font-bold text-[9px] sm:text-[10px]">
                             $
@@ -930,7 +1137,11 @@ export default function CajaPage() {
                             step="0.01"
                             value={p.efectivo_recibido}
                             onChange={(e) =>
-                              actualizarPago(idx, 'efectivo_recibido', parseFloat(e.target.value) || 0)
+                              actualizarPago(
+                                idx,
+                                "efectivo_recibido",
+                                parseFloat(e.target.value) || 0,
+                              )
                             }
                             className="w-full pl-3.5 sm:pl-4 pr-1.5 sm:pr-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[9px] sm:text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                           />
@@ -942,12 +1153,14 @@ export default function CajaPage() {
                     )}
 
                     {/* Campo de referencia para tarjeta o transferencia */}
-                    {p.metodo_pago !== 'efectivo' && (
+                    {p.metodo_pago !== "efectivo" && (
                       <input
                         type="text"
                         placeholder="Referencia (opcional)"
-                        value={p.referencia || ''}
-                        onChange={(e) => actualizarPago(idx, 'referencia', e.target.value)}
+                        value={p.referencia || ""}
+                        onChange={(e) =>
+                          actualizarPago(idx, "referencia", e.target.value)
+                        }
                         className="w-full px-1.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[8px] sm:text-[9px] placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                       />
                     )}
@@ -960,18 +1173,31 @@ export default function CajaPage() {
             <div className="bg-slate-950/80 border border-slate-800/90 rounded-lg sm:rounded-xl p-1.5 sm:p-2 space-y-0.5 sm:space-y-1 mb-2 sm:mb-3 text-[9px] sm:text-[10px] font-semibold">
               <div className="flex justify-between text-slate-400">
                 <span>Total a Cobrar:</span>
-                <span className="text-white font-bold">${totalCuenta.toFixed(2)}</span>
+                <span className="text-white font-bold">
+                  ${totalCuenta.toFixed(2)}
+                </span>
               </div>
               <div className="flex justify-between text-slate-400">
                 <span>Total Asignado:</span>
-                <span className={montoCubiertoExacto ? "text-emerald-400 font-bold" : esExcedente ? "text-rose-400 font-bold" : "text-amber-400 font-bold"}>
+                <span
+                  className={
+                    montoCubiertoExacto
+                      ? "text-emerald-400 font-bold"
+                      : esExcedente
+                        ? "text-rose-400 font-bold"
+                        : "text-amber-400 font-bold"
+                  }
+                >
                   ${totalAbonado.toFixed(2)}
                 </span>
               </div>
               {esFaltante && (
                 <div className="flex justify-between text-rose-400 font-bold pt-0.5 border-t border-slate-900">
                   <span className="flex items-center gap-1">
-                    <Icon icon="solar:danger-triangle-bold" className="w-3 h-3 text-rose-400" />
+                    <Icon
+                      icon="solar:danger-triangle-bold"
+                      className="w-3 h-3 text-rose-400"
+                    />
                     Falta por cubrir:
                   </span>
                   <span>${Math.abs(diferencia).toFixed(2)}</span>
@@ -980,7 +1206,10 @@ export default function CajaPage() {
               {esExcedente && (
                 <div className="flex justify-between text-rose-400 font-bold pt-0.5 border-t border-slate-900">
                   <span className="flex items-center gap-1">
-                    <Icon icon="solar:danger-circle-bold" className="w-3 h-3 text-rose-400" />
+                    <Icon
+                      icon="solar:danger-circle-bold"
+                      className="w-3 h-3 text-rose-400"
+                    />
                     Excedente en métodos:
                   </span>
                   <span>+${diferencia.toFixed(2)}</span>
@@ -989,16 +1218,24 @@ export default function CajaPage() {
               {cambio > 0 && (
                 <div className="flex justify-between text-amber-300 font-bold pt-0.5 border-t border-slate-900 text-[9px] sm:text-[10px]">
                   <span>Cambio total en efectivo:</span>
-                  <span className="text-[10px] sm:text-[11px] font-black font-display">${cambio.toFixed(2)}</span>
+                  <span className="text-[10px] sm:text-[11px] font-black font-display">
+                    ${cambio.toFixed(2)}
+                  </span>
                 </div>
               )}
             </div>
 
             {esExcedente && (
               <div className="p-1.5 sm:p-2 mb-2 bg-rose-500/10 border border-rose-500/30 rounded-lg text-rose-300 text-[8px] sm:text-[9px] flex items-start gap-1.5">
-                <Icon icon="solar:danger-circle-bold" className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                <Icon
+                  icon="solar:danger-circle-bold"
+                  className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5"
+                />
                 <span>
-                  La suma asignada a los métodos (${totalAbonado.toFixed(2)}) supera el total de la cuenta (${totalCuenta.toFixed(2)}). Ajuste los montos o use el botón <strong>Restante</strong> para continuar.
+                  La suma asignada a los métodos (${totalAbonado.toFixed(2)})
+                  supera el total de la cuenta (${totalCuenta.toFixed(2)}).
+                  Ajuste los montos o use el botón <strong>Restante</strong>{" "}
+                  para continuar.
                 </span>
               </div>
             )}
@@ -1009,8 +1246,17 @@ export default function CajaPage() {
               disabled={procesando || !pagosValidos}
               className="w-full py-1.5 sm:py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold rounded-lg sm:rounded-xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] transition-all duration-200 cursor-pointer"
             >
-              <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>{procesando ? 'Procesando...' : (user?.rol === 'mesero' ? 'Procesar Cobro' : 'Confirmar Pago')}</span>
+              <Icon
+                icon="solar:check-circle-bold"
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4"
+              />
+              <span>
+                {procesando
+                  ? "Procesando..."
+                  : user?.rol === "mesero"
+                    ? "Procesar Cobro"
+                    : "Confirmar Pago"}
+              </span>
             </button>
           </div>
         </div>
@@ -1030,19 +1276,32 @@ export default function CajaPage() {
           <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl text-white">
             <div className="text-center pb-3 sm:pb-4 border-b border-slate-800 mb-3 sm:mb-4">
               <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 mx-auto flex items-center justify-center mb-1.5 sm:mb-2">
-                <Icon icon="solar:wallet-money-bold" className="w-6 h-6 sm:w-8 sm:h-8" />
+                <Icon
+                  icon="solar:wallet-money-bold"
+                  className="w-6 h-6 sm:w-8 sm:h-8"
+                />
               </div>
-              <h3 className="text-lg sm:text-xl font-black font-display text-white">Confirmar Pago</h3>
-              <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5">Verifique el monto antes de confirmar</p>
+              <h3 className="text-lg sm:text-xl font-black font-display text-white">
+                Confirmar Pago
+              </h3>
+              <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5">
+                Verifique el monto antes de confirmar
+              </p>
             </div>
 
             <div className="bg-slate-950/80 border border-slate-800 rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 text-center">
               <div className="flex items-center justify-center gap-2 mb-2">
-                <span className="text-sm sm:text-base text-slate-400 font-medium">Mesa #</span>
-                <span className="text-xl sm:text-2xl font-black text-white font-display">{mostrarConfirmacionPago.mesa_numero}</span>
+                <span className="text-sm sm:text-base text-slate-400 font-medium">
+                  Mesa #
+                </span>
+                <span className="text-xl sm:text-2xl font-black text-white font-display">
+                  {mostrarConfirmacionPago.mesa_numero}
+                </span>
               </div>
               <div className="flex items-center justify-center gap-1">
-                <span className="text-slate-400 font-medium">Total a pagar:</span>
+                <span className="text-slate-400 font-medium">
+                  Total a pagar:
+                </span>
                 <span className="text-2xl sm:text-3xl font-black text-emerald-400 font-display">
                   ${Number(mostrarConfirmacionPago.total).toFixed(2)}
                 </span>
@@ -1063,8 +1322,11 @@ export default function CajaPage() {
                 disabled={procesando}
                 className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold text-[10px] sm:text-xs transition shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-1.5"
               >
-                <Icon icon="solar:check-circle-bold" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                <span>{procesando ? 'Confirmando...' : 'Aceptar'}</span>
+                <Icon
+                  icon="solar:check-circle-bold"
+                  className="w-3.5 h-3.5 sm:w-4 sm:h-4"
+                />
+                <span>{procesando ? "Confirmando..." : "Aceptar"}</span>
               </button>
             </div>
           </div>

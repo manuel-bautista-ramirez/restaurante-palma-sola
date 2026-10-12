@@ -29,11 +29,11 @@ export async function runSeeder(dbClient: any) {
     // 2. Usuarios del sistema con IDs deterministas
     const usuarios = [
         { id: 1, nombre: 'Administrador General', usuario: 'admin', rol: 'administrador' },
-        { id: 2, nombre: 'Carlos Méndez (Mesero)', usuario: 'mesero1', rol: 'mesero' },
-        { id: 3, nombre: 'Lucía Morales (Mesera)', usuario: 'mesero2', rol: 'mesero' },
-        { id: 4, nombre: 'Ana Gutiérrez (Cajera)', usuario: 'cajero1', rol: 'cajero' },
+        { id: 2, nombre: 'Carlos Méndez', usuario: 'mesero1', rol: 'mesero' },
+        { id: 3, nombre: 'Lucía Morales', usuario: 'mesero2', rol: 'mesero' },
+        { id: 4, nombre: 'Ana Gutiérrez', usuario: 'cajero1', rol: 'cajero' },
         { id: 5, nombre: 'Chef Roberto Gómez', usuario: 'cocinero1', rol: 'cocinero' },
-        { id: 6, nombre: 'Diego Silva (Barman)', usuario: 'barman1', rol: 'barman' }
+        { id: 6, nombre: 'Diego Silva', usuario: 'barman1', rol: 'barman' }
     ];
 
     for (const u of usuarios) {

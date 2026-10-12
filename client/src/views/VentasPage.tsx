@@ -105,7 +105,13 @@ export default function VentasPage() {
     <div className="flex h-screen flex-col bg-slate-950 text-white font-sans selection:bg-emerald-500 selection:text-black overflow-hidden">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col space-y-3 p-3 pb-32 sm:p-4 sm:pb-36 lg:space-y-1.5 lg:px-6 lg:pb-28 lg:pt-2 overflow-y-auto relative">
+  <main
+  className={`mx-auto flex w-full flex-1 flex-col space-y-3 p-3 sm:p-4 lg:space-y-1.5 lg:px-6 lg:pt-2 overflow-y-auto relative ${
+    !loading && ventas.length === 0
+      ? "pb-14"
+      : "max-w-7xl pb-32 sm:pb-36 lg:pb-28"
+  }`}
+>
         {/* Cabecera y Título */}
         {!loading && ventas.length === 0 ? null : (
           <div className="flex shrink-0 flex-col justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-900/60 p-3 backdrop-blur-xl sm:flex-row sm:items-center lg:gap-2 lg:px-3 lg:py-1.5">

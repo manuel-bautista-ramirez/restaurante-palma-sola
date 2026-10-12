@@ -1973,7 +1973,7 @@ export default function MesasPage() {
         return (
           <ModalPortal>
             <div
-              className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 animate-fade-in overflow-y-auto"
+              className="fixed inset-0 z-120 flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 animate-fade-in overflow-y-auto"
               onMouseDown={(e) => {
                 if (e.target === e.currentTarget && !cambiandoItem) setItemACambiar(null);
               }}
@@ -2083,7 +2083,7 @@ export default function MesasPage() {
                   </div>
 
                   {/* Lista de selección de nuevo producto */}
-                  <div className="space-y-1.5 min-h-[140px] max-h-[220px] overflow-y-auto pr-1 border border-slate-800/50 rounded-2xl p-1 bg-slate-950/40 scrollbar-thin">
+                  <div className="space-y-1.5 min-h-35 max-h-55 overflow-y-auto pr-1 border border-slate-800/50 rounded-2xl p-1 bg-slate-950/40 scrollbar-thin">
                     {cargandoMenuProductos ? (
                       <div className="py-8 text-center text-slate-400">
                         <Icon icon="solar:restart-bold" className="w-6 h-6 mx-auto animate-spin mb-1 text-cyan-400" />
