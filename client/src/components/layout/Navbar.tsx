@@ -74,7 +74,7 @@ export default function Navbar() {
     logout();
     router.push('/login');
   };
-
+  
   const handleProfileClick = () => {
     setEditName(user?.nombre || '');
     setEditPhoto(user?.foto_url || '');
@@ -85,9 +85,9 @@ export default function Navbar() {
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // Validar tamaño máximo (2MB)
-      if (file.size > 2 * 1024 * 1024) {
-        alert('La imagen es muy grande. Por favor usa una imagen menor a 2MB.');
+      // Validar tamaño máximo (20MB)
+      if (file.size > 20 * 1024 * 1024) {
+        alert('La imagen es muy grande. Por favor usa una imagen menor a 20MB.');
         return;
       }
 
@@ -110,7 +110,7 @@ export default function Navbar() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const img = new Image();
+    const img = new window.Image();
     img.onload = () => {
       const size = 200; // Tamaño final de la imagen
       canvas.width = size;

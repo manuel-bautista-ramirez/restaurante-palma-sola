@@ -218,9 +218,9 @@ export class SqlitePedidosRepository implements IPedidosRepository {
 
         // Determinar qué campo de timestamp actualizar según el nuevo estado
         let timestampField = '';
-        if (estado === 'en_preparacion') timestampField = ', fecha_inicio_preparacion = NOW()';
-        else if (estado === 'servido') timestampField = ', fecha_servido = NOW()';
-        else if (estado === 'listo') timestampField = ', fecha_listo = NOW()';
+        if (estado === 'en_preparacion') timestampField = ', fecha_inicio_preparacion = CURRENT_TIMESTAMP';
+        else if (estado === 'servido') timestampField = ', fecha_servido = CURRENT_TIMESTAMP';
+        else if (estado === 'listo') timestampField = ', fecha_listo = CURRENT_TIMESTAMP';
 
         const result = await db.query(
             `UPDATE detalle_pedido SET estado_item = ?${timestampField} WHERE id = ? AND pedido_id = ?`,

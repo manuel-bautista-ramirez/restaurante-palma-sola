@@ -9,6 +9,7 @@ interface AuthState {
   isInitialized: boolean;
   setAuth: (user: UserInfo, token: string) => void;
   updateCurrentUser: (user: UserInfo) => void;
+  updateUserPhoto: (fotoUrl: string) => void;
   logout: () => void;
   initAuth: () => void;
 }
@@ -74,6 +75,17 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ user });
   },
 
+  updateUserPhoto: (fotoUrl: string) => {
+    set((state) => {
+      if (state.user) {
+        const updatedUser = { ...state.user, foto_url: fotoUrl };
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+        return { user: updatedUser };
+      }
+      return state;
+    });
+  },
+
   logout: () => {
     api.removeToken();
     localStorage.removeItem('user');
@@ -91,3 +103,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 }));
+
+// Escuchar actualización de foto en tiempo real (fuera del store para que se registre una vez)
+socketService.on('usuario_foto_actualizada', (data: { userId: number; fotoUrl: string }) => {
+  useAuthStore.setState((state) => {
+    if (state.user && state.user.id === data.userId) {
+      const updatedUser = { ...state.user, foto_url: data.fotoUrl };
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      return { user: updatedUser };
+    }
+    return state;
+  });
+});

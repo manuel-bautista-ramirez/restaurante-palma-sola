@@ -39,8 +39,8 @@ app.use(cors({
 // Respaldos: se monta antes del parser global para admitir archivos grandes
 app.use('/api/admin/backups', backupRoutes);
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '30mb' }));
+app.use(express.urlencoded({ extended: true, limit: '30mb' }));
 
 app.use(morgan('dev'));
 

@@ -772,10 +772,10 @@ export default function MesasPage() {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4 pb-28 sm:pb-32 overflow-y-auto flex flex-col">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4 flex flex-col h-full min-h-0">
         {/* BANDEJA DE DESPACHO Y CONTROL DE ENTREGA */}
         {(platillosListosEnPase.length > 0 || platillosEnEntrega.length > 0) && (
-          <div className="mb-6 bg-linear-to-r from-purple-950/60 via-slate-900/80 to-emerald-950/60 border-2 border-purple-500/50 rounded-3xl p-4 shadow-2xl backdrop-blur-xl animate-toast-slide-in space-y-4">
+          <div className="mb-4 shrink-0 bg-linear-to-r from-purple-950/60 via-slate-900/80 to-emerald-950/60 border-2 border-purple-500/50 rounded-3xl p-4 shadow-2xl backdrop-blur-xl animate-toast-slide-in space-y-4">
             {/* Paso 1: Listos en barra para recoger */}
             {platillosListosEnPase.length > 0 && (
               <div>
@@ -1068,13 +1068,14 @@ export default function MesasPage() {
         </div>
 
         {/* Grid de Mesas */}
-        {loading ? (
-          <div className="text-center py-24">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
-            <p className="mt-4 text-sm font-semibold text-slate-400">Cargando plano de salón...</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4 auto-rows-min">
+        <div className="flex-1 overflow-y-auto min-h-0">
+          {loading ? (
+            <div className="text-center py-24">
+              <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
+              <p className="mt-4 text-sm font-semibold text-slate-400">Cargando plano de salón...</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4 auto-rows-min pb-4">
             {mesasFiltradas.map((mesa) => {
               const estadoMesa = getEstadoEfectivoMesa(mesa);
               const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
@@ -1460,7 +1461,8 @@ export default function MesasPage() {
               );
             })}
           </div>
-        )}
+          )}
+        </div>
       </main>
 
       <Footer />
@@ -1573,6 +1575,76 @@ export default function MesasPage() {
                               Nota: {item.observaciones}
                             </p>
                           )}
+                          {/* === INDICADORES DE TIEMPO - Historial de estados === */}
+                          {(() => {
+                            const espera = getTimeBetween(pedidoActivoModal.fecha_creacion, item.fecha_inicio_preparacion);
+                            const prep = getTimeBetween(item.fecha_inicio_preparacion, item.fecha_servido);
+                            const sirviendo = getTimeBetween(item.fecha_servido, item.fecha_listo);
+                            const enBarra = getTimeSince(item.fecha_listo ?? item.fecha_servido ?? item.fecha_inicio_preparacion);
+
+                            // Determinar el estado actual y su tiempo
+                            let estadoActual = '';
+                            let tiempoActual: { label: string; seconds: number } | null = null;
+                            let iconoActual = '';
+
+                            if (item.estado_item === 'pendiente') {
+                              estadoActual = 'Pendiente';
+                              tiempoActual = getTimeSince(pedidoActivoModal.fecha_creacion);
+                              iconoActual = 'solar:clock-circle-bold';
+                            } else if (item.estado_item === 'en_preparacion') {
+                              estadoActual = 'En preparación';
+                              tiempoActual = getTimeSince(item.fecha_inicio_preparacion);
+                              iconoActual = 'solar:fire-bold';
+                            } else if (item.estado_item === 'servido') {
+                              estadoActual = 'Sirviendo';
+                              tiempoActual = getTimeSince(item.fecha_servido);
+                              iconoActual = 'solar:dish-bold';
+                            } else if (item.estado_item === 'listo') {
+                              estadoActual = 'En barra';
+                              tiempoActual = getTimeSince(item.fecha_listo);
+                              iconoActual = 'solar:bell-bing-bold';
+                            } else if (item.estado_item === 'en_entrega') {
+                              estadoActual = 'Llevando';
+                              tiempoActual = getTimeSince(item.fecha_listo);
+                              iconoActual = 'solar:walking-round-bold';
+                            } else if (item.estado_item === 'entregado') {
+                              estadoActual = 'Entregado';
+                              tiempoActual = getTimeSince(item.fecha_listo);
+                              iconoActual = 'solar:check-read-bold';
+                            }
+
+                            return (
+                              <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1">
+                                {/* Tiempo del estado actual */}
+                                {tiempoActual && (
+                                  <span className={`text-[11px] font-bold flex items-center gap-1 ${getTimeColor(tiempoActual.seconds)}`}>
+                                    <Icon icon={iconoActual} className="w-3 h-3" />
+                                    {estadoActual} hace {tiempoActual.label}
+                                  </span>
+                                )}
+
+                                {/* Historial de tiempos pasados */}
+                                {espera && item.estado_item !== 'pendiente' && (
+                                  <span className="text-[10px] font-semibold flex items-center gap-0.5 text-slate-400">
+                                    <Icon icon="solar:clock-circle-bold" className="w-3 h-3" />
+                                    Esperó {espera.label}
+                                  </span>
+                                )}
+                                {prep && item.estado_item !== 'en_preparacion' && item.estado_item !== 'pendiente' && (
+                                  <span className="text-[10px] font-semibold flex items-center gap-0.5 text-slate-400">
+                                    <Icon icon="solar:fire-bold" className="w-3 h-3" />
+                                    Preparó en {prep.label}
+                                  </span>
+                                )}
+                                {sirviendo && item.estado_item !== 'servido' && item.estado_item !== 'en_preparacion' && item.estado_item !== 'pendiente' && (
+                                  <span className="text-[10px] font-semibold flex items-center gap-0.5 text-slate-400">
+                                    <Icon icon="solar:dish-bold" className="w-3 h-3" />
+                                    Sirvió en {sirviendo.label}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                           <div className="flex items-center gap-2 mt-1 pl-8">
                             <span className={`text-[10px] uppercase font-bold flex items-center gap-1 ${isItemBar(item.area) ? 'text-cyan-400' : 'text-slate-500'}`}>
                               <Icon icon={isItemBar(item.area) ? 'solar:wineglass-triangle-bold' : 'solar:chef-hat-bold'} className="w-3 h-3" />

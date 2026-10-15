@@ -156,15 +156,21 @@ export const updateMyPhoto = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'La foto debe ser una imagen en formato base64.' });
     }
 
-    // Validar tamaño máximo (aprox 2MB en base64)
-    if (foto_url.length > 3 * 1024 * 1024) {
-      return res.status(400).json({ error: 'La imagen es muy grande. Máximo 2MB.' });
+    // Validar tamaño máximo (aprox 20MB en base64)
+    if (foto_url.length > 30 * 1024 * 1024) {
+      return res.status(400).json({ error: 'La imagen es muy grande. Máximo 20MB.' });
     }
 
     const updated = await authModel.updateUserPhoto(req.user.id, foto_url.trim());
     if (!updated) {
       return res.status(404).json({ error: 'Usuario no encontrado.' });
     }
+
+    // Emitir evento para actualizar foto en tiempo real
+    eventBus.emitEvent('usuario:foto_actualizada', {
+      userId: req.user.id,
+      fotoUrl: foto_url.trim()
+    });
 
     // Obtener usuario actualizado
     const user = await authModel.getUserById(req.user.id);

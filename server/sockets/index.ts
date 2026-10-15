@@ -200,6 +200,12 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         io.emit('producto_actualizado', data);
     });
 
+    // 9. Cuando se actualiza la foto de perfil de un usuario
+    eventBus.onEvent('usuario:foto_actualizada', (data: any) => {
+        console.log('Evento usuario:foto_actualizada recibido:', data);
+        io.emit('usuario_foto_actualizada', data);
+    });
+
     // ==========================================
     // ==========================================
     // CONTROL DE MESAS ATENDIDAS EN TIEMPO REAL

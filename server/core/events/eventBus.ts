@@ -38,6 +38,7 @@ export type DomainEvents = {
     'pago:confirmado': { cuentaId: number; mesaId: number; total: number; pagos?: any[]; cajeroId?: number };
     'pago:pendiente': { cuentaId: number; mesaId: number; total: number; pagos: any[]; meseroId?: number };
     'usuario:desactivado': { userId: number; motivo?: string };
+    'usuario:foto_actualizada': { userId: number; fotoUrl: string };
     'producto:actualizado': { productoId: number; activo?: boolean; suspendido?: boolean };
 };
 

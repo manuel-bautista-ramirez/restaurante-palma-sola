@@ -7,6 +7,7 @@ import Footer from '@/components/layout/Footer';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { api, type AdminUser, type UserInfo } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
+import { socketService } from '@/services/socket';
 import MenuAdminTab from '@/components/admin/MenuAdminTab';
 import MesasAdminTab from '@/components/admin/MesasAdminTab';
 import ModalPortal from '@/components/ui/ModalPortal';
@@ -68,6 +69,21 @@ function AdminPageContent() {
       }
     };
     void loadConfiguracion();
+
+    // Escuchar actualización de foto de perfil en tiempo real
+    const handleFotoActualizada = (data: { userId: number; fotoUrl: string }) => {
+      setUsers((prevUsers) =>
+        prevUsers.map((user) =>
+          user.id === data.userId ? { ...user, foto_url: data.fotoUrl } : user
+        )
+      );
+    };
+
+    socketService.on('usuario_foto_actualizada', handleFotoActualizada);
+
+    return () => {
+      socketService.off('usuario_foto_actualizada', handleFotoActualizada);
+    };
   }, []);
 
   const run = async (action: () => Promise<void>, success: string) => {
@@ -262,8 +278,19 @@ function AdminPageContent() {
                       {filteredUsers.map((user) => (
                         <tr key={user.id} className="border-t border-slate-800 hover:bg-slate-800/30">
                           <td className="px-2 py-1.5">
-                            <strong className="text-[11px]">{user.nombre}</strong>
-                            <span className="block text-[9px] text-slate-500">@{user.usuario}</span>
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0 overflow-hidden">
+                                {user.foto_url ? (
+                                  <img src={user.foto_url} alt={user.nombre} className="w-full h-full object-cover" />
+                                ) : (
+                                  <Icon icon="solar:user-bold" className="text-slate-300 text-sm" />
+                                )}
+                              </div>
+                              <div>
+                                <strong className="text-[11px]">{user.nombre}</strong>
+                                <span className="block text-[9px] text-slate-500">@{user.usuario}</span>
+                              </div>
+                            </div>
                           </td>
                           <td className="px-2 py-1.5 capitalize text-slate-300 text-[11px]">{user.rol}</td>
                           <td className="px-2 py-1.5">
@@ -322,8 +349,12 @@ function AdminPageContent() {
                     >
                       <div className="flex items-start justify-between gap-2 mb-1">
                         <div className="flex items-center gap-1.5">
-                          <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0">
-                            <Icon icon="solar:user-bold" className="text-slate-300 text-sm" />
+                          <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0 overflow-hidden">
+                            {user.foto_url ? (
+                              <img src={user.foto_url} alt={user.nombre} className="w-full h-full object-cover" />
+                            ) : (
+                              <Icon icon="solar:user-bold" className="text-slate-300 text-sm" />
+                            )}
                           </div>
                           <div className="min-w-0">
                             <h3 className="text-xs font-bold text-white truncate">{user.nombre}</h3>
