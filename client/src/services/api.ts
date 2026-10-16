@@ -277,6 +277,33 @@ export interface BackupRestoreResult {
   insertedRows: number;
 }
 
+export function isNetworkOrServerError(error: unknown): boolean {
+  if (!error) return false;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+      ? error
+      : (error as any)?.message || '';
+
+  const lower = String(message).toLowerCase();
+  return (
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('network error') ||
+    lower.includes('load failed') ||
+    lower.includes('fetch failed') ||
+    lower.includes('err_connection_refused') ||
+    lower.includes('connection refused') ||
+    lower.includes('econnrefused') ||
+    lower.includes('socket hang up') ||
+    lower.includes('servidor no está disponible') ||
+    lower.includes('no se pudo conectar con el servidor') ||
+    lower.includes('servidor backend esté corriendo')
+  );
+}
+
 function handleApiError(response: Response, data: any, fallback: string): never {
   // El servidor usa { error: '...' } en 401/403 y { message: '...' } en otros errores
   const message = data?.message || data?.error || fallback;

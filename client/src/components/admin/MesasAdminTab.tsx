@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Icon from '@/components/ui/Icon';
-import { api, type Mesa } from '@/services/api';
+import { api, isNetworkOrServerError, type Mesa } from '@/services/api';
 
 export default function MesasAdminTab() {
   const [mesas, setMesas] = useState<Mesa[]>([]);
@@ -31,7 +31,9 @@ export default function MesasAdminTab() {
       const data = await api.getMesas();
       setMesas(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      setError(err?.message || 'Error al cargar mesas');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al cargar mesas');
+      }
     } finally {
       setLoading(false);
     }
@@ -97,7 +99,9 @@ export default function MesasAdminTab() {
       await cargarMesas();
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
-      setError(err?.message || 'Error al guardar la mesa');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al guardar la mesa');
+      }
     }
   };
 
@@ -117,7 +121,9 @@ export default function MesasAdminTab() {
       await cargarMesas();
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
-      setError(err?.message || 'Error al eliminar la mesa');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al eliminar la mesa');
+      }
     }
   };
 
@@ -138,7 +144,9 @@ export default function MesasAdminTab() {
       setMessage(`Mesa ${mesa.numero} ahora está ${nuevoEstado.replace(/_/g, ' ')}`);
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
-      setError(err?.message || 'Error al cambiar estado');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al cambiar estado');
+      }
     }
   };
 
@@ -169,7 +177,9 @@ export default function MesasAdminTab() {
       setModalReservaAbierto(false);
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
-      setError(err?.message || 'Error al reservar mesa');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al reservar mesa');
+      }
     }
   };
 
@@ -182,7 +192,9 @@ export default function MesasAdminTab() {
       setMessage(`Mesa ${mesa.numero} liberada y disponible`);
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
-      setError(err?.message || 'Error al liberar mesa');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al liberar mesa');
+      }
     }
   };
 
@@ -195,7 +207,7 @@ export default function MesasAdminTab() {
   return (
     <div className="flex flex-col h-full space-y-2">
       {/* Notificaciones */}
-      {(message || error) && (
+      {(message || (error && !isNetworkOrServerError(error))) && (
         <div
           className={`rounded border px-2 py-1 text-[9px] font-semibold flex items-center justify-between shadow ${error
               ? 'border-rose-800 bg-rose-950/70 text-rose-300'
@@ -231,7 +243,7 @@ export default function MesasAdminTab() {
           className="flex items-center gap-0.5 rounded-md bg-purple-600 hover:bg-purple-500 px-1.5 py-0.5 text-[9px] font-black text-white shadow-lg shadow-purple-950/40 transition cursor-pointer"
         >
           <Icon icon="solar:add-circle-bold" className="text-[9px]" />
-          <span>+ Nueva Mesa</span>
+          <span>Nueva Mesa</span>
         </button>
       </div>
 

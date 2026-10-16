@@ -5,7 +5,7 @@ import Icon from '@/components/ui/Icon';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
-import { api, type AdminUser, type UserInfo } from '@/services/api';
+import { api, isNetworkOrServerError, type AdminUser, type UserInfo } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { socketService } from '@/services/socket';
 import MenuAdminTab from '@/components/admin/MenuAdminTab';
@@ -44,11 +44,23 @@ function AdminPageContent() {
   const [restaurant, setRestaurant] = useState({ nombre: 'Restaurante La Palma Sola', telefono: '', direccion: '', horario: '10:00 - 22:00' });
 
   const loadUsers = async () => {
-    try { setUsers(await api.getAdminUsers()); } catch (err) { setError(err instanceof Error ? err.message : 'Error al cargar usuarios'); }
+    try {
+      setUsers(await api.getAdminUsers());
+    } catch (err) {
+      if (!isNetworkOrServerError(err)) {
+        setError(err instanceof Error ? err.message : 'Error al cargar usuarios');
+      }
+    }
   };
 
   const loadHealth = async () => {
-    try { setHealth(await api.getAdminHealth()); } catch (err) { setError(err instanceof Error ? err.message : 'Error al consultar el sistema'); }
+    try {
+      setHealth(await api.getAdminHealth());
+    } catch (err) {
+      if (!isNetworkOrServerError(err)) {
+        setError(err instanceof Error ? err.message : 'Error al consultar el sistema');
+      }
+    }
   };
 
   useEffect(() => {
@@ -88,7 +100,14 @@ function AdminPageContent() {
 
   const run = async (action: () => Promise<void>, success: string) => {
     setError(''); setMessage('');
-    try { await action(); setMessage(success); } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo completar la operación'); }
+    try {
+      await action();
+      setMessage(success);
+    } catch (err) {
+      if (!isNetworkOrServerError(err)) {
+        setError(err instanceof Error ? err.message : 'No se pudo completar la operación');
+      }
+    }
   };
 
   const createUser = async (event: React.FormEvent) => {
@@ -165,7 +184,9 @@ function AdminPageContent() {
       setMessage('Configuración guardada en la base de datos.');
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
-      setError(err?.message || 'Error al guardar configuración');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al guardar configuración');
+      }
     }
   };
 
@@ -182,7 +203,7 @@ function AdminPageContent() {
             </div>
           </header>
 
-          {(message || error) && (
+          {(message || (error && !isNetworkOrServerError(error))) && (
             <div className={`rounded-xl border px-3 py-2 text-xs shrink-0 ${error ? 'border-rose-800 bg-rose-950/40 text-rose-300' : 'border-emerald-800 bg-emerald-950/40 text-emerald-300'}`}>
               {error || message}
             </div>
@@ -242,15 +263,27 @@ function AdminPageContent() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 w-full sm:w-auto mt-2 sm:mt-0">
-                    <label className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-400 flex-1 sm:w-64">
-                      <Icon icon="solar:magnifer-linear" />
+                    <label className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm text-slate-400 flex-1 sm:w-64 focus-within:border-emerald-500 transition-colors">
+                      {!userSearch && (
+                        <Icon icon="solar:magnifer-linear" width={14} height={14} className="text-slate-500 shrink-0" />
+                      )}
                       <input
                         aria-label="Buscar personal"
                         value={userSearch}
                         onChange={(event) => setUserSearch(event.target.value)}
-                        placeholder="Buscar personal"
-                        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500"
+                        placeholder="Buscar personal..."
+                        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500 text-white text-xs"
                       />
+                      {userSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setUserSearch('')}
+                          className="text-slate-400 hover:text-white shrink-0 cursor-pointer"
+                          title="Limpiar búsqueda"
+                        >
+                          <Icon icon="solar:close-circle-bold" width={14} height={14} className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </label>
                     <button
                       onClick={startCreatingUser}

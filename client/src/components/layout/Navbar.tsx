@@ -293,9 +293,6 @@ export default function Navbar() {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
             )}
-            {connectionStatus === 'unstable' && (
-              <Icon icon="solar:danger-circle-bold" className="text-amber-400 text-xs" />
-            )}
             <Icon icon={getConnectionIcon()} className={`block w-3.5 h-3.5 shrink-0 self-center ${connectionStatus === 'connected' ? 'text-emerald-400' : connectionStatus === 'unstable' ? 'text-amber-400' : 'text-rose-400'}`} />
             <span className="text-[11px] font-bold hidden md:inline">{connectionStatus === 'connected' ? 'Sistema Conectado' : connectionStatus === 'unstable' ? 'Inestable' : 'Desconectado'}</span>
             <span className="text-[9px] font-bold md:hidden">{connectionStatus === 'connected' ? 'Conectado' : connectionStatus === 'unstable' ? 'Inestable' : 'Offline'}</span>
@@ -354,9 +351,6 @@ export default function Navbar() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
               </span>
-            )}
-            {connectionStatus === 'unstable' && (
-              <Icon icon="solar:danger-circle-bold" className="text-amber-400" />
             )}
             <Icon icon={getConnectionIcon()} className={`h-3 w-3 ${connectionStatus === 'connected' ? 'text-emerald-400' : connectionStatus === 'unstable' ? 'text-amber-400' : 'text-rose-400'}`} />
             <span>{connectionStatus === 'connected' ? 'Sistema Conectado' : connectionStatus === 'unstable' ? 'Inestable' : 'Sin conexión'}</span>

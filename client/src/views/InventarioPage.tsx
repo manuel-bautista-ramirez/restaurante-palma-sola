@@ -645,15 +645,34 @@ export default function InventarioPage() {
                 </button>
               </div>
 
-              <div className="relative flex-1 min-w-0">
-                <Icon icon="solar:magnifer-linear" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs" />
+              <div className="relative flex-1 min-w-0 flex items-center">
+                {!busquedaAlmacen && (
+                  <Icon
+                    icon="solar:magnifer-linear"
+                    width={13}
+                    height={13}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+                  />
+                )}
                 <input
                   type="text"
                   value={busquedaAlmacen}
                   onChange={(e) => setBusquedaAlmacen(e.target.value)}
                   placeholder="Buscar insumo..."
-                  className="w-full pl-7 pr-3 py-1 bg-slate-950 border border-slate-700 rounded-lg text-[11px] text-white outline-none"
+                  className={`w-full ${
+                    busquedaAlmacen ? 'pl-2.5 pr-7' : 'pl-7 pr-3'
+                  } py-1 bg-slate-950 border border-slate-700 rounded-lg text-[11px] text-white outline-none focus:border-emerald-500 transition-all`}
                 />
+                {busquedaAlmacen && (
+                  <button
+                    type="button"
+                    onClick={() => setBusquedaAlmacen('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                    title="Limpiar búsqueda"
+                  >
+                    <Icon icon="solar:close-circle-bold" width={13} height={13} className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
 

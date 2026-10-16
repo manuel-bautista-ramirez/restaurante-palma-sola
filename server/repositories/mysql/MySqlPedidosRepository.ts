@@ -2,7 +2,8 @@ import db from '@/config/db';
 import {
     IPedidosRepository,
     PedidoEntity,
-    ItemComandaInput
+    ItemComandaInput,
+    DetallePedidoEntity
 } from '../interfaces/IPedidosRepository';
 import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
 

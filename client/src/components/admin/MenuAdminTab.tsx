@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Icon from '@/components/ui/Icon';
 import {
   api,
+  isNetworkOrServerError,
   type Producto,
   type Categoria,
   type CreateProductoInput,
@@ -160,7 +161,9 @@ export default function MenuAdminTab() {
       setProductos(prods);
       setCategorias(cats);
     } catch (err: any) {
-      setError(err?.message || 'Error al cargar el catálogo de productos');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al cargar el catálogo de productos');
+      }
     } finally {
       setLoading(false);
     }
@@ -268,7 +271,9 @@ export default function MenuAdminTab() {
       setMessage(`"${prod.nombre}" ahora está ${nuevoEstado ? 'DISPONIBLE' : 'AGOTADO'}`);
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
-      setError(err?.message || 'Error al cambiar disponibilidad');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al cambiar disponibilidad');
+      }
     }
   };
 
@@ -287,7 +292,9 @@ export default function MenuAdminTab() {
       setProductoEliminar(null);
       setTimeout(() => setMessage(''), 4000);
     } catch (err: any) {
-      setError(err?.message || 'Error al eliminar el producto');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al eliminar el producto');
+      }
     }
   };
 
@@ -335,7 +342,9 @@ export default function MenuAdminTab() {
       await cargarDatos();
       setTimeout(() => setMessage(''), 3500);
     } catch (err: any) {
-      setError(err?.message || 'Error al guardar el producto');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al guardar el producto');
+      }
     }
   };
 
@@ -350,7 +359,9 @@ export default function MenuAdminTab() {
       setTimeout(() => setMessage(''), 3000);
       return res.categoria.id;
     } catch (err: any) {
-      setError(err?.message || 'Error al crear categoría');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al crear categoría');
+      }
     }
   };
 
@@ -368,7 +379,9 @@ export default function MenuAdminTab() {
       setFormData((prev) => ({ ...prev, categoria_id: res.categoria.id }));
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
-      setError(err?.message || 'Error al crear categoría');
+      if (!isNetworkOrServerError(err)) {
+        setError(err?.message || 'Error al crear categoría');
+      }
     }
   };
 
@@ -409,7 +422,7 @@ export default function MenuAdminTab() {
   return (
     <div className="flex flex-col h-full space-y-1 min-h-0">
       {/* Notificaciones */}
-      {(message || error) && (
+      {(message || (error && !isNetworkOrServerError(error))) && (
         <div
           className={`rounded border px-2 py-1 text-[9px] font-semibold flex items-center justify-between shadow shrink-0 ${
             error
@@ -505,18 +518,25 @@ export default function MenuAdminTab() {
         </div>
 
         {/* Buscador */}
-        <label className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] text-slate-400">
-          <Icon icon="solar:magnifer-linear" className="text-[9px] text-slate-500" />
+        <label className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] text-slate-400 focus-within:border-emerald-500 transition-colors">
+          {!busqueda && (
+            <Icon icon="solar:magnifer-linear" width={11} height={11} className="text-slate-500 shrink-0" />
+          )}
           <input
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar..."
-            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500"
+            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500 text-white text-[9px]"
           />
           {busqueda && (
-            <button onClick={() => setBusqueda('')} className="text-slate-500 hover:text-white">
-              <Icon icon="solar:close-circle-bold" />
+            <button
+              type="button"
+              onClick={() => setBusqueda('')}
+              className="text-slate-500 hover:text-white shrink-0 cursor-pointer"
+              title="Limpiar búsqueda"
+            >
+              <Icon icon="solar:close-circle-bold" width={11} height={11} className="w-3 h-3" />
             </button>
           )}
         </label>

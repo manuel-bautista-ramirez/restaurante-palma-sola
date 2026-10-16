@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '@/components/ui/Icon';
-import { api, type BackupFileInfo, type BackupPreview } from '@/services/api';
+import { api, isNetworkOrServerError, type BackupFileInfo, type BackupPreview } from '@/services/api';
 import ModalPortal from '@/components/ui/ModalPortal';
 
 const TABLE_LABELS: Record<string, string> = {
@@ -63,7 +63,9 @@ export default function BackupsAdminTab() {
       setLoading(true);
       setBackups(await api.listBackups());
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Error al cargar respaldos', true);
+      if (!isNetworkOrServerError(err)) {
+        flash(err instanceof Error ? err.message : 'Error al cargar respaldos', true);
+      }
     } finally {
       setLoading(false);
     }
@@ -79,7 +81,9 @@ export default function BackupsAdminTab() {
       await api.downloadBackup();
       flash('Respaldo descargado en tu equipo.');
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Error al descargar', true);
+      if (!isNetworkOrServerError(err)) {
+        flash(err instanceof Error ? err.message : 'Error al descargar', true);
+      }
     } finally {
       setBusy(null);
     }
@@ -93,7 +97,9 @@ export default function BackupsAdminTab() {
       flash('Respaldo guardado en el servidor.');
       await load();
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Error al crear respaldo', true);
+      if (!isNetworkOrServerError(err)) {
+        flash(err instanceof Error ? err.message : 'Error al crear respaldo', true);
+      }
     } finally {
       setBusy(null);
     }
@@ -179,7 +185,7 @@ export default function BackupsAdminTab() {
         </div>
       </div>
 
-      {(message || error) && (
+      {(message || (error && !isNetworkOrServerError(error))) && (
         <div
           role="status"
           className={`rounded-xl border px-3 py-2 text-xs flex items-start gap-2 ${
