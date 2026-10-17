@@ -103,7 +103,7 @@ export default function MesasPage() {
   const { user } = useAuthStore();
   const router = useRouter();
 
-  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [pedidos, setPedidos] = useState<Pedido[] | null>(null);
   const [modalMesa, setModalMesa] = useState<Mesa | null>(null);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [procesandoItemIds, setProcesandoItemIds] = useState<Set<number>>(new Set());
@@ -224,7 +224,7 @@ export default function MesasPage() {
     }
 
     // Buscar todos los pedidos no cancelados de esta mesa
-    const pedidosMesa = pedidos.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
+    const pedidosMesa = pedidos?.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado') || [];
     const todosItemsMesa = pedidosMesa.flatMap((p) => p.items || []);
 
     if (todosItemsMesa.length > 0) {
@@ -257,7 +257,7 @@ export default function MesasPage() {
     if (mesa.estado === 'fuera_de_servicio' || mesa.estado === 'reservada') return mesa.estado;
 
     // Buscar todos los pedidos no cancelados de esta mesa
-    const pedidosMesa = pedidos.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
+    const pedidosMesa = pedidos?.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado') || [];
     const todosItemsMesa = pedidosMesa.flatMap((p) => p.items || []);
 
     if (todosItemsMesa.length > 0) {
@@ -340,7 +340,7 @@ export default function MesasPage() {
 
     if (soloMisMesas && user?.rol === 'mesero') {
       const atencion = mesasAtendidas.find((a) => a.mesaId === m.id);
-      const ped = pedidos.find((p) => p.mesa_id === m.id && p.estado !== 'cancelado');
+      const ped = pedidos?.find((p) => p.mesa_id === m.id && p.estado !== 'cancelado');
       const esMia = atencion?.meseroId === user.id ||
         ped?.mesa_mesero_id === user.id ||
         ped?.mesero_id === user.id ||
@@ -628,7 +628,7 @@ export default function MesasPage() {
     || Number(pedido.mesa_mesero_id ?? pedido.mesero_id) === Number(user?.id);
 
   // 1. Platillos listos en barra o pase esperando que el mesero los recoja
-  const platillosListosEnPase = pedidos.flatMap((p) => {
+  const platillosListosEnPase = pedidos?.flatMap((p) => {
     const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
     if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
 
@@ -648,10 +648,10 @@ export default function MesasPage() {
           : null,
         pedido_fecha_creacion: p.fecha_creacion,
       }));
-  });
+  }) || [];
 
   // 2. Platillos que el mesero ya retiró de cocina y está llevando a las mesas
-  const platillosEnEntrega = pedidos.flatMap((p) => {
+  const platillosEnEntrega = pedidos?.flatMap((p) => {
     const mesaAsociada = mesas.find((m) => m.id === p.mesa_id);
     if (!mesaAsociada || mesaAsociada.estado === 'disponible') return [];
 
@@ -670,7 +670,7 @@ export default function MesasPage() {
           ? p.mesero_nombre
           : null,
       }));
-  });
+  }) || [];
 
   // Agrupar platillos por mesa para visualización ordenada y clara
   const gruposListosPorMesa = useMemo(() => {
@@ -724,7 +724,7 @@ export default function MesasPage() {
 
   // Pedido activo de la mesa seleccionada en modal (sólo si no está disponible/libre)
   const pedidoActivoModal = modalMesa && modalMesa.estado !== 'disponible'
-    ? pedidos.find((p) => p.mesa_id === modalMesa.id && p.estado !== 'cancelado')
+    ? pedidos?.find((p) => p.mesa_id === modalMesa.id && p.estado !== 'cancelado')
     : null;
 
   // --- HELPERS PARA TIEMPO ---
@@ -1069,7 +1069,7 @@ export default function MesasPage() {
 
         {/* Grid de Mesas */}
         <div className="flex-1 overflow-y-auto min-h-0">
-          {loading ? (
+          {loading || pedidos === null ? (
             <div className="text-center py-24">
               <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
               <p className="mt-4 text-sm font-semibold text-slate-400">Cargando plano de salón...</p>
@@ -1079,7 +1079,7 @@ export default function MesasPage() {
             {mesasFiltradas.map((mesa) => {
               const estadoMesa = getEstadoEfectivoMesa(mesa);
               const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
-              const pedidosMesa = pedidos.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado');
+              const pedidosMesa = pedidos?.filter((p) => p.mesa_id === mesa.id && p.estado !== 'cancelado') || [];
               const pedidoMesa = pedidosMesa.length > 0 ? pedidosMesa[0] : null;
               const pedidoResponsable = pedidosMesa.length > 0
                 ? pedidosMesa.sort((a, b) => new Date(a.fecha_creacion).getTime() - new Date(b.fecha_creacion).getTime())[0]

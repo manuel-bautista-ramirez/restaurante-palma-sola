@@ -1,0 +1,14 @@
+# Browsers soportados para consistencia cross-browser
+# Últimas 2 versiones de cada navegador principal
+> 0.5%
+last 2 versions
+not dead
+not IE 11
+
+# Navegadores específicos
+Chrome >= 90
+Firefox >= 88
+Safari >= 14
+Edge >= 90
+iOS >= 14
+Android >= 10

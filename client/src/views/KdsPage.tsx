@@ -18,7 +18,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   const pathname = usePathname();
   const area = areaOverride || (pathname?.includes("/bar") ? "bar" : "cocina");
 
-  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [pedidos, setPedidos] = useState<Pedido[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [tabKds, setTabKds] = useState<"preparacion" | "pase">("preparacion");
@@ -68,6 +68,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   const cargarComandas = useCallback(async () => {
     try {
       const data = await api.getPedidos(area);
+      console.log('DEBUG KDS - cargarComandas:', { area, dataLength: data.length, data });
       setPedidos(data);
     } catch (err) {
       console.error("Error al cargar comandas KDS:", err);
@@ -208,7 +209,6 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       };
     const diffMs = currentTime - parseDate(fechaCreacion);
     const minutos = Math.max(0, Math.floor(diffMs / 60000));
-    console.log('DEBUG tiempo global:', { fechaCreacion, currentTime, minutos });
 
     if (minutos < 10) {
       return {
@@ -283,28 +283,30 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   };
 
   // Comandas activas en cocina: solo lo que el cocinero tiene pendiente
-  const comandasEnPreparacion = pedidos.filter((p) =>
+  const comandasEnPreparacion = pedidos?.filter((p) =>
     (p.items || []).some(
       (i) =>
         i.estado_item === "pendiente" ||
         i.estado_item === "en_preparacion" ||
         i.estado_item === "servido",
     ),
-  );
+  ) || [];
 
   // Comandas con items listos esperando retiro (para pestaña de pase)
-  const comandasEnPase = pedidos.filter((p) =>
+  const comandasEnPase = pedidos?.filter((p) =>
     (p.items || []).some((i) => i.estado_item === "listo"),
-  );
+  ) || [];
 
-  const totalItemsEnPase = pedidos.reduce(
+  const totalItemsEnPase = pedidos?.reduce(
     (sum, p) =>
       sum + (p.items || []).filter((i) => i.estado_item === "listo").length,
     0,
-  );
+  ) || 0;
+
+  console.log('DEBUG KDS - Render:', { loading, pedidos, pedidosLength: pedidos?.length, comandasEnPreparacionLength: comandasEnPreparacion.length });
 
   return (
-    <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
+    <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden kds-text-normalize">
       <Navbar />
 
       <main className="flex-1 w-full min-w-0 mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto relative">
@@ -389,7 +391,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
         )}
 
         {/* CONTENIDO SEGÚN PESTAÑA */}
-        {loading ? (
+        {loading || pedidos === null ? (
           <div className="text-center py-28">
             <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
             <p className="mt-4 text-sm font-semibold text-slate-400">
@@ -487,7 +489,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                       ref={(el) => {
                         scrollContainersRef.current[pedido.id] = el;
                       }}
-                      className="flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain p-3.5 pb-4"
+                      className="kds-scroll-container flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain p-3.5 pb-4"
                     >
                       {itemsPorCocinar.map((item) => {
                         const esPendiente = item.estado_item === "pendiente";
@@ -808,7 +810,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                     ref={(el) => {
                       scrollContainersRef.current[pedido.id] = el;
                     }}
-                    className="flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain p-3.5 pb-4"
+                    className="kds-scroll-container flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain p-3.5 pb-4"
                   >
                     {itemsEnPase.map((item) => (
                       <div
@@ -994,6 +996,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
             })}
           </div>
         )}
+
       </main>
 
       <Footer />
