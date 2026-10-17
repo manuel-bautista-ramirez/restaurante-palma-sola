@@ -828,7 +828,7 @@ export default function MesasPage() {
                             </span>
                             {mesaInfo?.zona && (
                               <span className="text-[10px] font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                                <Icon icon="solar:map-point-wave-bold" className="w-2.5 h-2.5 text-cyan-400" />
+                                <Icon icon="solar:map-point-linear" className="w-2.5 h-2.5 text-cyan-400" />
                                 {mesaInfo.zona}
                               </span>
                             )}
@@ -955,7 +955,7 @@ export default function MesasPage() {
                             </span>
                             {mesaInfo?.zona && (
                               <span className="text-[10px] font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                                <Icon icon="solar:map-point-wave-bold" className="w-2.5 h-2.5 text-cyan-400" />
+                                <Icon icon="solar:map-point-linear" className="w-2.5 h-2.5 text-cyan-400" />
                                 {mesaInfo.zona}
                               </span>
                             )}
@@ -1105,7 +1105,7 @@ export default function MesasPage() {
         {zonasDisponibles.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 mb-4 shrink-0 bg-slate-900/50 p-2 rounded-2xl border border-slate-800/80">
             <span className="text-xs font-black text-slate-300 px-2 flex items-center gap-1.5">
-              <Icon icon="solar:map-point-wave-bold" className="w-4 h-4 text-cyan-400" />
+              <Icon icon="solar:map-point-linear" className="w-4 h-4 text-cyan-400" />
               <span>Planta / Zona:</span>
             </span>
 
@@ -1131,7 +1131,7 @@ export default function MesasPage() {
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-slate-800'
                     }`}
                 >
-                  <Icon icon="solar:map-point-bold" className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-cyan-400'}`} />
+                  <Icon icon="solar:map-point-linear" className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-cyan-400'}`} />
                   <span>{z}</span>
                   <span
                     className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${isSelected ? 'bg-cyan-800 text-white' : 'bg-slate-800 text-slate-400'
@@ -1241,7 +1241,7 @@ export default function MesasPage() {
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-extrabold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40 max-w-[65%] truncate shrink-0 shadow-sm"
                           title={`Ubicación / Planta: ${mesa.zona}`}
                         >
-                          <Icon icon="solar:map-point-wave-bold" className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                          <Icon icon="solar:map-point-linear" className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                           <span className="truncate">{mesa.zona}</span>
                         </span>
                       ) : (
@@ -1249,7 +1249,7 @@ export default function MesasPage() {
                           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-semibold text-slate-500 bg-slate-900/60 border border-slate-800/80 shrink-0"
                           title="Sin zona especificada"
                         >
-                          <Icon icon="solar:streets-map-bold" className="w-2.5 h-2.5 text-slate-500" />
+                          <Icon icon="solar:map-bold" className="w-2.5 h-2.5 text-slate-500" />
                           <span>General</span>
                         </span>
                       )}
@@ -1585,7 +1585,7 @@ export default function MesasPage() {
                       <span>Mesa #{modalMesa.numero}</span>
                       {modalMesa.zona && (
                         <span className="text-xs font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                          <Icon icon="solar:map-point-wave-bold" className="w-3 h-3 text-cyan-400" />
+                          <Icon icon="solar:map-point-linear" className="w-3 h-3 text-cyan-400" />
                           <span>{modalMesa.zona}</span>
                         </span>
                       )}

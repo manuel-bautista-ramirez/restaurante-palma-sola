@@ -998,7 +998,7 @@ export default function ComanderoPage() {
                 </span>
                 {mesaActual?.zona && (
                   <span className="text-xs font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-xs">
-                    <Icon icon="solar:map-point-wave-bold" className="w-3 h-3 text-cyan-400" />
+                    <Icon icon="solar:map-point-linear" className="w-3 h-3 text-cyan-400" />
                     <span>{mesaActual.zona}</span>
                   </span>
                 )}

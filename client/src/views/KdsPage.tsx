@@ -459,7 +459,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                           </span>
                           {pedido.mesa_zona && (
                             <span className="text-[10px] text-cyan-300 font-extrabold bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
-                              <Icon icon="solar:map-point-wave-bold" className="w-2.5 h-2.5 text-cyan-400" />
+                              <Icon icon="solar:map-point-linear" className="w-2.5 h-2.5 text-cyan-400" />
                               {pedido.mesa_zona}
                             </span>
                           )}
@@ -797,7 +797,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                         </span>
                         {pedido.mesa_zona && (
                           <span className="text-[10px] text-cyan-300 font-extrabold bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
-                            <Icon icon="solar:map-point-wave-bold" className="w-2.5 h-2.5 text-cyan-400" />
+                            <Icon icon="solar:map-point-linear" className="w-2.5 h-2.5 text-cyan-400" />
                             {pedido.mesa_zona}
                           </span>
                         )}
