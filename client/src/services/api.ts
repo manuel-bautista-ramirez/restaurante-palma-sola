@@ -122,6 +122,7 @@ export interface Pedido {
   id: number;
   mesa_id: number;
   mesa_numero: number;
+  mesa_zona?: string | null;
   mesero_id: number;
   mesero_nombre: string;
   mesa_mesero_id?: number | null;
@@ -211,6 +212,7 @@ export interface VentaTicket {
   folio: string;
   mesa_id: number;
   mesa_numero: number;
+  mesa_zona?: string | null;
   pedido_ids: string;
   subtotal: number;
   descuento: number;

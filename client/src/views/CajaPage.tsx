@@ -16,6 +16,7 @@ interface Cuenta {
   cuenta_id: number;
   mesa_id: number;
   mesa_numero: number;
+  mesa_zona?: string | null;
   pedido_ids: string;
   subtotal: number;
   descuento: number;
@@ -744,6 +745,12 @@ export default function CajaPage() {
                         <span className="text-xl sm:text-2xl font-black text-white font-display">
                           Mesa #{c.mesa_numero}
                         </span>
+                        {c.mesa_zona && (
+                          <span className="text-[10px] font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1">
+                            <Icon icon="solar:map-point-wave-bold" className="w-2.5 h-2.5 text-cyan-400" />
+                            {c.mesa_zona}
+                          </span>
+                        )}
                         <span className="text-[9px] sm:text-[10px] text-slate-400 font-mono font-bold bg-slate-950 px-1.5 sm:px-2 py-0.5 rounded-lg border border-slate-800">
                           {numeroPedidos > 1
                             ? `${numeroPedidos} pedidos`
@@ -937,8 +944,14 @@ export default function CajaPage() {
           <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-2xl w-full p-3 sm:p-4 shadow-2xl relative text-white flex flex-col max-h-[95vh] overflow-y-auto">
             <div className="flex justify-between items-start pb-2 border-b border-slate-800 mb-2 sm:mb-3">
               <div>
-                <h3 className="text-base sm:text-lg font-black font-display text-white">
-                  Cobrar Mesa #{cuentaSeleccionada.mesa_numero}
+                <h3 className="text-base sm:text-lg font-black font-display text-white flex items-center gap-2">
+                  <span>Cobrar Mesa #{cuentaSeleccionada.mesa_numero}</span>
+                  {cuentaSeleccionada.mesa_zona && (
+                    <span className="text-xs font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1">
+                      <Icon icon="solar:map-point-wave-bold" className="w-3 h-3 text-cyan-400" />
+                      {cuentaSeleccionada.mesa_zona}
+                    </span>
+                  )}
                 </h3>
                 <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
                   Total:{" "}

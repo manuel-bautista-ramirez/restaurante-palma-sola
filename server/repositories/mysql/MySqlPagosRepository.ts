@@ -9,7 +9,7 @@ import { ItemPagoDTO } from '@/schemas/pagos.schema';
 export class MySqlPagosRepository implements IPagosRepository {
     async findAll(): Promise<any[]> {
         const [rows] = await db.query(`
-            SELECT p.*, c.total AS cuenta_total, m.numero AS mesa_numero, u.nombre AS cajero_nombre
+            SELECT p.*, c.total AS cuenta_total, m.numero AS mesa_numero, m.zona AS mesa_zona, u.nombre AS cajero_nombre
             FROM pagos p
             JOIN cuentas c ON p.cuenta_id = c.id
             JOIN mesas m ON c.mesa_id = m.id

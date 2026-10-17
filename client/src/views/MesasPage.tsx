@@ -133,6 +133,7 @@ export default function MesasPage() {
   const [cambiandoItem, setCambiandoItem] = useState(false);
 
   const [soloMisMesas, setSoloMisMesas] = useState(false);
+  const [filtroZona, setFiltroZona] = useState<string>('todas');
 
   const cargarPedidos = useCallback(async () => {
     try {
@@ -333,10 +334,25 @@ export default function MesasPage() {
     return mesa.estado;
   }, [pedidos]);
 
+  const zonasDisponibles = useMemo(() => {
+    const setZonas = new Set<string>();
+    mesas.forEach((m) => {
+      if (m.zona && m.zona.trim()) {
+        setZonas.add(m.zona.trim());
+      }
+    });
+    return Array.from(setZonas).sort();
+  }, [mesas]);
+
   const mesasFiltradas = mesas.filter((m) => {
     if (!m) return false;
     const estadoMesa = getEstadoEfectivoMesa(m);
     if (filtroEstado !== 'todos' && estadoMesa !== filtroEstado) return false;
+
+    if (filtroZona !== 'todas') {
+      const zonaMesa = (m.zona || '').trim().toLowerCase();
+      if (zonaMesa !== filtroZona.toLowerCase()) return false;
+    }
 
     if (soloMisMesas && user?.rol === 'mesero') {
       const atencion = mesasAtendidas.find((a) => a.mesaId === m.id);
@@ -795,7 +811,9 @@ export default function MesasPage() {
 
                 {/* Lista dividida por Mesa */}
                 <div className="space-y-3">
-                  {gruposListosPorMesa.map((grupo) => (
+                  {gruposListosPorMesa.map((grupo) => {
+                    const mesaInfo = mesas.find((m) => m.numero === grupo.mesaNumero || m.id === grupo.mesaId);
+                    return (
                     <div
                       key={`grupo-listo-mesa-${grupo.mesaNumero}`}
                       className="bg-slate-900/90 border border-purple-500/40 rounded-2xl p-3 shadow-lg shadow-purple-950/20"
@@ -808,6 +826,12 @@ export default function MesasPage() {
                             <span className="text-sm font-black text-white font-display tracking-wide">
                               Mesa #{grupo.mesaNumero}
                             </span>
+                            {mesaInfo?.zona && (
+                              <span className="text-[10px] font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.5 rounded-md flex items-center gap-1">
+                                <Icon icon="solar:map-point-wave-bold" className="w-2.5 h-2.5 text-cyan-400" />
+                                {mesaInfo.zona}
+                              </span>
+                            )}
                           </div>
 
                           <span className="text-xs font-bold text-purple-200 bg-purple-950/80 border border-purple-800/60 px-2.5 py-0.5 rounded-lg">
@@ -889,7 +913,8 @@ export default function MesasPage() {
                         ))}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -913,7 +938,9 @@ export default function MesasPage() {
 
                 {/* Lista dividida por Mesa */}
                 <div className="space-y-3">
-                  {gruposEnEntregaPorMesa.map((grupo) => (
+                  {gruposEnEntregaPorMesa.map((grupo) => {
+                    const mesaInfo = mesas.find((m) => m.numero === grupo.mesaNumero || m.id === grupo.mesaId);
+                    return (
                     <div
                       key={`grupo-entrega-mesa-${grupo.mesaNumero}`}
                       className="bg-slate-900/90 border border-cyan-500/40 rounded-2xl p-3 shadow-lg shadow-cyan-950/20"
@@ -926,6 +953,12 @@ export default function MesasPage() {
                             <span className="text-sm font-black text-white font-display tracking-wide">
                               Mesa #{grupo.mesaNumero}
                             </span>
+                            {mesaInfo?.zona && (
+                              <span className="text-[10px] font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.5 rounded-md flex items-center gap-1">
+                                <Icon icon="solar:map-point-wave-bold" className="w-2.5 h-2.5 text-cyan-400" />
+                                {mesaInfo.zona}
+                              </span>
+                            )}
                           </div>
 
                           <span className="text-xs font-bold text-cyan-200 bg-cyan-950/80 border border-cyan-800/60 px-2.5 py-0.5 rounded-lg flex items-center gap-1">
@@ -992,7 +1025,8 @@ export default function MesasPage() {
                         ))}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1066,6 +1100,50 @@ export default function MesasPage() {
             )}
           </div>
         </div>
+
+        {/* Filtro secundario por Planta / Zona */}
+        {zonasDisponibles.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 mb-4 shrink-0 bg-slate-900/50 p-2 rounded-2xl border border-slate-800/80">
+            <span className="text-xs font-black text-slate-300 px-2 flex items-center gap-1.5">
+              <Icon icon="solar:map-point-wave-bold" className="w-4 h-4 text-cyan-400" />
+              <span>Planta / Zona:</span>
+            </span>
+
+            <button
+              onClick={() => setFiltroZona('todas')}
+              className={`px-3 py-1 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${filtroZona === 'todas'
+                ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                }`}
+            >
+              Todas ({mesas.length})
+            </button>
+
+            {zonasDisponibles.map((z) => {
+              const countZ = mesas.filter((m) => (m.zona || '').trim().toLowerCase() === z.toLowerCase()).length;
+              const isSelected = filtroZona.toLowerCase() === z.toLowerCase();
+              return (
+                <button
+                  key={z}
+                  onClick={() => setFiltroZona(isSelected ? 'todas' : z)}
+                  className={`px-3 py-1 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${isSelected
+                    ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/30'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-slate-800'
+                    }`}
+                >
+                  <Icon icon="solar:map-point-bold" className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-cyan-400'}`} />
+                  <span>{z}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${isSelected ? 'bg-cyan-800 text-white' : 'bg-slate-800 text-slate-400'
+                      }`}
+                  >
+                    {countZ}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Grid de Mesas */}
         <div className="flex-1 overflow-y-auto min-h-0">
@@ -1147,7 +1225,7 @@ export default function MesasPage() {
                 >
                   {/* Cabecera de Mesa */}
                   <div className="min-w-0">
-                    <div className="flex justify-between items-start mb-2 min-w-0">
+                    <div className="flex justify-between items-start mb-2 min-w-0 gap-1.5">
                       <div className="min-w-0">
                         <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
                           Mesa
@@ -1156,6 +1234,25 @@ export default function MesasPage() {
                           #{mesa.numero}
                         </p>
                       </div>
+
+                      {/* Badge visible con el Nombre de la Planta / Zona / Ubicación */}
+                      {mesa.zona ? (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-extrabold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40 max-w-[65%] truncate shrink-0 shadow-sm"
+                          title={`Ubicación / Planta: ${mesa.zona}`}
+                        >
+                          <Icon icon="solar:map-point-wave-bold" className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                          <span className="truncate">{mesa.zona}</span>
+                        </span>
+                      ) : (
+                        <span
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-semibold text-slate-500 bg-slate-900/60 border border-slate-800/80 shrink-0"
+                          title="Sin zona especificada"
+                        >
+                          <Icon icon="solar:streets-map-bold" className="w-2.5 h-2.5 text-slate-500" />
+                          <span>General</span>
+                        </span>
+                      )}
                     </div>
 
                     {/* Estado Visual y Badge de Mesero que atiende */}
@@ -1484,10 +1581,16 @@ export default function MesasPage() {
                     #{modalMesa.numero}
                   </div>
                   <div>
-                    <h3 className="text-lg font-black font-display text-white">
-                      Mesa #{modalMesa.numero}
+                    <h3 className="text-lg font-black font-display text-white flex items-center gap-2">
+                      <span>Mesa #{modalMesa.numero}</span>
+                      {modalMesa.zona && (
+                        <span className="text-xs font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1">
+                          <Icon icon="solar:map-point-wave-bold" className="w-3 h-3 text-cyan-400" />
+                          <span>{modalMesa.zona}</span>
+                        </span>
+                      )}
                     </h3>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-400 mt-0.5">
                       Capacidad: {modalMesa.capacidad} personas • Estado: {ESTADOS_CONFIG[modalMesa.estado]?.label}
                     </p>
                   </div>

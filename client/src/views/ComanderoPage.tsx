@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
-import { api, type Producto, type Pedido, type Categoria } from '@/services/api';
+import { api, type Producto, type Pedido, type Categoria, type Mesa } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { useAuthStore } from '@/stores/authStore';
 import { useTableStore } from '@/stores/tableStore';
@@ -250,6 +250,7 @@ export default function ComanderoPage() {
 
   // Pedido activo previo de la mesa y pestaña lateral ('nuevo' vs 'ordenado')
   const [pedidoActivo, setPedidoActivo] = useState<Pedido | null>(null);
+  const [mesaActual, setMesaActual] = useState<Mesa | null>(null);
   const [tabLateral, setTabLateral] = useState<'nuevo' | 'ordenado'>('nuevo');
 
   // Estados visuales táctiles para feedback inmediato al mesero
@@ -313,6 +314,8 @@ export default function ComanderoPage() {
           return;
         }
       }
+
+      setMesaActual(mesaActual || null);
 
       if (mesaActual && mesaActual.estado === 'disponible') {
         setPedidoActivo(null);
@@ -907,7 +910,7 @@ export default function ComanderoPage() {
 
       addToast({
         title: `¡Comanda Marchada con Éxito!`,
-        description: `Mesa #${mesaId} enviada a Cocina y Bar en tiempo real (${items.length} items)`,
+        description: `Mesa #${mesaActual?.numero || mesaId} ${mesaActual?.zona ? `(${mesaActual.zona}) ` : ''}enviada a Cocina y Bar en tiempo real (${items.length} items)`,
         type: 'order',
         duration: 5500,
       });
@@ -991,8 +994,14 @@ export default function ComanderoPage() {
               <div className="flex items-center gap-2 bg-emerald-950/50 border border-emerald-500/30 px-3.5 py-1.5 rounded-2xl">
                 <span className="text-xs font-bold text-slate-400">Atendiendo:</span>
                 <span className="text-sm sm:text-base font-black text-emerald-400 font-display">
-                  MESA #{mesaId}
+                  MESA #{mesaActual?.numero || mesaId}
                 </span>
+                {mesaActual?.zona && (
+                  <span className="text-xs font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-xs">
+                    <Icon icon="solar:map-point-wave-bold" className="w-3 h-3 text-cyan-400" />
+                    <span>{mesaActual.zona}</span>
+                  </span>
+                )}
               </div>
             </div>
           </div>
