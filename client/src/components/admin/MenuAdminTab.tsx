@@ -12,6 +12,8 @@ import {
 } from '@/services/api';
 import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 import { getCategoriaIcon } from '@/views/ComanderoPage';
+import { usePagination } from '@/components/providers/PaginationProvider';
+import PaginationControls from '@/components/ui/PaginationControls';
 
 const INGREDIENTES_COCINA_COMUNES = [
   'Cebolla',
@@ -419,6 +421,12 @@ export default function MenuAdminTab() {
   const totalCocina = productos.filter((p) => p.area === 'cocina').length;
   const totalBar = productos.filter((p) => p.area === 'bar').length;
 
+  const pagination = usePagination<Producto>({
+    data: productosFiltrados,
+    initialPageSize: 15,
+    pageSizeOptions: [10, 15, 25, 50, 100],
+  });
+
   return (
     <div className="flex flex-col h-full space-y-1 min-h-0">
       {/* Notificaciones */}
@@ -580,7 +588,7 @@ export default function MenuAdminTab() {
           <div className="lg:hidden flex-1 min-h-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 flex flex-col">
             <div className="overflow-auto flex-1 pr-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {productosFiltrados.map((prod) => {
+              {pagination.paginatedData.map((prod) => {
             const ingr: string[] = Array.isArray(prod.ingredientes)
               ? prod.ingredientes
               : typeof prod.ingredientes === 'string'
@@ -792,7 +800,7 @@ export default function MenuAdminTab() {
                 </tr>
               </thead>
               <tbody>
-                {productosFiltrados.map((prod) => {
+                {pagination.paginatedData.map((prod) => {
                   const esCocina = prod.area === 'cocina';
 
                   return (
@@ -854,6 +862,8 @@ export default function MenuAdminTab() {
               </tbody>
             </table>
           </div>
+
+          <PaginationControls pagination={pagination} itemLabel="platillos y bebidas" />
         </>
       )}
 

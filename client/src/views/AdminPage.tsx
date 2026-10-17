@@ -13,6 +13,8 @@ import MesasAdminTab from '@/components/admin/MesasAdminTab';
 import ModalPortal from '@/components/ui/ModalPortal';
 import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 import BackupsAdminTab from '@/components/admin/BackupsAdminTab';
+import { usePagination } from '@/components/providers/PaginationProvider';
+import PaginationControls from '@/components/ui/PaginationControls';
 
 type Tab = 'menu' | 'usuarios' | 'mesas' | 'permisos' | 'sistema' | 'respaldos' | 'restaurante';
 type Health = Awaited<ReturnType<typeof api.getAdminHealth>>;
@@ -172,6 +174,12 @@ function AdminPageContent() {
     `${user.nombre} ${user.usuario} ${user.rol}`.toLocaleLowerCase().includes(userSearch.trim().toLocaleLowerCase())
   );
 
+  const usersPagination = usePagination<AdminUser>({
+    data: filteredUsers,
+    initialPageSize: 10,
+    pageSizeOptions: [5, 10, 20, 50],
+  });
+
   const saveSettings = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
@@ -308,7 +316,7 @@ function AdminPageContent() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredUsers.map((user) => (
+                      {usersPagination.paginatedData.map((user) => (
                         <tr key={user.id} className="border-t border-slate-800 hover:bg-slate-800/30">
                           <td className="px-2 py-1.5">
                             <div className="flex items-center gap-2">
@@ -375,7 +383,7 @@ function AdminPageContent() {
               <div className="lg:hidden flex-1 min-h-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 flex flex-col">
                 <div className="overflow-auto flex-1 pr-1">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
-                  {filteredUsers.map((user) => (
+                  {usersPagination.paginatedData.map((user) => (
                     <div
                       key={user.id}
                       className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5"
@@ -437,6 +445,8 @@ function AdminPageContent() {
                 </div>
                 </div>
               </div>
+
+              <PaginationControls pagination={usersPagination} itemLabel="usuarios" />
             </section>
           )}
 

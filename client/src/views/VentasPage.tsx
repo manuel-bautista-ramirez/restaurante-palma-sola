@@ -10,6 +10,8 @@ import { useToastStore } from "@/stores/toastStore";
 import Icon from "@/components/ui/Icon";
 import EmptyState from "@/components/ui/EmptyState";
 import SelectSearchCreate from "@/components/ui/SelectSearchCreate";
+import { usePagination } from "@/components/providers/PaginationProvider";
+import PaginationControls from "@/components/ui/PaginationControls";
 
 export default function VentasPage() {
   const [ventas, setVentas] = useState<VentaTicket[]>([]);
@@ -34,6 +36,12 @@ export default function VentasPage() {
   const [metodoPago, setMetodoPago] = useState<string>("todos");
   const [search, setSearch] = useState("");
   const { addToast } = useToastStore();
+
+  const pagination = usePagination<VentaTicket>({
+    data: ventas,
+    initialPageSize: 15,
+    pageSizeOptions: [10, 15, 25, 50, 100],
+  });
 
   const cargarVentas = useCallback(async () => {
     setLoading(true);
@@ -409,7 +417,7 @@ export default function VentasPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 text-xs">
-                  {ventas.map((venta) => {
+                  {pagination.paginatedData.map((venta) => {
                       const cantProductos = venta.items.reduce(
                         (sum, item) => sum + item.cantidad,
                         0,
@@ -547,6 +555,7 @@ export default function VentasPage() {
                   </tbody>
                 </table>
               </div>
+              <PaginationControls pagination={pagination} itemLabel="tickets" />
             </div>
           )}
       </main>

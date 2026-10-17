@@ -7,6 +7,8 @@ import { api, type InventarioItem, type InsumoAlmacen, type MovimientoInventario
 import { useToastStore } from '@/stores/toastStore';
 import Icon from '@/components/ui/Icon';
 import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
+import { usePagination } from '@/components/providers/PaginationProvider';
+import PaginationControls from '@/components/ui/PaginationControls';
 
 const ESTADO_STOCK_CONFIG: Record<
   'agotado' | 'bajo' | 'disponible',
@@ -596,6 +598,24 @@ export default function InventarioPage() {
     disponible: inventarioSeguro.filter((i) => i.estado_stock === 'disponible').length,
   };
 
+  const insumosPagination = usePagination<InsumoAlmacen>({
+    data: insumosFiltrados,
+    initialPageSize: 15,
+    pageSizeOptions: [10, 15, 25, 50, 100],
+  });
+
+  const platillosPagination = usePagination<InventarioItem>({
+    data: inventarioSeguro,
+    initialPageSize: 15,
+    pageSizeOptions: [10, 15, 25, 50, 100],
+  });
+
+  const movimientosPagination = usePagination<MovimientoInventario>({
+    data: movimientosFiltrados,
+    initialPageSize: 15,
+    pageSizeOptions: [10, 15, 25, 50, 100],
+  });
+
   return (
     <div className="flex h-screen flex-col bg-slate-950 text-slate-100 overflow-hidden">
       <Navbar />
@@ -777,7 +797,7 @@ export default function InventarioPage() {
                   {/* Cards para móvil y tablet */}
                   <div className="lg:hidden overflow-auto flex-1">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
-                      {insumosFiltrados.map((item) => {
+                      {insumosPagination.paginatedData.map((item) => {
                         const estado = ESTADO_STOCK_CONFIG[item.estado_stock];
                         const esFrio = item.categoria === 'frio';
 
@@ -885,7 +905,7 @@ export default function InventarioPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {insumosFiltrados.map((item) => {
+                        {insumosPagination.paginatedData.map((item) => {
                           const estado = ESTADO_STOCK_CONFIG[item.estado_stock];
                           const esFrio = item.categoria === 'frio';
 
@@ -987,6 +1007,7 @@ export default function InventarioPage() {
                       </tbody>
                     </table>
                   </div>
+                  <PaginationControls pagination={insumosPagination} itemLabel="insumos" />
                 </>
               )}
             </div>
@@ -1073,7 +1094,7 @@ export default function InventarioPage() {
                   {/* Cards para móvil y tablet */}
                   <div className="lg:hidden overflow-auto flex-1">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
-                      {inventario.map((item) => {
+                      {platillosPagination.paginatedData.map((item) => {
                         const estadoConfig = ESTADO_STOCK_CONFIG[item.estado_stock];
                         return (
                           <div
@@ -1174,7 +1195,7 @@ export default function InventarioPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {inventario.map((item) => {
+                        {platillosPagination.paginatedData.map((item) => {
                           const estadoConfig = ESTADO_STOCK_CONFIG[item.estado_stock];
                           return (
                             <tr key={item.id} className="border-t border-slate-800 hover:bg-slate-800/30 transition">
@@ -1244,6 +1265,7 @@ export default function InventarioPage() {
                       </tbody>
                     </table>
                   </div>
+                  <PaginationControls pagination={platillosPagination} itemLabel="platillos" />
                 </>
               )}
             </div>
@@ -1322,7 +1344,7 @@ export default function InventarioPage() {
                 {/* Cards para móvil y tablet */}
                 <div className="lg:hidden rounded-xl border border-slate-800 bg-slate-900/90 overflow-y-auto">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
-                    {movimientosFiltrados.map((m) => {
+                    {movimientosPagination.paginatedData.map((m) => {
                       const tipoConfig = TIPO_MOVIMIENTO_CONFIG[m.tipo_movimiento] || {
                         label: m.tipo_movimiento,
                         bg: 'bg-slate-800 border-slate-700',
@@ -1403,7 +1425,7 @@ export default function InventarioPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60">
-                      {movimientosFiltrados.map((m) => {
+                      {movimientosPagination.paginatedData.map((m) => {
                         const tipoConfig = TIPO_MOVIMIENTO_CONFIG[m.tipo_movimiento] || {
                           label: m.tipo_movimiento,
                           bg: 'bg-slate-800 border-slate-700',
@@ -1447,6 +1469,7 @@ export default function InventarioPage() {
                     </tbody>
                   </table>
                 </div>
+                <PaginationControls pagination={movimientosPagination} itemLabel="movimientos" />
               </>
             )}
           </div>

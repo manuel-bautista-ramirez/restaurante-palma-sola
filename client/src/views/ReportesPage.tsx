@@ -7,6 +7,8 @@ import Footer from '@/components/layout/Footer';
 import { api } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
 import Icon from '@/components/ui/Icon';
+import { usePagination } from '@/components/providers/PaginationProvider';
+import PaginationControls from '@/components/ui/PaginationControls';
 
 type Periodo = 'dia' | 'semana' | 'quincena' | 'mes';
 
@@ -26,6 +28,19 @@ export default function ReportesPage() {
   const [ventasPorMetodo, setVentasPorMetodo] = useState<any[]>([]);
   const [topProductos, setTopProductos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const topProductosPagination = usePagination({
+    data: topProductos,
+    initialPageSize: 5,
+    pageSizeOptions: [5, 10, 20],
+  });
+
+  const ventasDias = ventasData?.datos || [];
+  const ventasDiasPagination = usePagination({
+    data: ventasDias,
+    initialPageSize: 7,
+    pageSizeOptions: [7, 14, 30],
+  });
 
   const cargarReportes = useCallback(async () => {
     try {
@@ -251,29 +266,33 @@ export default function ReportesPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {topProductos.map((producto, index) => (
-                        <tr key={producto.id} className="border-b border-slate-800 hover:bg-slate-800/50 transition">
-                          <td className="p-1.5">
-                            <div className="w-3 h-3 rounded bg-slate-800 flex items-center justify-center font-black text-emerald-400 font-display text-[8px]">
-                              #{index + 1}
-                            </div>
-                          </td>
-                          <td className="p-1.5">
-                            <p className="font-extrabold text-[8px] text-white truncate">{producto.nombre}</p>
-                          </td>
-                          <td className="p-1.5">
-                            <p className="text-[7px] text-slate-400">{producto.categoria}</p>
-                          </td>
-                          <td className="p-1.5">
-                            <p className="text-[7px] text-slate-400 capitalize">{producto.area}</p>
-                          </td>
-                          <td className="p-1.5 text-right">
-                            <p className="font-black text-[9px] text-emerald-400 font-display">{producto.total_vendidos}</p>
-                          </td>
-                        </tr>
-                      ))}
+                      {topProductosPagination.paginatedData.map((producto, index) => {
+                        const ranking = (topProductosPagination.page - 1) * topProductosPagination.pageSize + index + 1;
+                        return (
+                          <tr key={producto.id} className="border-b border-slate-800 hover:bg-slate-800/50 transition">
+                            <td className="p-1.5">
+                              <div className="w-3 h-3 rounded bg-slate-800 flex items-center justify-center font-black text-emerald-400 font-display text-[8px]">
+                                #{ranking}
+                              </div>
+                            </td>
+                            <td className="p-1.5">
+                              <p className="font-extrabold text-[8px] text-white truncate">{producto.nombre}</p>
+                            </td>
+                            <td className="p-1.5">
+                              <p className="text-[7px] text-slate-400">{producto.categoria}</p>
+                            </td>
+                            <td className="p-1.5">
+                              <p className="text-[7px] text-slate-400 capitalize">{producto.area}</p>
+                            </td>
+                            <td className="p-1.5 text-right">
+                              <p className="font-black text-[9px] text-emerald-400 font-display">{producto.total_vendidos}</p>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
+                  <PaginationControls pagination={topProductosPagination} compact={true} itemLabel="platillos" />
                 </div>
               )}
             </div>
@@ -298,7 +317,7 @@ export default function ReportesPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {ventasData.datos.map((dia: any) => (
+                      {ventasDiasPagination.paginatedData.map((dia: any) => (
                         <tr key={dia.fecha} className="border-t border-slate-800">
                           <td className="p-1.5 font-semibold text-white">{dia.fecha}</td>
                           <td className="p-1.5 font-bold text-emerald-400">${dia.total_ventas.toFixed(2)}</td>
@@ -310,6 +329,7 @@ export default function ReportesPage() {
                       ))}
                     </tbody>
                   </table>
+                  <PaginationControls pagination={ventasDiasPagination} compact={true} itemLabel="días" />
                 </div>
               </div>
             )}
