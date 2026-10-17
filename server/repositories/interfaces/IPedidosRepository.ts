@@ -15,6 +15,7 @@ export interface PedidoEntity {
     id: number;
     mesa_id: number;
     mesa_numero?: number;
+    mesa_zona?: string | null;
     mesero_id: number;
     mesero_nombre?: string;
     mesa_mesero_id?: number | null;

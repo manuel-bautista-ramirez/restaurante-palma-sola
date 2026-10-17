@@ -404,6 +404,9 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
             <EmptyState
               title="Línea despejada"
               description='No hay comandas pendientes de cocción. Puedes revisar la pestaña "En Pase / Barra" para ver los platillos listos.'
+              actionText="Ver platillos en pase"
+              onAction={() => setTabKds("pase")}
+              actionIcon="solar:bell-bing-bold"
             />
           ) : (
             <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
@@ -454,6 +457,12 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                           <span className="text-xl font-black text-white font-display">
                             Mesa #{pedido.mesa_numero}
                           </span>
+                          {pedido.mesa_zona && (
+                            <span className="text-[10px] text-cyan-300 font-extrabold bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
+                              <Icon icon="solar:map-point-wave-bold" className="w-2.5 h-2.5 text-cyan-400" />
+                              {pedido.mesa_zona}
+                            </span>
+                          )}
                           <span className="text-[10px] text-slate-400 font-bold bg-slate-800 px-2 py-0.5 rounded-md">
                             #{pedido.id}
                           </span>
@@ -757,6 +766,9 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
             title="No hay platillos en mostrador"
             description="Los meseros han retirado y entregado todos los platillos terminados a las mesas."
             icon="solar:bell-bing-bold"
+            onClose={() => setTabKds("preparacion")}
+            actionText="Volver a comandas activas"
+            actionIcon="solar:fire-bold"
           />
         ) : (
           <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
@@ -779,9 +791,17 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                 >
                   <div className="bg-slate-950/80 px-4 py-3 border-b border-purple-500/30 flex justify-between items-center">
                     <div>
-                      <span className="text-xl font-black text-white font-display">
-                        Mesa #{pedido.mesa_numero}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl font-black text-white font-display">
+                          Mesa #{pedido.mesa_numero}
+                        </span>
+                        {pedido.mesa_zona && (
+                          <span className="text-[10px] text-cyan-300 font-extrabold bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
+                            <Icon icon="solar:map-point-wave-bold" className="w-2.5 h-2.5 text-cyan-400" />
+                            {pedido.mesa_zona}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[10px] text-purple-300 font-bold flex items-center gap-1">
                         <Icon icon="solar:user-bold" className="w-3 h-3" />
                         <span>Responsable: {responsableNombre}</span>

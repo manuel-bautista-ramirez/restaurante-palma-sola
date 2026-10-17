@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -10,6 +10,8 @@ import { api } from '@/services/api';
 import ModalPortal from '@/components/ui/ModalPortal';
 
 type ConnectionStatus = 'connected' | 'unstable' | 'disconnected';
+
+const CROP_BOX_SIZE = 240;
 
 export default function Navbar() {
   const [mounted, setMounted] = useState(false);
@@ -24,7 +26,19 @@ export default function Navbar() {
   const [photoPreview, setPhotoPreview] = useState(user?.foto_url || '');
   const [showCropModal, setShowCropModal] = useState(false);
   const [imageToCrop, setImageToCrop] = useState<string>('');
-  const [cropPosition, setCropPosition] = useState({ x: 0, y: 0, scale: 1 });
+  const [cropBox, setCropBox] = useState({ x: 0, y: 0, width: 220, height: 220 });
+  const [cropShape, setCropShape] = useState<'square' | 'circle' | 'free'>('square');
+  const [imageLayout, setImageLayout] = useState({
+    displayWidth: 0,
+    displayHeight: 0,
+    offsetX: 0,
+    offsetY: 0,
+    naturalWidth: 0,
+    naturalHeight: 0,
+  });
+  const [containerSize, setContainerSize] = useState(340);
+  const [activeHandle, setActiveHandle] = useState<'tl' | 'tr' | 'bl' | 'br' | 'move' | null>(null);
+  const dragStartRef = useRef({ startX: 0, startY: 0, boxX: 0, boxY: 0, boxW: 0, boxH: 0 });
 
   useEffect(() => {
     setMounted(true);
@@ -74,7 +88,7 @@ export default function Navbar() {
     logout();
     router.push('/login');
   };
-  
+
   const handleProfileClick = () => {
     setEditName(user?.nombre || '');
     setEditPhoto(user?.foto_url || '');
@@ -82,10 +96,20 @@ export default function Navbar() {
     setShowProfileModal(true);
   };
 
+  useEffect(() => {
+    if (!activeHandle) return;
+    const handleGlobalUp = () => setActiveHandle(null);
+    window.addEventListener('pointerup', handleGlobalUp);
+    window.addEventListener('pointercancel', handleGlobalUp);
+    return () => {
+      window.removeEventListener('pointerup', handleGlobalUp);
+      window.removeEventListener('pointercancel', handleGlobalUp);
+    };
+  }, [activeHandle]);
+
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // Validar tamaño máximo (20MB)
       if (file.size > 20 * 1024 * 1024) {
         alert('La imagen es muy grande. Por favor usa una imagen menor a 20MB.');
         return;
@@ -94,9 +118,40 @@ export default function Navbar() {
       const reader = new FileReader();
       reader.onloadend = () => {
         const base64 = reader.result as string;
-        setImageToCrop(base64);
-        setCropPosition({ x: 0, y: 0, scale: 1 });
-        setShowCropModal(true);
+        const img = new window.Image();
+        img.onload = () => {
+          const cSize = typeof window !== 'undefined' ? Math.min(340, window.innerWidth - 64) : 340;
+          setContainerSize(cSize);
+
+          const fitScale = Math.min(cSize / img.naturalWidth, cSize / img.naturalHeight);
+          const dWidth = Math.round(img.naturalWidth * fitScale);
+          const dHeight = Math.round(img.naturalHeight * fitScale);
+          const offX = Math.round((cSize - dWidth) / 2);
+          const offY = Math.round((cSize - dHeight) / 2);
+
+          setImageLayout({
+            displayWidth: dWidth,
+            displayHeight: dHeight,
+            offsetX: offX,
+            offsetY: offY,
+            naturalWidth: img.naturalWidth,
+            naturalHeight: img.naturalHeight,
+          });
+
+          // Iniciar recuadro al 88% del lado menor
+          const initSize = Math.round(Math.min(dWidth, dHeight) * 0.88);
+          setCropBox({
+            x: Math.round(offX + (dWidth - initSize) / 2),
+            y: Math.round(offY + (dHeight - initSize) / 2),
+            width: initSize,
+            height: initSize,
+          });
+
+          setImageToCrop(base64);
+          setCropShape('square');
+          setShowCropModal(true);
+        };
+        img.src = base64;
       };
       reader.onerror = () => {
         alert('Error al cargar la imagen. Por favor intenta con otra.');
@@ -105,34 +160,187 @@ export default function Navbar() {
     }
   };
 
+  const handleStartDrag = (handle: 'tl' | 'tr' | 'bl' | 'br' | 'move', e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setActiveHandle(handle);
+    dragStartRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      boxX: cropBox.x,
+      boxY: cropBox.y,
+      boxW: cropBox.width,
+      boxH: cropBox.height,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activeHandle) return;
+    const dx = e.clientX - dragStartRef.current.startX;
+    const dy = e.clientY - dragStartRef.current.startY;
+    const { boxX, boxY, boxW, boxH } = dragStartRef.current;
+
+    const minSize = 44;
+    const minX = imageLayout.offsetX;
+    const maxX = imageLayout.offsetX + imageLayout.displayWidth;
+    const minY = imageLayout.offsetY;
+    const maxY = imageLayout.offsetY + imageLayout.displayHeight;
+
+    if (activeHandle === 'move') {
+      const newX = Math.max(minX, Math.min(maxX - boxW, boxX + dx));
+      const newY = Math.max(minY, Math.min(maxY - boxH, boxY + dy));
+      setCropBox((prev) => ({ ...prev, x: newX, y: newY }));
+      return;
+    }
+
+    if (cropShape === 'free') {
+      let newX = boxX;
+      let newY = boxY;
+      let newW = boxW;
+      let newH = boxH;
+
+      if (activeHandle === 'br') {
+        newW = Math.max(minSize, Math.min(maxX - boxX, boxW + dx));
+        newH = Math.max(minSize, Math.min(maxY - boxY, boxH + dy));
+      } else if (activeHandle === 'bl') {
+        const targetX = Math.max(minX, Math.min(boxX + boxW - minSize, boxX + dx));
+        newW = boxX + boxW - targetX;
+        newX = targetX;
+        newH = Math.max(minSize, Math.min(maxY - boxY, boxH + dy));
+      } else if (activeHandle === 'tr') {
+        newW = Math.max(minSize, Math.min(maxX - boxX, boxW + dx));
+        const targetY = Math.max(minY, Math.min(boxY + boxH - minSize, boxY + dy));
+        newH = boxY + boxH - targetY;
+        newY = targetY;
+      } else if (activeHandle === 'tl') {
+        const targetX = Math.max(minX, Math.min(boxX + boxW - minSize, boxX + dx));
+        const targetY = Math.max(minY, Math.min(boxY + boxH - minSize, boxY + dy));
+        newW = boxX + boxW - targetX;
+        newH = boxY + boxH - targetY;
+        newX = targetX;
+        newY = targetY;
+      }
+
+      setCropBox({ x: newX, y: newY, width: newW, height: newH });
+    } else {
+      // Proporcional 1:1 (Cuadrado o Redondo)
+      if (activeHandle === 'br') {
+        const delta = Math.max(dx, dy);
+        const maxAllowed = Math.min(maxX - boxX, maxY - boxY);
+        const newSize = Math.max(minSize, Math.min(maxAllowed, boxW + delta));
+        setCropBox({ x: boxX, y: boxY, width: newSize, height: newSize });
+      } else if (activeHandle === 'tl') {
+        const delta = Math.min(dx, dy);
+        const anchorX = boxX + boxW;
+        const anchorY = boxY + boxH;
+        const maxAllowed = Math.min(anchorX - minX, anchorY - minY);
+        const newSize = Math.max(minSize, Math.min(maxAllowed, boxW - delta));
+        setCropBox({
+          x: anchorX - newSize,
+          y: anchorY - newSize,
+          width: newSize,
+          height: newSize,
+        });
+      } else if (activeHandle === 'tr') {
+        const delta = (dx - dy) / 2;
+        const anchorX = boxX;
+        const anchorY = boxY + boxH;
+        const maxAllowed = Math.min(maxX - anchorX, anchorY - minY);
+        const newSize = Math.max(minSize, Math.min(maxAllowed, boxW + delta));
+        setCropBox({
+          x: anchorX,
+          y: anchorY - newSize,
+          width: newSize,
+          height: newSize,
+        });
+      } else if (activeHandle === 'bl') {
+        const delta = (-dx + dy) / 2;
+        const anchorX = boxX + boxW;
+        const anchorY = boxY;
+        const maxAllowed = Math.min(anchorX - minX, maxY - anchorY);
+        const newSize = Math.max(minSize, Math.min(maxAllowed, boxW + delta));
+        setCropBox({
+          x: anchorX - newSize,
+          y: anchorY,
+          width: newSize,
+          height: newSize,
+        });
+      }
+    }
+  };
+
+  const handlePointerUp = () => {
+    setActiveHandle(null);
+  };
+
+  const handleSwitchShape = (shape: 'square' | 'circle' | 'free') => {
+    setCropShape(shape);
+    if (shape === 'square' || shape === 'circle') {
+      const size = Math.min(cropBox.width, cropBox.height);
+      setCropBox((prev) => ({
+        ...prev,
+        width: size,
+        height: size,
+      }));
+    }
+  };
+
+  const handleResetCrop = () => {
+    if (!imageLayout.displayWidth || !imageLayout.displayHeight) return;
+    const initSize = Math.round(
+      Math.min(imageLayout.displayWidth, imageLayout.displayHeight) * 0.88
+    );
+    setCropBox({
+      x: Math.round(imageLayout.offsetX + (imageLayout.displayWidth - initSize) / 2),
+      y: Math.round(imageLayout.offsetY + (imageLayout.displayHeight - initSize) / 2),
+      width: initSize,
+      height: initSize,
+    });
+  };
+
   const handleCropImage = () => {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx || !imageLayout.naturalWidth || !imageLayout.displayWidth) return;
 
     const img = new window.Image();
     img.onload = () => {
-      const size = 200; // Tamaño final de la imagen
-      canvas.width = size;
-      canvas.height = size;
+      const outWidth = 400;
+      const aspectRatio = cropBox.height / cropBox.width;
+      const outHeight = Math.round(outWidth * aspectRatio);
+      canvas.width = outWidth;
+      canvas.height = outHeight;
 
-      const cropSize = size / cropPosition.scale;
-      const cropX = (img.width - cropSize) / 2 + cropPosition.x;
-      const cropY = (img.height - cropSize) / 2 + cropPosition.y;
+      const scaleX = imageLayout.naturalWidth / imageLayout.displayWidth;
+      const scaleY = imageLayout.naturalHeight / imageLayout.displayHeight;
+
+      const relativeX = cropBox.x - imageLayout.offsetX;
+      const relativeY = cropBox.y - imageLayout.offsetY;
+
+      const sourceX = Math.max(0, relativeX * scaleX);
+      const sourceY = Math.max(0, relativeY * scaleY);
+      const sourceWidth = Math.min(img.naturalWidth - sourceX, cropBox.width * scaleX);
+      const sourceHeight = Math.min(img.naturalHeight - sourceY, cropBox.height * scaleY);
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       ctx.drawImage(
         img,
-        cropX,
-        cropY,
-        cropSize,
-        cropSize,
+        sourceX,
+        sourceY,
+        sourceWidth,
+        sourceHeight,
         0,
         0,
-        size,
-        size
+        outWidth,
+        outHeight
       );
 
-      const croppedBase64 = canvas.toDataURL('image/jpeg', 0.9);
+      const croppedBase64 = canvas.toDataURL('image/jpeg', 0.92);
       setPhotoPreview(croppedBase64);
       setEditPhoto(croppedBase64);
       setShowCropModal(false);
@@ -490,101 +698,210 @@ export default function Navbar() {
         </ModalPortal>
       )}
 
-      {/* Modal de Recorte de Imagen */}
+      {/* Modal de Recorte de Imagen con tiradores en las esquinas */}
       {showCropModal && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/90 p-4"
+            className="fixed inset-0 z-110 flex items-center justify-center bg-black/90 p-3 sm:p-4"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) setShowCropModal(false);
             }}
           >
-            <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg p-6 mx-auto">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-bold text-white">Ajustar Foto de Perfil</h2>
+            <div className="bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl w-full max-w-md p-4 sm:p-6 mx-auto">
+              {/* Encabezado */}
+              <div className="flex justify-between items-center mb-3">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <Icon icon="solar:crop-minimalistic-bold" className="w-5 h-5 text-emerald-400" />
+                    <span>Recortar Foto</span>
+                  </h2>
+                  <p className="text-xs text-slate-400">Arrastra desde las esquinas para ajustar el tamaño</p>
+                </div>
                 <button
+                  type="button"
                   onClick={() => setShowCropModal(false)}
-                  className="text-slate-400 hover:text-white transition-colors"
+                  className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition cursor-pointer"
+                  title="Cerrar"
                 >
                   <Icon icon="solar:close-circle-bold" className="w-6 h-6" />
                 </button>
               </div>
 
-              <div className="space-y-4">
-                {/* Área de recorte */}
-                <div className="relative w-full aspect-square bg-slate-800 rounded-lg overflow-hidden cursor-move select-none"
-                     onMouseDown={(e) => {
-                       const startX = e.clientX;
-                       const startY = e.clientY;
-                       const startPosX = cropPosition.x;
-                       const startPosY = cropPosition.y;
+              <div className="space-y-3">
+                {/* Selector de modo de recorte */}
+                <div className="flex items-center justify-center gap-1.5 p-1 bg-slate-950/80 rounded-2xl border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchShape('square')}
+                    className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-black transition cursor-pointer ${
+                      cropShape === 'square'
+                        ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/50'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Icon icon="solar:square-bold" className="w-3.5 h-3.5" />
+                    <span>Cuadrado</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchShape('circle')}
+                    className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-black transition cursor-pointer ${
+                      cropShape === 'circle'
+                        ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/50'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Icon icon="solar:circle-bold" className="w-3.5 h-3.5" />
+                    <span>Redondo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchShape('free')}
+                    className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-black transition cursor-pointer ${
+                      cropShape === 'free'
+                        ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/50'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Icon icon="solar:maximize-square-bold" className="w-3.5 h-3.5" />
+                    <span>Libre</span>
+                  </button>
+                </div>
 
-                       const handleMouseMove = (moveEvent: MouseEvent) => {
-                         const dx = (moveEvent.clientX - startX) / cropPosition.scale;
-                         const dy = (moveEvent.clientY - startY) / cropPosition.scale;
-                         setCropPosition({
-                           ...cropPosition,
-                           x: startPosX + dx,
-                           y: startPosY + dy
-                         });
-                       };
-
-                       const handleMouseUp = () => {
-                         document.removeEventListener('mousemove', handleMouseMove);
-                         document.removeEventListener('mouseup', handleMouseUp);
-                       };
-
-                       document.addEventListener('mousemove', handleMouseMove);
-                       document.addEventListener('mouseup', handleMouseUp);
-                     }}
+                {/* Área interactiva de recorte */}
+                <div
+                  style={{ width: `${containerSize}px`, height: `${containerSize}px` }}
+                  className="relative mx-auto bg-slate-950 rounded-2xl overflow-hidden select-none touch-none border border-slate-800 shadow-inner"
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerCancel={handlePointerUp}
                 >
-                  <img
-                    src={imageToCrop}
-                    alt="Imagen a recortar"
-                    className="absolute inset-0 w-full h-full object-contain"
+                  {/* Imagen posicionada */}
+                  {imageToCrop && imageLayout.displayWidth > 0 && (
+                    <img
+                      src={imageToCrop}
+                      alt="Ajuste de foto"
+                      draggable={false}
+                      className="pointer-events-none select-none max-w-none max-h-none absolute"
+                      style={{
+                        left: `${imageLayout.offsetX}px`,
+                        top: `${imageLayout.offsetY}px`,
+                        width: `${imageLayout.displayWidth}px`,
+                        height: `${imageLayout.displayHeight}px`,
+                      }}
+                    />
+                  )}
+
+                  {/* Recuadro de recorte con tiradores en las esquinas */}
+                  <div
                     style={{
-                      transform: `translate(${cropPosition.x}px, ${cropPosition.y}px) scale(${cropPosition.scale})`,
+                      position: 'absolute',
+                      left: `${cropBox.x}px`,
+                      top: `${cropBox.y}px`,
+                      width: `${cropBox.width}px`,
+                      height: `${cropBox.height}px`,
+                      boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.78)',
                     }}
-                    draggable={false}
-                  />
-                  {/* Marco de recorte circular */}
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="w-48 h-48 rounded-full border-4 border-emerald-500 shadow-lg shadow-emerald-500/50"></div>
+                    className={`border-2 border-emerald-400 select-none ${
+                      cropShape === 'circle' ? 'rounded-full' : 'rounded-lg'
+                    }`}
+                  >
+                    {/* Área central para mover el recorte */}
+                    <div
+                      className="w-full h-full cursor-move flex items-center justify-center touch-none"
+                      onPointerDown={(e) => handleStartDrag('move', e)}
+                    >
+                      {/* Cuadrícula regla de tercios */}
+                      <div
+                        className={`w-full h-full grid grid-cols-3 grid-rows-3 pointer-events-none opacity-25 ${
+                          cropShape === 'circle' ? 'rounded-full overflow-hidden' : ''
+                        }`}
+                      >
+                        <div className="border-r border-b border-white"></div>
+                        <div className="border-r border-b border-white"></div>
+                        <div className="border-b border-white"></div>
+                        <div className="border-r border-b border-white"></div>
+                        <div className="border-r border-b border-white"></div>
+                        <div className="border-b border-white"></div>
+                        <div className="border-r border-white"></div>
+                        <div className="border-r border-white"></div>
+                        <div></div>
+                      </div>
+                    </div>
+
+                    {/* Tirador Esquina Superior Izquierda (TL) */}
+                    <div
+                      className="absolute -top-3.5 -left-3.5 w-8 h-8 flex items-center justify-center cursor-nwse-resize z-30 group touch-none"
+                      onPointerDown={(e) => handleStartDrag('tl', e)}
+                      title="Arrastrar esquina superior izquierda"
+                    >
+                      <div className="w-3.5 h-3.5 bg-white border-2 border-emerald-500 rounded-full shadow-lg group-hover:scale-130 transition-transform" />
+                      <div className="absolute top-3.5 left-3.5 w-3 h-3 border-t-2 border-l-2 border-emerald-300 pointer-events-none" />
+                    </div>
+
+                    {/* Tirador Esquina Superior Derecha (TR) */}
+                    <div
+                      className="absolute -top-3.5 -right-3.5 w-8 h-8 flex items-center justify-center cursor-nesw-resize z-30 group touch-none"
+                      onPointerDown={(e) => handleStartDrag('tr', e)}
+                      title="Arrastrar esquina superior derecha"
+                    >
+                      <div className="w-3.5 h-3.5 bg-white border-2 border-emerald-500 rounded-full shadow-lg group-hover:scale-130 transition-transform" />
+                      <div className="absolute top-3.5 right-3.5 w-3 h-3 border-t-2 border-r-2 border-emerald-300 pointer-events-none" />
+                    </div>
+
+                    {/* Tirador Esquina Inferior Izquierda (BL) */}
+                    <div
+                      className="absolute -bottom-3.5 -left-3.5 w-8 h-8 flex items-center justify-center cursor-nesw-resize z-30 group touch-none"
+                      onPointerDown={(e) => handleStartDrag('bl', e)}
+                      title="Arrastrar esquina inferior izquierda"
+                    >
+                      <div className="w-3.5 h-3.5 bg-white border-2 border-emerald-500 rounded-full shadow-lg group-hover:scale-130 transition-transform" />
+                      <div className="absolute bottom-3.5 left-3.5 w-3 h-3 border-b-2 border-l-2 border-emerald-300 pointer-events-none" />
+                    </div>
+
+                    {/* Tirador Esquina Inferior Derecha (BR) */}
+                    <div
+                      className="absolute -bottom-3.5 -right-3.5 w-8 h-8 flex items-center justify-center cursor-nwse-resize z-30 group touch-none"
+                      onPointerDown={(e) => handleStartDrag('br', e)}
+                      title="Arrastrar esquina inferior derecha"
+                    >
+                      <div className="w-3.5 h-3.5 bg-white border-2 border-emerald-500 rounded-full shadow-lg group-hover:scale-130 transition-transform" />
+                      <div className="absolute bottom-3.5 right-3.5 w-3 h-3 border-b-2 border-r-2 border-emerald-300 pointer-events-none" />
+                    </div>
                   </div>
                 </div>
 
-                {/* Controles de zoom */}
-                <div className="flex items-center gap-3">
-                  <Icon icon="solar:minus-circle-bold" className="text-slate-400" />
-                  <input
-                    type="range"
-                    min="1"
-                    max="3"
-                    step="0.1"
-                    value={cropPosition.scale}
-                    onChange={(e) => setCropPosition({ ...cropPosition, scale: parseFloat(e.target.value) })}
-                    className="flex-1 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
-                  />
-                  <Icon icon="solar:add-circle-bold" className="text-slate-400" />
+                {/* Barra de indicaciones y botón restablecer */}
+                <div className="flex items-center justify-between px-1">
+                  <p className="text-[11px] text-slate-400 flex items-center gap-1">
+                    <Icon icon="solar:hand-shake-bold" className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Arrastra las 4 esquinas o el centro</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleResetCrop}
+                    className="text-[11px] font-bold text-slate-400 hover:text-white px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+                  >
+                    Restablecer
+                  </button>
                 </div>
 
-                <p className="text-xs text-slate-400 text-center">
-                  Arrastra la imagen para moverla y usa el slider para hacer zoom
-                </p>
-
-                {/* Botones */}
-                <div className="flex gap-3 pt-2">
+                {/* Botones de acción */}
+                <div className="flex gap-2.5 pt-1">
                   <button
+                    type="button"
                     onClick={() => setShowCropModal(false)}
-                    className="flex-1 px-4 py-2 rounded-lg border border-slate-600 text-slate-300 font-bold text-sm hover:bg-slate-800 transition-colors"
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 font-bold text-xs sm:text-sm hover:bg-slate-800 transition cursor-pointer"
                   >
                     Cancelar
                   </button>
                   <button
+                    type="button"
                     onClick={handleCropImage}
-                    className="flex-1 px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-500 transition-colors"
+                    className="flex-1 px-4 py-2.5 rounded-xl bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-lg shadow-emerald-950/40 transition cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    Aplicar Recorte
+                    <Icon icon="solar:check-read-bold" className="w-4 h-4" />
+                    <span>Aplicar Recorte</span>
                   </button>
                 </div>
               </div>

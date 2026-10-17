@@ -29,6 +29,7 @@ export interface VentaEntity {
     folio: string;
     mesa_id: number;
     mesa_numero: number;
+    mesa_zona?: string | null;
     pedido_ids: string;
     subtotal: number;
     descuento: number;

@@ -117,6 +117,17 @@ CREATE TABLE movimientos_inventario (
     FOREIGN KEY (inventario_id) REFERENCES inventario(id)
 );
 
+-- Tabla Movimientos de Almacén General (Insumos, Fríos y al Tiempo)
+CREATE TABLE IF NOT EXISTS movimientos_almacen (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    insumo_id INT NOT NULL,
+    tipo_movimiento ENUM('entrada', 'salida', 'merma', 'ajuste') NOT NULL,
+    cantidad DECIMAL(10,2) NOT NULL,
+    motivo TEXT,
+    fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (insumo_id) REFERENCES insumos_almacen(id) ON DELETE CASCADE
+);
+
 -- Tabla Configuración del Restaurante
 CREATE TABLE configuracion_restaurante (
     id INT PRIMARY KEY DEFAULT 1,

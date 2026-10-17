@@ -2,14 +2,15 @@ import db from '@/config/db';
 import {
     IPedidosRepository,
     PedidoEntity,
-    ItemComandaInput
+    ItemComandaInput,
+    DetallePedidoEntity
 } from '../interfaces/IPedidosRepository';
 import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
 
 export class SqlitePedidosRepository implements IPedidosRepository {
     async findAll(mesa_id?: number, estado?: string, area?: string, mesero_id?: number): Promise<PedidoEntity[]> {
         let query = `
-            SELECT DISTINCT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre,
+            SELECT DISTINCT p.*, m.numero AS mesa_numero, m.zona AS mesa_zona, u.nombre AS mesero_nombre,
                 c.mesero_id AS mesa_mesero_id, responsable.nombre AS mesa_mesero_nombre, c.estado AS cuenta_estado
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
@@ -87,7 +88,7 @@ export class SqlitePedidosRepository implements IPedidosRepository {
 
     async findById(id: number): Promise<PedidoEntity | null> {
         const rows = await db.query(`
-            SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre,
+            SELECT p.*, m.numero AS mesa_numero, m.zona AS mesa_zona, u.nombre AS mesero_nombre,
                 c.mesero_id AS mesa_mesero_id, responsable.nombre AS mesa_mesero_nombre, c.estado AS cuenta_estado
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id

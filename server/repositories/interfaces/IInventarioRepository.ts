@@ -14,12 +14,15 @@ export interface InventarioEntity {
 
 export interface MovimientoInventarioEntity {
     id: number;
-    inventario_id: number;
-    tipo_movimiento: 'entrada' | 'salida_venta' | 'salida_merma' | 'ajuste';
+    inventario_id?: number | null;
+    insumo_id?: number | null;
+    origen?: 'almacen' | 'menu';
+    tipo_movimiento: 'entrada' | 'salida_venta' | 'salida_merma' | 'ajuste' | 'salida' | 'merma';
     cantidad: number;
+    unidad_medida?: string;
     motivo?: string;
     fecha: string;
-    producto_id?: number;
+    producto_id?: number | null;
     producto_nombre?: string;
     codigo?: string;
 }

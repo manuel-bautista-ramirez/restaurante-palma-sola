@@ -120,7 +120,7 @@ export const almacenModel = {
         return (result?.affectedRows ?? 0) > 0;
     },
 
-    async registrarMovimiento(id: number, tipo: 'entrada' | 'salida' | 'merma' | 'ajuste', cantidad: number): Promise<boolean> {
+    async registrarMovimiento(id: number, tipo: 'entrada' | 'salida' | 'merma' | 'ajuste', cantidad: number, motivo?: string): Promise<boolean> {
         let sql = '';
         if (tipo === 'entrada') {
             sql = 'UPDATE insumos_almacen SET stock_actual = stock_actual + ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id = ?';
@@ -131,6 +131,36 @@ export const almacenModel = {
         }
 
         const result: any = await db.query(sql, [cantidad, id]);
-        return (result?.affectedRows ?? 0) > 0;
+        const changed = (result?.affectedRows ?? 0) > 0 || (result?.changes ?? 0) > 0;
+        if (!changed) {
+            return false;
+        }
+
+        const motivoFinal = motivo || (
+            tipo === 'entrada' ? 'Entrada (Compra)' :
+            tipo === 'salida' ? 'Salida a cocina' :
+            tipo === 'merma' ? 'Merma / Daño' :
+            'Fijar conteo físico'
+        );
+
+        // Asegurar que la tabla exista e insertar el movimiento
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS movimientos_almacen (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                insumo_id INTEGER NOT NULL,
+                tipo_movimiento TEXT NOT NULL,
+                cantidad REAL NOT NULL,
+                motivo TEXT,
+                fecha DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        `).catch(() => {});
+
+        await db.query(
+            `INSERT INTO movimientos_almacen (insumo_id, tipo_movimiento, cantidad, motivo, fecha)
+             VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+            [id, tipo, cantidad, motivoFinal]
+        );
+
+        return true;
     }
 };

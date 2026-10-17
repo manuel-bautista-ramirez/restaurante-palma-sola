@@ -4,7 +4,7 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2';
 export const pedidosModel = {
     async getAll(mesa_id?: number, estado?: string, area?: string) {
         let query = `
-            SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre
+            SELECT p.*, m.numero AS mesa_numero, m.zona AS mesa_zona, u.nombre AS mesero_nombre
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
             JOIN usuarios u ON p.mesero_id = u.id
@@ -44,12 +44,12 @@ export const pedidosModel = {
             pedido.items = items;
         }
 
-        return area ? pedidos.filter(p => p.items.length > 0) : pedidos;
+        return area ? pedidos.filter((p: { items: string | any[]; }) => p.items.length > 0) : pedidos;
     },
 
     async getById(id: number) {
         const rows = await db.query<RowDataPacket[]>(`
-            SELECT p.*, m.numero AS mesa_numero, u.nombre AS mesero_nombre
+            SELECT p.*, m.numero AS mesa_numero, m.zona AS mesa_zona, u.nombre AS mesero_nombre
             FROM pedidos p
             JOIN mesas m ON p.mesa_id = m.id
             JOIN usuarios u ON p.mesero_id = u.id

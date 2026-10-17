@@ -121,6 +121,7 @@ export const cuentasModel = {
             SELECT
                 c.mesa_id,
                 m.numero AS mesa_numero,
+                m.zona AS mesa_zona,
                 c.id AS cuenta_id,
                 c.subtotal AS subtotal,
                 c.descuento AS descuento,
@@ -191,7 +192,7 @@ export const cuentasModel = {
 
     async getById(id: number) {
         const rows = await db.query<RowDataPacket[]>(`
-            SELECT c.*, m.numero AS mesa_numero,
+            SELECT c.*, m.numero AS mesa_numero, m.zona AS mesa_zona,
                    COALESCE(c.mesero_id, p.mesero_id) AS mesero_id,
                    COALESCE(u.nombre, up.nombre) AS mesero_nombre
             FROM cuentas c
@@ -218,7 +219,7 @@ export const cuentasModel = {
 
     async getByMesaId(mesaId: number) {
         const rows = await db.query<RowDataPacket[]>(`
-            SELECT c.*, m.numero AS mesa_numero,
+            SELECT c.*, m.numero AS mesa_numero, m.zona AS mesa_zona,
                    COALESCE(c.mesero_id, p.mesero_id) AS mesero_id,
                    COALESCE(u.nombre, up.nombre) AS mesero_nombre
             FROM cuentas c

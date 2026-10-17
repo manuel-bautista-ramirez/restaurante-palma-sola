@@ -94,12 +94,24 @@ export const inventarioModel = {
 
     async getMovimientos() {
         const rows = await db.query<RowDataPacket[]>(`
-            SELECT mi.*, i.producto_id, p.nombre AS producto_nombre, p.codigo
+            SELECT mi.id, mi.inventario_id, NULL AS insumo_id, 'menu' AS origen,
+                   mi.tipo_movimiento, mi.cantidad, 'unidades' AS unidad_medida, mi.motivo, mi.fecha,
+                   i.producto_id, p.nombre AS producto_nombre, p.codigo
             FROM movimientos_inventario mi
             JOIN inventario i ON mi.inventario_id = i.id
             JOIN productos p ON i.producto_id = p.id
-            ORDER BY mi.fecha DESC
-            LIMIT 100
+
+            UNION ALL
+
+            SELECT ma.id, NULL AS inventario_id, ma.insumo_id, 'almacen' AS origen,
+                   ma.tipo_movimiento, ma.cantidad, ia.unidad_medida, ma.motivo, ma.fecha,
+                   NULL AS producto_id, ia.nombre AS producto_nombre,
+                   CASE WHEN ia.categoria = 'frio' THEN 'FRÍO' ELSE 'AL TIEMPO' END AS codigo
+            FROM movimientos_almacen ma
+            JOIN insumos_almacen ia ON ma.insumo_id = ia.id
+
+            ORDER BY fecha DESC
+            LIMIT 200
         `);
         return rows;
     }
