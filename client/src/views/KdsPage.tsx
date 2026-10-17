@@ -402,6 +402,9 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
             <EmptyState
               title="Línea despejada"
               description='No hay comandas pendientes de cocción. Puedes revisar la pestaña "En Pase / Barra" para ver los platillos listos.'
+              actionText="Ver platillos en pase"
+              onAction={() => setTabKds("pase")}
+              actionIcon="solar:bell-bing-bold"
             />
           ) : (
             <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
@@ -761,6 +764,9 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
             title="No hay platillos en mostrador"
             description="Los meseros han retirado y entregado todos los platillos terminados a las mesas."
             icon="solar:bell-bing-bold"
+            onClose={() => setTabKds("preparacion")}
+            actionText="Volver a comandas activas"
+            actionIcon="solar:fire-bold"
           />
         ) : (
           <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
