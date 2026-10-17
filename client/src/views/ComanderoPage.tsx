@@ -1473,7 +1473,7 @@ export default function ComanderoPage() {
         </div>
 
         {/* Panel Lateral: Comanda y Carrito de la Mesa */}
-        <div className={`w-[90vw] sm:w-[80vw] md:w-[400px] lg:w-96 h-full bg-slate-900/90 border border-slate-800 rounded-none lg:rounded-3xl p-3.5 sm:p-4 flex flex-col shadow-2xl backdrop-blur-xl shrink-0 overflow-hidden fixed inset-y-0 right-0 z-50 lg:static lg:inset-auto lg:z-0 transition-transform duration-300 ${mostrarPanelMobile ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}>
+        <div className={`w-[90vw] sm:w-[80vw] md:w-100 lg:w-96 h-full bg-slate-900/90 border border-slate-800 rounded-none lg:rounded-3xl p-3.5 sm:p-4 flex flex-col shadow-2xl backdrop-blur-xl shrink-0 overflow-hidden fixed inset-y-0 right-0 z-50 lg:static lg:inset-auto lg:z-0 transition-transform duration-300 ${mostrarPanelMobile ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}>
           {/* Cabecera del Panel Lateral */}
           <div className="flex justify-between items-center pb-3 border-b border-slate-800 mb-3">
             <div className="flex items-center gap-2">
@@ -1585,7 +1585,7 @@ export default function ComanderoPage() {
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-500" style={{ marginTop: '20%' }}>
                     <Icon icon="solar:dish-bold" className="w-12 h-12 mb-3 opacity-30 text-slate-400" />
                     <p className="text-sm font-bold text-slate-400">Comanda vacía</p>
-                    <p className="text-xs text-slate-600 mt-1 max-w-[250px]">
+                    <p className="text-xs text-slate-600 mt-1 max-w-62.5">
                       Toca un platillo o bebida para agregarlo a la orden.
                     </p>
                   </div>

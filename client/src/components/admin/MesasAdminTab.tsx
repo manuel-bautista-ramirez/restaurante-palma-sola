@@ -555,7 +555,7 @@ export default function MesasAdminTab() {
                   value={formMesa.numero}
                   onChange={(e) => setFormMesa({ ...formMesa, numero: Number(e.target.value) })}
                   placeholder="Ej. 1, 2, 3..."
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:ring-1 focus:ring-purple-500"
                 />
               </div>
 
@@ -569,7 +569,7 @@ export default function MesasAdminTab() {
                   value={formMesa.zona}
                   onChange={(e) => setFormMesa({ ...formMesa, zona: e.target.value })}
                   placeholder="Ej. Planta Alta, Terraza, Planta Baja, Playa..."
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:ring-1 focus:ring-purple-500"
                 />
                 <p className="text-[10px] text-slate-500 mt-1">
                   Describe la planta o zona donde está situada esta mesa para que los meseros y el personal la ubiquen fácilmente.

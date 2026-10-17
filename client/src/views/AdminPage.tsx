@@ -263,7 +263,7 @@ function AdminPageContent() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 w-full sm:w-auto mt-2 sm:mt-0">
-                    <label className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm text-slate-400 flex-1 sm:w-64 focus-within:border-emerald-500 transition-colors">
+                    <label className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm text-slate-400 flex-1 sm:w-64 transition-colors">
                       {!userSearch && (
                         <Icon icon="solar:magnifer-linear" width={14} height={14} className="text-slate-500 shrink-0" />
                       )}
@@ -272,7 +272,7 @@ function AdminPageContent() {
                         value={userSearch}
                         onChange={(event) => setUserSearch(event.target.value)}
                         placeholder="Buscar personal..."
-                        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500 text-white text-xs"
+                        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500 text-xs"
                       />
                       {userSearch && (
                         <button

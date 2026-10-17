@@ -171,12 +171,15 @@ export interface InsumoAlmacen {
 
 export interface MovimientoInventario {
   id: number;
-  inventario_id: number;
-  tipo_movimiento: 'entrada' | 'salida_venta' | 'salida_merma' | 'ajuste';
+  inventario_id?: number | null;
+  insumo_id?: number | null;
+  origen?: 'almacen' | 'menu';
+  tipo_movimiento: 'entrada' | 'salida_venta' | 'salida_merma' | 'ajuste' | 'salida' | 'merma';
   cantidad: number;
+  unidad_medida?: string;
   motivo?: string;
   fecha: string;
-  producto_id: number;
+  producto_id?: number | null;
   producto_nombre: string;
   codigo: string;
 }
@@ -940,11 +943,11 @@ export const api = {
     return data;
   },
 
-  async movimientoInsumoAlmacen(id: number, tipo: 'entrada' | 'salida' | 'merma' | 'ajuste', cantidad: number): Promise<InsumoAlmacen> {
+  async movimientoInsumoAlmacen(id: number, tipo: 'entrada' | 'salida' | 'merma' | 'ajuste', cantidad: number, motivo?: string): Promise<InsumoAlmacen> {
     const response = await fetch(`${API_URL}/inventario/almacen/${id}/movimiento`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
-      body: JSON.stringify({ tipo, cantidad }),
+      body: JSON.stringify({ tipo, cantidad, motivo }),
     });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al registrar movimiento en almacén');

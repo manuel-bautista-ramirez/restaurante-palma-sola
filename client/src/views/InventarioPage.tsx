@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import { api, type InventarioItem, type InsumoAlmacen, type MovimientoInventario } from '@/services/api';
@@ -36,30 +36,42 @@ const ESTADO_STOCK_CONFIG: Record<
 };
 
 const TIPO_MOVIMIENTO_CONFIG: Record<
-  MovimientoInventario['tipo_movimiento'],
+  string,
   { label: string; bg: string; text: string; icon: string }
 > = {
   entrada: {
-    label: 'Entrada',
-    bg: 'bg-emerald-500/20',
+    label: 'Entrada (Compra)',
+    bg: 'bg-emerald-500/20 border-emerald-500/40',
     text: 'text-emerald-300',
     icon: 'solar:arrow-down-bold',
   },
+  salida: {
+    label: 'Salida (Cocina)',
+    bg: 'bg-sky-500/20 border-sky-500/40',
+    text: 'text-sky-300',
+    icon: 'solar:arrow-up-bold',
+  },
   salida_venta: {
-    label: 'Venta',
-    bg: 'bg-blue-500/20',
+    label: 'Venta (Mesa)',
+    bg: 'bg-blue-500/20 border-blue-500/40',
     text: 'text-blue-300',
     icon: 'solar:cart-bold',
   },
   salida_merma: {
     label: 'Merma',
-    bg: 'bg-rose-500/20',
+    bg: 'bg-rose-500/20 border-rose-500/40',
+    text: 'text-rose-300',
+    icon: 'solar:danger-triangle-bold',
+  },
+  merma: {
+    label: 'Merma / Daño',
+    bg: 'bg-rose-500/20 border-rose-500/40',
     text: 'text-rose-300',
     icon: 'solar:danger-triangle-bold',
   },
   ajuste: {
-    label: 'Ajuste',
-    bg: 'bg-amber-500/20',
+    label: 'Ajuste / Conteo',
+    bg: 'bg-amber-500/20 border-amber-500/40',
     text: 'text-amber-300',
     icon: 'solar:settings-bold',
   },
@@ -99,6 +111,7 @@ export default function InventarioPage() {
   // --- ESTADO INVENTARIO MENÚ ---
   const [inventario, setInventario] = useState<InventarioItem[]>([]);
   const [movimientos, setMovimientos] = useState<MovimientoInventario[]>([]);
+  const [filtroMovimientos, setFiltroMovimientos] = useState<'todos' | 'almacen' | 'menu'>('todos');
   const [loadingMenu, setLoadingMenu] = useState(true);
   const [modalRestock, setModalRestock] = useState<InventarioItem | null>(null);
   const [modalAjuste, setModalAjuste] = useState<InventarioItem | null>(null);
@@ -106,7 +119,12 @@ export default function InventarioPage() {
   const [motivo, setMotivo] = useState('');
   const [tipoAjuste, setTipoAjuste] = useState<'salida_merma' | 'ajuste'>('salida_merma');
 
-  // Modal Crear Bebida Enbotellada
+  // Modal Editar Precio Bebida / Menú
+  const [modalEditarPrecio, setModalEditarPrecio] = useState<InventarioItem | null>(null);
+  const [nuevoPrecio, setNuevoPrecio] = useState('');
+  const [guardandoPrecio, setGuardandoPrecio] = useState(false);
+
+  // Modal Crear Bebida Embotellada
   const [modalNuevaBebida, setModalNuevaBebida] = useState(false);
   const [categoriasMenu, setCategoriasMenu] = useState<any[]>([]);
   const [formBebida, setFormBebida] = useState({
@@ -183,7 +201,7 @@ export default function InventarioPage() {
 
   // Bloquear scroll de fondo cuando cualquier modal esté abierto
   useEffect(() => {
-    const hayModal = modalInsumoAbierto || modalMovimientoInsumo !== null || modalRestock !== null || modalAjuste !== null || modalNuevaBebida;
+    const hayModal = modalInsumoAbierto || modalMovimientoInsumo !== null || modalRestock !== null || modalAjuste !== null || modalNuevaBebida || modalEditarPrecio !== null;
     if (hayModal) {
       const prevBody = document.body.style.overflow;
       const prevHtml = document.documentElement.style.overflow;
@@ -194,7 +212,7 @@ export default function InventarioPage() {
         document.documentElement.style.overflow = prevHtml;
       };
     }
-  }, [modalInsumoAbierto, modalMovimientoInsumo, modalRestock, modalAjuste, modalNuevaBebida]);
+  }, [modalInsumoAbierto, modalMovimientoInsumo, modalRestock, modalAjuste, modalNuevaBebida, modalEditarPrecio]);
 
   // --- ACCIONES ALMACÉN ---
   const abrirModalNuevoInsumo = (categoriaDefault: 'frio' | 'tiempo' = 'frio') => {
@@ -305,7 +323,13 @@ export default function InventarioPage() {
     if (isNaN(cant) || cant <= 0) return;
 
     try {
-      await api.movimientoInsumoAlmacen(modalMovimientoInsumo.id, movInsumoTipo, cant);
+      const motivoDesc =
+        movInsumoTipo === 'entrada' ? 'Entrada (Compra de proveedor)' :
+        movInsumoTipo === 'salida' ? 'Salida a cocina' :
+        movInsumoTipo === 'merma' ? 'Merma / Daño' :
+        'Fijar conteo físico';
+
+      await api.movimientoInsumoAlmacen(modalMovimientoInsumo.id, movInsumoTipo, cant, motivoDesc);
       addToast({
         title: 'Stock Actualizado',
         description: `Se registró ${movInsumoTipo} de ${cant} ${modalMovimientoInsumo.unidad_medida} en ${modalMovimientoInsumo.nombre}.`,
@@ -315,6 +339,7 @@ export default function InventarioPage() {
       setModalMovimientoInsumo(null);
       setMovInsumoCantidad('');
       cargarAlmacen();
+      cargarMovimientos();
     } catch (err: any) {
       console.error('Error en movimiento de insumo:', err);
       addToast({
@@ -444,6 +469,56 @@ export default function InventarioPage() {
     setModalNuevaBebida(true);
   };
 
+  // Editar Precio de Bebida / Producto
+  const abrirModalEditarPrecio = (item: InventarioItem) => {
+    setModalEditarPrecio(item);
+    setNuevoPrecio(item.precio.toString());
+  };
+
+  const handleGuardarPrecio = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!modalEditarPrecio || !nuevoPrecio) return;
+
+    const precioNum = parseFloat(nuevoPrecio);
+    if (isNaN(precioNum) || precioNum < 0) {
+      addToast({
+        title: 'Precio inválido',
+        description: 'Ingresa un valor numérico válido mayor o igual a 0',
+        type: 'warning',
+        duration: 3000,
+      });
+      return;
+    }
+
+    try {
+      setGuardandoPrecio(true);
+      await api.updateProducto(modalEditarPrecio.producto_id, {
+        precio: precioNum,
+      });
+
+      addToast({
+        title: 'Precio Actualizado',
+        description: `El precio de "${modalEditarPrecio.producto_nombre}" ahora es $${precioNum.toFixed(2)}`,
+        type: 'success',
+        duration: 3000,
+      });
+
+      setModalEditarPrecio(null);
+      setNuevoPrecio('');
+      cargarInventario();
+    } catch (err: any) {
+      console.error('Error al actualizar precio:', err);
+      addToast({
+        title: 'Error al cambiar precio',
+        description: err.message || 'No se pudo actualizar el precio',
+        type: 'warning',
+        duration: 3500,
+      });
+    } finally {
+      setGuardandoPrecio(false);
+    }
+  };
+
   // Eliminar producto del menú (solo cuando stock es 0)
   const handleEliminarProducto = async (item: InventarioItem) => {
     if (item.existencia_actual > 0) {
@@ -501,9 +576,19 @@ export default function InventarioPage() {
     alertaStock: insumosSeguros.filter((i) => i.estado_stock === 'agotado' || i.estado_stock === 'bajo').length,
   };
 
-  // Estadísticas del Menú
+  // Estadísticas del Menú y Movimientos
   const inventarioSeguro = Array.isArray(inventario) ? inventario : [];
   const movimientosSeguros = Array.isArray(movimientos) ? movimientos : [];
+  const movimientosFiltrados = useMemo(() => {
+    if (filtroMovimientos === 'almacen') {
+      return movimientosSeguros.filter((m) => m.origen === 'almacen');
+    }
+    if (filtroMovimientos === 'menu') {
+      return movimientosSeguros.filter((m) => m.origen === 'menu');
+    }
+    return movimientosSeguros;
+  }, [movimientosSeguros, filtroMovimientos]);
+
   const stockStats = {
     total: inventarioSeguro.length,
     agotado: inventarioSeguro.filter((i) => i.estado_stock === 'agotado').length,
@@ -661,7 +746,7 @@ export default function InventarioPage() {
                   placeholder="Buscar insumo..."
                   className={`w-full ${
                     busquedaAlmacen ? 'pl-2.5 pr-7' : 'pl-7 pr-3'
-                  } py-1 bg-slate-950 border border-slate-700 rounded-lg text-[11px] text-white outline-none focus:border-emerald-500 transition-all`}
+                  } py-1 bg-slate-950 border border-slate-700 rounded-lg text-[11px] text-white outline-none transition-all`}
                 />
                 {busquedaAlmacen && (
                   <button
@@ -1015,7 +1100,15 @@ export default function InventarioPage() {
                               </div>
                               <div>
                                 <p className="text-[10px] text-slate-500">Precio</p>
-                                <p className="font-semibold text-emerald-300">${item.precio.toFixed(2)}</p>
+                                <button
+                                  type="button"
+                                  onClick={() => abrirModalEditarPrecio(item)}
+                                  className="inline-flex items-center gap-1 font-semibold text-emerald-300 hover:text-emerald-200 cursor-pointer"
+                                  title="Editar precio"
+                                >
+                                  <span>${item.precio.toFixed(2)}</span>
+                                  <Icon icon="solar:pen-bold" className="text-[10px] text-emerald-400" />
+                                </button>
                               </div>
                               <div>
                                 <p className="text-[10px] text-slate-500">Existencia</p>
@@ -1042,6 +1135,14 @@ export default function InventarioPage() {
                               >
                                 <Icon icon="solar:settings-bold" />
                                 <span>Ajustar</span>
+                              </button>
+                              <button
+                                onClick={() => abrirModalEditarPrecio(item)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-1.5 text-[10px] font-bold transition cursor-pointer flex-1 justify-center"
+                                title="Editar precio"
+                              >
+                                <Icon icon="solar:tag-price-bold" />
+                                <span>Precio</span>
                               </button>
                               {item.existencia_actual === 0 && (
                                 <button
@@ -1084,7 +1185,17 @@ export default function InventarioPage() {
                               <td className="px-3 py-2 capitalize text-slate-300">{item.area}</td>
                               <td className="px-3 py-2 font-bold text-white">{item.existencia_actual}</td>
                               <td className="px-3 py-2 text-slate-400">{item.existencia_minima}</td>
-                              <td className="px-3 py-2 font-semibold text-emerald-300">${item.precio.toFixed(2)}</td>
+                              <td className="px-3 py-2">
+                                <button
+                                  type="button"
+                                  onClick={() => abrirModalEditarPrecio(item)}
+                                  className="group inline-flex items-center gap-1.5 font-semibold text-emerald-300 hover:text-emerald-200 bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-800/50 hover:border-emerald-600/60 px-2 py-1 rounded-lg transition cursor-pointer"
+                                  title="Haz clic para modificar precio"
+                                >
+                                  <span>${item.precio.toFixed(2)}</span>
+                                  <Icon icon="solar:pen-bold" className="text-[11px] text-emerald-400 opacity-60 group-hover:opacity-100 transition" />
+                                </button>
+                              </td>
                               <td className="px-3 py-2">
                                 <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${estadoConfig.bg} ${estadoConfig.border} ${estadoConfig.text}`}>
                                   <Icon icon={estadoConfig.icon} />
@@ -1106,6 +1217,14 @@ export default function InventarioPage() {
                                   >
                                     <Icon icon="solar:settings-bold" />
                                     <span>Ajustar</span>
+                                  </button>
+                                  <button
+                                    onClick={() => abrirModalEditarPrecio(item)}
+                                    title="Modificar precio de venta"
+                                    className="inline-flex items-center gap-1 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-1 text-[10px] font-bold transition cursor-pointer"
+                                  >
+                                    <Icon icon="solar:tag-price-bold" />
+                                    <span>Precio</span>
                                   </button>
                                   {item.existencia_actual === 0 && (
                                     <button
@@ -1136,56 +1255,132 @@ export default function InventarioPage() {
         {/* ============================================================== */}
         {tabPrincipal === 'movimientos' && (
           <div className="flex flex-col flex-1 min-h-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 p-2 sm:p-3">
-            {movimientosSeguros.length === 0 ? (
+            {/* Barra de Filtros de Movimientos */}
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+              <div className="flex items-center gap-1.5 p-0.5 rounded-xl bg-slate-950 border border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setFiltroMovimientos('todos')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                    filtroMovimientos === 'todos'
+                      ? 'bg-purple-600 text-white shadow-md shadow-purple-950'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon icon="solar:history-bold" className="w-3.5 h-3.5" />
+                  <span>Todos ({movimientosSeguros.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFiltroMovimientos('almacen')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                    filtroMovimientos === 'almacen'
+                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon icon="solar:shop-2-bold" className="w-3.5 h-3.5" />
+                  <span>Almacén General ({movimientosSeguros.filter((m) => m.origen === 'almacen').length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFiltroMovimientos('menu')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                    filtroMovimientos === 'menu'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-950'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon icon="solar:chef-hat-bold" className="w-3.5 h-3.5" />
+                  <span>Menú / Venta ({movimientosSeguros.filter((m) => m.origen === 'menu').length})</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={cargarMovimientos}
+                className="px-2 py-1 rounded-lg border border-slate-800 bg-slate-800/60 hover:bg-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer flex items-center gap-1"
+                title="Actualizar movimientos"
+              >
+                <Icon icon="solar:restart-bold" className="w-3.5 h-3.5 text-purple-400" />
+                <span className="hidden sm:inline">Refrescar</span>
+              </button>
+            </div>
+
+            {movimientosFiltrados.length === 0 ? (
               <div className="text-center py-12 text-slate-500 m-auto">
                 <Icon icon="solar:clock-circle-bold" className="w-12 h-12 mx-auto mb-2 opacity-30" />
                 <p className="text-xs font-bold text-slate-400">No hay movimientos registrados</p>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {filtroMovimientos === 'almacen'
+                    ? 'Usa el botón "Mover" en los insumos del almacén para registrar entradas o salidas.'
+                    : 'Los movimientos aparecerán aquí conforme se registren compras, salidas a cocina o ventas.'}
+                </p>
               </div>
             ) : (
               <>
                 {/* Cards para móvil y tablet */}
-                <div className="lg:hidden rounded-xl border border-slate-800 bg-slate-900/90">
+                <div className="lg:hidden rounded-xl border border-slate-800 bg-slate-900/90 overflow-y-auto">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
-                    {movimientosSeguros.map((m) => {
-                      const tipoConfig = TIPO_MOVIMIENTO_CONFIG[m.tipo_movimiento];
+                    {movimientosFiltrados.map((m) => {
+                      const tipoConfig = TIPO_MOVIMIENTO_CONFIG[m.tipo_movimiento] || {
+                        label: m.tipo_movimiento,
+                        bg: 'bg-slate-800 border-slate-700',
+                        text: 'text-slate-300',
+                        icon: 'solar:info-circle-bold',
+                      };
                       const fecha = new Date(m.fecha);
+                      const esEntrada = m.tipo_movimiento === 'entrada';
                       return (
                         <div
-                          key={m.id}
-                          className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2"
+                          key={`${m.origen || 'mov'}-${m.id}`}
+                          className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2 shadow-sm"
                         >
                           {/* Header de la card */}
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
-                              <p className="font-bold text-white text-sm truncate">{m.producto_nombre}</p>
-                              <p className="text-[10px] text-slate-500">{m.codigo}</p>
+                              <div className="flex items-center gap-1.5 mb-0.5">
+                                <span
+                                  className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
+                                    m.origen === 'almacen'
+                                      ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/30'
+                                      : 'bg-purple-950 text-purple-400 border border-purple-500/30'
+                                  }`}
+                                >
+                                  {m.origen === 'almacen' ? 'Almacén' : 'Menú'}
+                                </span>
+                                {m.codigo && (
+                                  <span className="text-[10px] text-slate-400 font-bold">{m.codigo}</span>
+                                )}
+                              </div>
+                              <p className="font-extrabold text-white text-sm truncate">{m.producto_nombre}</p>
                             </div>
-                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${tipoConfig.bg} ${tipoConfig.text}`}>
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 border ${tipoConfig.bg} ${tipoConfig.text}`}>
                               <Icon icon={tipoConfig.icon} />
                               {tipoConfig.label}
                             </span>
                           </div>
 
                           {/* Info principal */}
-                          <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-900">
                             <div>
-                              <p className="text-[10px] text-slate-500">Fecha</p>
+                              <p className="text-[10px] text-slate-500">Fecha y Hora</p>
                               <p className="font-semibold text-slate-300 text-[10px]">{fecha.toLocaleDateString()}</p>
                               <p className="text-[9px] text-slate-500">{fecha.toLocaleTimeString()}</p>
                             </div>
                             <div>
                               <p className="text-[10px] text-slate-500">Cantidad</p>
-                              <p className={`font-extrabold text-sm ${m.tipo_movimiento === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {m.tipo_movimiento === 'entrada' ? '+' : '-'}{m.cantidad}
+                              <p className={`font-black text-sm ${esEntrada ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                {esEntrada ? '+' : '-'}{m.cantidad} {m.unidad_medida || 'unidades'}
                               </p>
                             </div>
                           </div>
 
                           {/* Motivo */}
                           {m.motivo && (
-                            <div className="pt-2 border-t border-slate-800">
+                            <div className="pt-1.5 border-t border-slate-900">
                               <p className="text-[10px] text-slate-500">Motivo</p>
-                              <p className="font-semibold text-slate-400 text-[10px]">{m.motivo}</p>
+                              <p className="font-semibold text-slate-300 text-[10px]">{m.motivo}</p>
                             </div>
                           )}
                         </div>
@@ -1195,31 +1390,56 @@ export default function InventarioPage() {
                 </div>
 
                 {/* Tabla para desktop */}
-                <div className="hidden lg:block rounded-xl border border-slate-800 bg-slate-900/90">
+                <div className="hidden lg:block rounded-xl border border-slate-800 bg-slate-900/90 overflow-y-auto">
                   <table className="w-full min-w-175 text-left text-xs">
                     <thead className="sticky top-0 z-10 bg-slate-950 text-[9px] uppercase font-bold text-slate-400">
                       <tr>
-                        <th className="px-3 py-2">Fecha</th>
-                        <th className="px-3 py-2">Producto</th>
-                        <th className="px-3 py-2">Tipo</th>
+                        <th className="px-3 py-2">Fecha y Hora</th>
+                        <th className="px-3 py-2">Origen</th>
+                        <th className="px-3 py-2">Insumo / Producto</th>
+                        <th className="px-3 py-2">Tipo de Movimiento</th>
                         <th className="px-3 py-2">Cantidad</th>
                         <th className="px-3 py-2">Motivo</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {movimientosSeguros.map((m) => {
-                        const tipoConfig = TIPO_MOVIMIENTO_CONFIG[m.tipo_movimiento];
+                    <tbody className="divide-y divide-slate-800/60">
+                      {movimientosFiltrados.map((m) => {
+                        const tipoConfig = TIPO_MOVIMIENTO_CONFIG[m.tipo_movimiento] || {
+                          label: m.tipo_movimiento,
+                          bg: 'bg-slate-800 border-slate-700',
+                          text: 'text-slate-300',
+                          icon: 'solar:info-circle-bold',
+                        };
+                        const esEntrada = m.tipo_movimiento === 'entrada';
                         return (
-                          <tr key={m.id} className="border-t border-slate-800 hover:bg-slate-800/30 transition">
-                            <td className="px-3 py-2 text-slate-400 text-[10px]">{new Date(m.fecha).toLocaleString()}</td>
-                            <td className="px-3 py-2 font-bold text-white">{m.producto_nombre} <span className="text-[10px] text-slate-500">({m.codigo})</span></td>
-                            <td className="px-3 py-2">
-                              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${tipoConfig.bg} ${tipoConfig.text}`}>
+                          <tr key={`${m.origen || 'mov'}-${m.id}`} className="hover:bg-slate-800/30 transition">
+                            <td className="px-3 py-2 text-slate-400 text-[10px] whitespace-nowrap">
+                              {new Date(m.fecha).toLocaleString()}
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${
+                                  m.origen === 'almacen'
+                                    ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/30'
+                                    : 'bg-purple-950 text-purple-400 border border-purple-500/30'
+                                }`}
+                              >
+                                {m.origen === 'almacen' ? 'Almacén General' : 'Platillos / Menú'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 font-bold text-white">
+                              {m.producto_nombre}{' '}
+                              {m.codigo && <span className="text-[10px] text-slate-500">({m.codigo})</span>}
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border ${tipoConfig.bg} ${tipoConfig.text}`}>
                                 <Icon icon={tipoConfig.icon} />
                                 {tipoConfig.label}
                               </span>
                             </td>
-                            <td className="px-3 py-2 font-extrabold text-white">{m.cantidad}</td>
+                            <td className={`px-3 py-2 font-black whitespace-nowrap ${esEntrada ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              {esEntrada ? '+' : '-'}{m.cantidad} {m.unidad_medida || 'unidades'}
+                            </td>
                             <td className="px-3 py-2 text-slate-400 text-[11px]">{m.motivo || '—'}</td>
                           </tr>
                         );
@@ -1700,6 +1920,159 @@ export default function InventarioPage() {
                 Registrar Ajuste
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL EDITAR PRECIO DE BEBIDA / PRODUCTO */}
+      {modalEditarPrecio && (
+        <div
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !guardandoPrecio) setModalEditarPrecio(null);
+          }}
+        >
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-4 sm:p-5 shadow-2xl text-white">
+            {/* Header */}
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center justify-center">
+                  <Icon icon="solar:tag-price-bold" className="text-xl" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-sm text-white">Editar Precio de Venta</h4>
+                  <p className="text-[10px] text-slate-400 truncate max-w-50" title={modalEditarPrecio.producto_nombre}>
+                    {modalEditarPrecio.producto_nombre}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !guardandoPrecio && setModalEditarPrecio(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+              >
+                <Icon icon="solar:close-circle-bold" className="text-xl" />
+              </button>
+            </div>
+
+            <form onSubmit={handleGuardarPrecio} className="space-y-4">
+              {/* Resumen de Producto & Precio Actual */}
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-3 space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-400 font-medium">Código:</span>
+                  <span className="font-mono text-slate-200 bg-slate-800 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                    {modalEditarPrecio.codigo}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-400 font-medium">Precio Actual:</span>
+                  <span className="font-bold text-slate-300 text-sm">
+                    ${modalEditarPrecio.precio.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Input Nuevo Precio */}
+              <div>
+                <label className="text-xs font-bold text-slate-300 mb-1.5 block">
+                  Nuevo Precio ($ MXN)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-bold text-emerald-400">$</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    required
+                    autoFocus
+                    value={nuevoPrecio}
+                    onChange={(e) => setNuevoPrecio(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full pl-8 pr-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-lg font-black placeholder-slate-600 focus:outline-none transition"
+                  />
+                </div>
+
+                {/* Botones rápidos de ajuste */}
+                <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                  <span className="text-[10px] text-slate-500 font-medium">Ajuste rápido:</span>
+                  {[-5, -1, 1, 5, 10].map((delta) => (
+                    <button
+                      key={delta}
+                      type="button"
+                      onClick={() => {
+                        const actual = Number(nuevoPrecio) || modalEditarPrecio.precio;
+                        const calc = Math.max(0, actual + delta);
+                        setNuevoPrecio(calc.toString());
+                      }}
+                      className="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-300 transition cursor-pointer"
+                    >
+                      {delta > 0 ? `+${delta}` : delta}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Indicador de cambio (Subió o Bajó) */}
+                {nuevoPrecio !== '' && !isNaN(Number(nuevoPrecio)) && (
+                  <div className="mt-2.5">
+                    {(() => {
+                      const diff = Number(nuevoPrecio) - modalEditarPrecio.precio;
+                      if (diff > 0) {
+                        const pct = ((diff / modalEditarPrecio.precio) * 100).toFixed(1);
+                        return (
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 bg-emerald-950/40 border border-emerald-900/60 rounded-xl px-2.5 py-1.5">
+                            <Icon icon="solar:arrow-up-bold" className="text-sm" />
+                            <span>Sube +${diff.toFixed(2)} (+{pct}%)</span>
+                          </div>
+                        );
+                      }
+                      if (diff < 0) {
+                        const pct = ((Math.abs(diff) / modalEditarPrecio.precio) * 100).toFixed(1);
+                        return (
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-rose-400 bg-rose-950/40 border border-rose-900/60 rounded-xl px-2.5 py-1.5">
+                            <Icon icon="solar:arrow-down-bold" className="text-sm" />
+                            <span>Baja -${Math.abs(diff).toFixed(2)} (-{pct}%)</span>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="text-[11px] text-slate-400 bg-slate-950 px-2.5 py-1.5 rounded-xl border border-slate-800">
+                          Mismo precio actual (sin cambio)
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              {/* Botones de acción */}
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={guardandoPrecio}
+                  onClick={() => setModalEditarPrecio(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardandoPrecio || !nuevoPrecio || Number(nuevoPrecio) === modalEditarPrecio.precio}
+                  className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-extrabold text-xs transition shadow-lg shadow-amber-950/50 flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {guardandoPrecio ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>Guardando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Icon icon="solar:diskette-bold" className="text-sm" />
+                      <span>Guardar Precio</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

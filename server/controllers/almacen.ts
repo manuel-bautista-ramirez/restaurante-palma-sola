@@ -105,7 +105,7 @@ export const deleteInsumoAlmacen = async (req: Request, res: Response) => {
 export const registrarMovimientoInsumo = async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
-        const { tipo, cantidad } = req.body;
+        const { tipo, cantidad, motivo } = req.body;
 
         if (!Number.isInteger(id)) {
             return res.status(400).json({ error: 'ID de insumo inválido.' });
@@ -121,7 +121,7 @@ export const registrarMovimientoInsumo = async (req: Request, res: Response) => 
             return res.status(400).json({ error: 'La cantidad debe ser un número positivo.' });
         }
 
-        const updated = await almacenModel.registrarMovimiento(id, tipo, cantNum);
+        const updated = await almacenModel.registrarMovimiento(id, tipo, cantNum, motivo);
         if (!updated) {
             return res.status(404).json({ error: 'Insumo no encontrado.' });
         }

@@ -118,6 +118,20 @@ export const initSqliteSchema = (db: Database.Database): void => {
         CREATE INDEX IF NOT EXISTS idx_insumos_almacen_categoria ON insumos_almacen(categoria);
 
         -- ============================================
+        -- TABLA: movimientos_almacen (Historial de entradas, salidas a cocina, mermas)
+        -- ============================================
+        CREATE TABLE IF NOT EXISTS movimientos_almacen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            insumo_id INTEGER NOT NULL,
+            tipo_movimiento TEXT CHECK(tipo_movimiento IN ('entrada', 'salida', 'merma', 'ajuste')) NOT NULL,
+            cantidad REAL NOT NULL,
+            motivo TEXT,
+            fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (insumo_id) REFERENCES insumos_almacen(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_movimientos_almacen_insumo ON movimientos_almacen(insumo_id);
+
+        -- ============================================
         -- TABLA: pedidos
         -- ============================================
         CREATE TABLE IF NOT EXISTS pedidos (
@@ -563,7 +577,25 @@ export const initSqliteSchema = (db: Database.Database): void => {
             `);
             console.log('✅ Tabla configuracion_restaurante creada exitosamente.');
         }
-    } catch (configErr: any) {
-        console.error('Error al crear tabla configuracion_restaurante:', configErr.message);
+    } catch (confErr: any) {
+        console.error('Error al inicializar configuracion_restaurante:', confErr.message);
+    }
+
+    // Crear tabla movimientos_almacen si no existe
+    try {
+        db.exec(`
+            CREATE TABLE IF NOT EXISTS movimientos_almacen (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                insumo_id INTEGER NOT NULL,
+                tipo_movimiento TEXT CHECK(tipo_movimiento IN ('entrada', 'salida', 'merma', 'ajuste')) NOT NULL,
+                cantidad REAL NOT NULL,
+                motivo TEXT,
+                fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (insumo_id) REFERENCES insumos_almacen(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_movimientos_almacen_insumo ON movimientos_almacen(insumo_id);
+        `);
+    } catch (movErr: any) {
+        console.error('Error al inicializar tabla movimientos_almacen:', movErr.message);
     }
 };

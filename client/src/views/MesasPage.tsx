@@ -2222,7 +2222,7 @@ export default function MesasPage() {
                         value={busquedaProductoCambio}
                         onChange={(e) => setBusquedaProductoCambio(e.target.value)}
                         placeholder="Buscar nuevo platillo o bebida..."
-                        className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-cyan-500"
+                        className="w-full pl-9 pr-3 py-2 bg-slate-950 border rounded-xl text-xs placeholder:text-slate-500 outline-none focus:border-cyan-500"
                       />
                     </div>
 
@@ -2354,7 +2354,7 @@ export default function MesasPage() {
                         value={nuevasObservacionesCambio}
                         onChange={(e) => setNuevasObservacionesCambio(e.target.value)}
                         placeholder="Ej. Sin cebolla, término medio..."
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-cyan-500"
+                        className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs placeholder:text-slate-500 outline-none"
                       />
                     </div>
                   </div>

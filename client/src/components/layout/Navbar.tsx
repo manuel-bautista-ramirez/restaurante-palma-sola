@@ -88,7 +88,7 @@ export default function Navbar() {
     logout();
     router.push('/login');
   };
-  
+
   const handleProfileClick = () => {
     setEditName(user?.nombre || '');
     setEditPhoto(user?.foto_url || '');
@@ -702,7 +702,7 @@ export default function Navbar() {
       {showCropModal && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/90 p-3 sm:p-4"
+            className="fixed inset-0 z-110 flex items-center justify-center bg-black/90 p-3 sm:p-4"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) setShowCropModal(false);
             }}
