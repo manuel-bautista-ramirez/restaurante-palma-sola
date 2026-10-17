@@ -109,6 +109,8 @@ export default function Dashboard() {
           <Table 
             headers={['Mesa', 'Estado', 'Mesero', 'Total']}
             data={tableData}
+            paginate={true}
+            pageSize={5}
           />
         </Card>
 

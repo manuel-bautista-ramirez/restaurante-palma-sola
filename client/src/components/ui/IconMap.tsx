@@ -166,6 +166,8 @@ export const iconMap: Record<string, string> = {
   'solar:wineglass-triangle-bold': 'Wine',
   'solar:alt-arrow-left-bold': 'ChevronLeft',
   'solar:alt-arrow-right-bold': 'ChevronRight',
+  'solar:double-alt-arrow-left-bold': 'ChevronsLeft',
+  'solar:double-alt-arrow-right-bold': 'ChevronsRight',
   'solar:magnifer-bug-bold': 'Search',
   'solar:refresh-square-bold': 'RefreshCw',
   'solar:bag-bold': 'Package',

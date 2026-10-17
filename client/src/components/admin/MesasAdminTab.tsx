@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import Icon from '@/components/ui/Icon';
 import { api, isNetworkOrServerError, type Mesa } from '@/services/api';
+import { usePagination } from '@/components/providers/PaginationProvider';
+import PaginationControls from '@/components/ui/PaginationControls';
 
 export default function MesasAdminTab() {
   const [mesas, setMesas] = useState<Mesa[]>([]);
@@ -23,6 +25,12 @@ export default function MesasAdminTab() {
   const [mesaReservando, setMesaReservando] = useState<Mesa | null>(null);
   const [formReserva, setFormReserva] = useState({
     cliente: '',
+  });
+
+  const pagination = usePagination<Mesa>({
+    data: mesas,
+    initialPageSize: 12,
+    pageSizeOptions: [6, 12, 24, 48],
   });
 
   const cargarMesas = async () => {
@@ -250,7 +258,7 @@ export default function MesasAdminTab() {
       {/* Cards para móvil y tablet */}
       <div className="lg:hidden flex-1 overflow-auto pr-1">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {mesas.map((mesa) => (
+          {pagination.paginatedData.map((mesa) => (
             <div
               key={mesa.id}
               className={`rounded-xl border bg-slate-900/80 p-3 transition shadow-md ${mesa.estado === 'disponible'
@@ -403,7 +411,7 @@ export default function MesasAdminTab() {
             </tr>
           </thead>
           <tbody>
-            {mesas.map((mesa) => (
+            {pagination.paginatedData.map((mesa) => (
               <tr key={mesa.id} className="border-t border-slate-800 hover:bg-slate-800/30 transition">
                 <td className="px-4 py-3 text-center">
                   <div className="flex items-center justify-center">
@@ -515,6 +523,8 @@ export default function MesasAdminTab() {
           </tbody>
         </table>
       </div>
+
+      <PaginationControls pagination={pagination} itemLabel="mesas" />
 
       {/* MODAL CREAR / EDITAR MESA */}
       {modalAbierto && (
