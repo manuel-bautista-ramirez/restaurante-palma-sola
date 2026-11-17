@@ -7,7 +7,7 @@ import { IMesasRepository } from '@/repositories/interfaces/IMesasRepository';
 import { AppError, NotFoundError, BadRequestError } from '@/core/errors/AppError';
 import { eventBus } from '@/core/events/eventBus';
 import { Result, ok, err } from '@/core/result/Result';
-import { MESA_STATES, ITEM_STATES } from '@/constants/index.js';
+import { MESA_STATES, ITEM_STATES, type ItemState } from '@/constants/index.js';
 
 export class PedidosService {
     constructor(
@@ -62,7 +62,7 @@ export class PedidosService {
         }
     }
 
-    async updateItemEstado(pedidoId: number, itemId: number, nuevoEstado: string): Promise<Result<{
+    async updateItemEstado(pedidoId: number, itemId: number, nuevoEstado: ItemState): Promise<Result<{
         pedidoId: number;
         itemId: number;
         estado: string;

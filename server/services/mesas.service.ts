@@ -2,7 +2,7 @@ import { IMesasRepository, MesaEntity } from '@/repositories/interfaces/IMesasRe
 import { AppError, NotFoundError, BadRequestError, ConflictError } from '@/core/errors/AppError';
 import { eventBus } from '@/core/events/eventBus';
 import { Result, ok, err } from '@/core/result/Result';
-import { MESA_STATES } from '@/constants/index.js';
+import { MESA_STATES, type MesaState } from '@/constants/index.js';
 
 export class MesasService {
     constructor(private readonly mesasRepo: IMesasRepository) {}
@@ -66,7 +66,7 @@ export class MesasService {
         return ok(true);
     }
 
-    async updateEstado(id: number, estado: string, clienteReserva?: string): Promise<Result<{ mesa_id: number; numero: number; estado: string }, AppError>> {
+    async updateEstado(id: number, estado: MesaState, clienteReserva?: string): Promise<Result<{ mesa_id: number; numero: number; estado: string }, AppError>> {
         const mesaResult = await this.getById(id);
         if (mesaResult.isErr()) {
             return err(mesaResult.error);

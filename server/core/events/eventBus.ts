@@ -1,11 +1,15 @@
 import { EventEmitter } from 'events';
+import type { MesaState, ItemState } from '../../constants/index.js';
+import type { PedidoEntity } from '../../repositories/interfaces/IPedidosRepository.js';
+import type { PagoEntity } from '../../repositories/interfaces/IPagosRepository.js';
+import type { ProductoEntity } from '../../repositories/interfaces/IProductosRepository.js';
 
 export type DomainEvents = {
-    'pedido:creado': { pedido: any };
+    'pedido:creado': { pedido: PedidoEntity };
     'item:estado_cambiado': {
         pedidoId: number;
         itemId: number;
-        estado: string;
+        estado: ItemState;
         productoNombre?: string;
         area?: string;
         mesaNumero?: number;
@@ -33,13 +37,13 @@ export type DomainEvents = {
         area?: string;
     };
     'pedido:cancelado': { pedidoId: number; mesaId: number };
-    'mesa:estado_cambiado': { mesaId: number; estado: string; mesaNumero?: number };
-    'pago:procesado': { cuentaId: number; mesaId: number; total: number; pagos: any[]; cajeroId?: number };
-    'pago:confirmado': { cuentaId: number; mesaId: number; total: number; pagos?: any[]; cajeroId?: number };
-    'pago:pendiente': { cuentaId: number; mesaId: number; total: number; pagos: any[]; meseroId?: number };
+    'mesa:estado_cambiado': { mesaId: number; estado: MesaState; mesaNumero?: number };
+    'pago:procesado': { cuentaId: number; mesaId: number; total: number; pagos: PagoEntity[]; cajeroId?: number };
+    'pago:confirmado': { cuentaId: number; mesaId: number; total: number; pagos?: PagoEntity[]; cajeroId?: number };
+    'pago:pendiente': { cuentaId: number; mesaId: number; total: number; pagos: PagoEntity[]; meseroId?: number };
     'usuario:desactivado': { userId: number; motivo?: string };
     'usuario:foto_actualizada': { userId: number };
-    'producto:actualizado': { productoId?: number; producto?: any; activo?: boolean; suspendido?: boolean };
+    'producto:actualizado': { productoId?: number; producto?: ProductoEntity | null; activo?: boolean; suspendido?: boolean };
 };
 
 class DomainEventBus extends EventEmitter {

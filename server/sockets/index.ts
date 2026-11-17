@@ -114,7 +114,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     });
 
     // 2. Cuando cambia el estado de un item
-    eventBus.onEvent('item:estado_cambiado', (data: any) => {
+    eventBus.onEvent('item:estado_cambiado', (data) => {
         console.log('Evento item:estado_cambiado recibido:', data);
         console.log('mesero_id:', data.mesero_id);
         console.log('Todos los rooms disponibles:', Array.from(io.sockets.adapter.rooms.keys()));
@@ -179,7 +179,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     });
 
     // Cuando se elimina un item de un pedido antes de prepararlo
-    eventBus.onEvent('item:eliminado', (data: any) => {
+    eventBus.onEvent('item:eliminado', (data) => {
         console.log('Evento item:eliminado emitido por socket:', data);
         const salaArea = data.area === PRODUCT_AREAS.KITCHEN ? SOCKET_ROOMS.COOK : SOCKET_ROOMS.BARTENDER;
         io.to(salaArea).emit('item_eliminado', data);
@@ -188,7 +188,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     });
 
     // Cuando se cambia un item de un pedido por otro platillo
-    eventBus.onEvent('item:cambiado', (data: any) => {
+    eventBus.onEvent('item:cambiado', (data) => {
         console.log('Evento item:cambiado emitido por socket:', data);
         const salaArea = data.area === PRODUCT_AREAS.KITCHEN ? SOCKET_ROOMS.COOK : SOCKET_ROOMS.BARTENDER;
         io.to(salaArea).emit('item_cambiado', data);
@@ -197,17 +197,17 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     });
 
     // 3. Cuando cambia el estado de una mesa
-    eventBus.onEvent('mesa:estado_cambiado', (data: any) => {
+    eventBus.onEvent('mesa:estado_cambiado', (data) => {
         io.emit('estado_mesa_actualizado', data);
     });
 
     // 4. Cuando se procesa un pago pendiente
-    eventBus.onEvent('pago:pendiente', (data: any) => {
+    eventBus.onEvent('pago:pendiente', (data) => {
         io.emit('pago_pendiente', data);
     });
 
     // 7. Cuando un usuario es desactivado o eliminado por el administrador
-    eventBus.onEvent('usuario:desactivado', (data: { userId: number; motivo?: string }) => {
+    eventBus.onEvent('usuario:desactivado', (data) => {
         console.log(`Cerrando sesión forzosa por WebSockets para usuario ${data.userId}: ${data.motivo}`);
         console.log(`Sala objetivo: user_${data.userId}`);
         console.log(`Rooms disponibles:`, Array.from(io.sockets.adapter.rooms.keys()));
@@ -219,13 +219,13 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     });
 
     // 8. Cuando se actualiza un producto (suspende/activa)
-    eventBus.onEvent('producto:actualizado', (data: any) => {
+    eventBus.onEvent('producto:actualizado', (data) => {
         console.log('Evento producto:actualizado recibido:', data);
         io.emit('producto_actualizado', data);
     });
 
     // 9. Cuando se actualiza la foto de perfil de un usuario
-    eventBus.onEvent('usuario:foto_actualizada', (data: any) => {
+    eventBus.onEvent('usuario:foto_actualizada', (data) => {
         console.log('Evento usuario:foto_actualizada recibido:', data);
         io.emit('usuario_foto_actualizada', data);
     });
@@ -268,12 +268,12 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         }
     };
 
-    eventBus.onEvent('pago:procesado', (data: any) => {
+    eventBus.onEvent('pago:procesado', (data) => {
         liberarMesaAtendida(data?.mesaId);
         io.emit('pago_procesado', data);
     });
 
-    eventBus.onEvent('pago:confirmado', (data: any) => {
+    eventBus.onEvent('pago:confirmado', (data) => {
         liberarMesaAtendida(data?.mesaId);
         io.emit('pago_confirmado', data);
     });

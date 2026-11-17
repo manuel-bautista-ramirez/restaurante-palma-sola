@@ -1,11 +1,25 @@
 import { eventBus } from '@/core/events/eventBus.js';
+import type { PedidoEntity } from '@/repositories/interfaces/IPedidosRepository.js';
 
 describe('DomainEventBus', () => {
     it('debe registrar y recibir eventos pedido:creado', (done) => {
-        const testPedido = {
+        const testPedido: PedidoEntity = {
             id: 101,
+            mesa_id: 5,
+            mesero_id: 1,
+            estado: 'pendiente',
+            fecha_creacion: '2026-01-01 00:00:00',
             mesa_numero: 5,
-            items: [{ area: 'cocina', nombre: 'Pescado frito' }]
+            items: [{
+                id: 1,
+                pedido_id: 101,
+                producto_id: 1,
+                cantidad: 1,
+                precio_unitario: 100,
+                estado_item: 'pendiente',
+                producto_nombre: 'Pescado frito',
+                area: 'cocina'
+            }]
         };
 
         const handler = (payload: { pedido: any }) => {
