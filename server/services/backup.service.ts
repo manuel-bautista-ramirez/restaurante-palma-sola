@@ -19,6 +19,7 @@ export const BACKUP_DIR = process.env.BACKUP_DIR || path.join(__dirname, '..', '
 export const BACKUP_FORMAT = 'palma-sola-backup';
 export const BACKUP_VERSION = 1;
 const FILE_RE = /^[a-zA-Z0-9_.-]+\.json$/;
+const META_SUFFIX = '.meta.json';
 const MAX_STORED_BACKUPS = Number(process.env.MAX_STORED_BACKUPS || 30);
 
 export interface BackupDocument {
@@ -256,13 +257,45 @@ export async function saveBackupToDisk(prefix = 'respaldo', label?: string): Pro
   const doc = await createBackupDocument(label);
   const file = buildFileName(prefix);
   fs.writeFileSync(path.join(BACKUP_DIR, file), JSON.stringify(doc));
+  const info = fileInfo(file, doc);
+  // Sidecar de metadatos para no parsear el respaldo completo al listar
+  fs.writeFileSync(metaPath(file), JSON.stringify({
+    createdAt: info.createdAt,
+    label: info.label,
+    tables: info.tables,
+    rows: info.rows,
+  }));
   pruneOldBackups();
-  return fileInfo(file, doc);
+  return info;
+}
+
+function metaPath(file: string) {
+  return path.join(BACKUP_DIR, file + META_SUFFIX);
 }
 
 function fileInfo(file: string, doc?: BackupDocument): BackupFileInfo {
   const full = path.join(BACKUP_DIR, file);
   const stat = fs.statSync(full);
+
+  // Metadatos en sidecar: evita parsear el JSON completo del respaldo
+  // (puede pesar decenas de MB) solo para listar archivos.
+  const metaFile = metaPath(file);
+  if (fs.existsSync(metaFile)) {
+    try {
+      const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+      return {
+        file,
+        size: stat.size,
+        createdAt: meta.createdAt || stat.mtime.toISOString(),
+        label: meta.label,
+        tables: meta.tables ?? 0,
+        rows: meta.rows ?? 0,
+      };
+    } catch {
+      // Meta dañado: continuar con el parseo completo como respaldo
+    }
+  }
+
   let parsed = doc;
   if (!parsed) {
     try {
@@ -286,13 +319,13 @@ export function listStoredBackups(): BackupFileInfo[] {
   ensureDir();
   return fs
     .readdirSync(BACKUP_DIR)
-    .filter((f) => FILE_RE.test(f))
+    .filter((f) => FILE_RE.test(f) && !f.endsWith(META_SUFFIX))
     .map((f) => fileInfo(f))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export function resolveStoredFile(file: string) {
-  if (!FILE_RE.test(file)) throw new BackupError('Nombre de archivo inválido.');
+  if (!FILE_RE.test(file) || file.endsWith(META_SUFFIX)) throw new BackupError('Nombre de archivo inválido.');
   const full = path.join(BACKUP_DIR, path.basename(file));
   if (!fs.existsSync(full)) throw new BackupError('El respaldo no existe.', 404);
   return full;
@@ -309,13 +342,15 @@ export function readStoredBackup(file: string): BackupDocument {
 
 export function deleteStoredBackup(file: string) {
   fs.unlinkSync(resolveStoredFile(file));
+  const meta = metaPath(file);
+  if (fs.existsSync(meta)) fs.unlinkSync(meta);
 }
 
 function pruneOldBackups() {
   const all = listStoredBackups();
   all.slice(MAX_STORED_BACKUPS).forEach((b) => {
     try {
-      fs.unlinkSync(path.join(BACKUP_DIR, b.file));
+      deleteStoredBackup(b.file);
     } catch {
       /* ignorar */
     }

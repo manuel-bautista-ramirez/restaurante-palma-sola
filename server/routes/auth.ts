@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { login, register, getMe, listUsers, updateUser, deleteUser, updateMe, updateMyPhoto, logout } from '../controllers/auth.js';
+import { login, register, getMe, listUsers, updateUser, deleteUser, updateMe, updateMyPhoto, logout, getUserPhoto } from '../controllers/auth.js';
 import { verificarToken, autorizarRol } from '../middleware/auth.js';
 
 const router = Router();
@@ -22,6 +22,7 @@ router.post('/login', loginLimiter, login);
 router.post('/register', verificarToken, autorizarRol('administrador'), register);
 router.post('/logout', verificarToken, logout);
 router.get('/users', verificarToken, autorizarRol('administrador'), listUsers);
+router.get('/users/:id/foto', verificarToken, getUserPhoto);
 router.patch('/users/:id', verificarToken, autorizarRol('administrador'), updateUser);
 router.delete('/users/:id', verificarToken, autorizarRol('administrador'), deleteUser);
 router.get('/me', verificarToken, getMe);

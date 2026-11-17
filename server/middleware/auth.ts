@@ -44,7 +44,7 @@ export async function verificarTokenPayload(token: string): Promise<JwtUserPaylo
         if (typeof decoded?.id !== 'number' || !decoded.id || !ROLES_VALIDOS.includes(decoded.rol as any)) {
             return null;
         }
-        const dbUser = await authModel.getUserById(decoded.id);
+        const dbUser = await authModel.getUserSessionById(decoded.id);
         if (!dbUser || !dbUser.activo) return null;
         // El rol de la BD es la fuente autoritativa: cambios de rol/desactivación
         // tienen efecto inmediato sin esperar a que expire el token.

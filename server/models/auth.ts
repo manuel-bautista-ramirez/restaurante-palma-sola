@@ -26,6 +26,24 @@ export const authModel = {
         return result.insertId;
     },
 
+    // Versión ligera para verificación de token/sesión: no carga foto_url
+    // (blob base64) en cada request autenticado.
+    async getUserSessionById(id: number) {
+        const rows = await db.query<RowDataPacket[]>(
+            'SELECT id, nombre, usuario, rol, activo FROM usuarios WHERE id = ?',
+            [id]
+        );
+        return rows.length > 0 ? rows[0] : null;
+    },
+
+    async getUserPhotoById(id: number) {
+        const rows = await db.query<RowDataPacket[]>(
+            'SELECT foto_url FROM usuarios WHERE id = ?',
+            [id]
+        );
+        return rows.length > 0 ? rows[0]?.foto_url ?? null : null;
+    },
+
     async getUserById(id: number) {
         const rows = await db.query<RowDataPacket[]>(
             'SELECT id, nombre, usuario, rol, activo, foto_url, fecha_creacion FROM usuarios WHERE id = ?',
@@ -50,9 +68,14 @@ export const authModel = {
         return result.affectedRows > 0;
     },
 
+    // No incluye foto_url (blob base64) para no cargar todas las fotos en memoria;
+    // la foto se sirve bajo demanda desde GET /auth/users/:id/foto
     async listUsers() {
         return db.query<RowDataPacket[]>(
-            'SELECT id, nombre, usuario, rol, activo, foto_url, fecha_creacion FROM usuarios ORDER BY nombre ASC'
+            `SELECT id, nombre, usuario, rol, activo,
+                    (foto_url IS NOT NULL AND foto_url != '') AS tiene_foto,
+                    fecha_creacion
+             FROM usuarios ORDER BY nombre ASC`
         );
     },
 

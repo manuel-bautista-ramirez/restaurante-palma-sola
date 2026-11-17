@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { authModel } from '../models/auth.js';
 import { eventBus } from '../core/events/eventBus.js';
@@ -175,9 +175,9 @@ export const updateMyPhoto = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'La foto debe ser una imagen en formato base64.' });
     }
 
-    // Validar tamaño máximo (aprox 20MB en base64)
-    if (foto_url.length > 30 * 1024 * 1024) {
-      return res.status(400).json({ error: 'La imagen es muy grande. Máximo 20MB.' });
+    // Validar tamaño máximo (~5MB en base64 ≈ 3.7MB de imagen; el cliente envía ~50KB)
+    if (foto_url.length > 5 * 1024 * 1024) {
+      return res.status(400).json({ error: 'La imagen es muy grande. Máximo 4MB.' });
     }
 
     const updated = await authModel.updateUserPhoto(req.user!.id, foto_url.trim());
@@ -185,10 +185,10 @@ export const updateMyPhoto = async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Usuario no encontrado.' });
     }
 
-    // Emitir evento para actualizar foto en tiempo real
+    // Emitir evento para notificar que la foto cambió (sin enviar el blob;
+    // los clientes la recargan bajo demanda desde /auth/users/:id/foto)
     eventBus.emitEvent('usuario:foto_actualizada', {
-      userId: req.user!.id,
-      fotoUrl: foto_url.trim()
+      userId: req.user!.id
     });
 
     // Obtener usuario actualizado
@@ -219,6 +219,38 @@ export const logout = async (_req: Request, res: Response) => {
   } catch (err) {
     console.error('Error al cerrar sesión:', err);
     res.status(500).json({ error: 'Error al cerrar sesión.' });
+  }
+};
+
+// Sirve la foto de perfil bajo demanda (evita enviar el blob base64
+// en cada respuesta de usuario). Acceso: el propio usuario o un administrador.
+export const getUserPhoto = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: 'ID de usuario inválido.' });
+    }
+    if (req.user!.id !== id && req.user!.rol !== 'administrador') {
+      return res.status(403).json({ error: 'No autorizado.' });
+    }
+
+    const fotoUrl = await authModel.getUserPhotoById(id);
+    if (!fotoUrl || typeof fotoUrl !== 'string') {
+      return res.status(404).json({ error: 'El usuario no tiene foto de perfil.' });
+    }
+
+    const match = fotoUrl.match(/^data:([^;,]+);base64,(.+)$/s);
+    if (!match) {
+      return res.status(404).json({ error: 'Formato de foto no válido.' });
+    }
+
+    const [, mime, base64] = match;
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    res.send(Buffer.from(base64, 'base64'));
+  } catch (err) {
+    console.error('Error al obtener foto de perfil:', err);
+    res.status(500).json({ error: 'Error al obtener foto de perfil.' });
   }
 };
 

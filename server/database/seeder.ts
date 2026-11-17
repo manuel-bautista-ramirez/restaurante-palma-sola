@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 
 export async function runSeeder(dbClient: any) {
     console.log('🌱 Ejecutando seeders de datos para Restaurante La Palma Sola...');
