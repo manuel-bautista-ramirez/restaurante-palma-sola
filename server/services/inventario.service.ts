@@ -7,6 +7,7 @@ import {
 } from '@/repositories/interfaces/IInventarioRepository';
 import { AppError, NotFoundError, BadRequestError } from '@/core/errors/AppError';
 import { Result, ok, err } from '@/core/result/Result';
+import { INVENTARIO_TIPOS } from '@/constants/index.js';
 
 export class InventarioService {
     constructor(private readonly inventarioRepo: IInventarioRepository) {}
@@ -47,7 +48,7 @@ export class InventarioService {
     async ajuste(input: AjusteInput): Promise<Result<{ message: string; producto_id: number; tipo: string; cantidad: number }, AppError>> {
         const { producto_id, tipo, cantidad, motivo } = input;
 
-        const tiposValidos = ['salida_merma', 'ajuste'];
+        const tiposValidos = [INVENTARIO_TIPOS.WASTE_EXIT, INVENTARIO_TIPOS.ADJUSTMENT];
         if (!tiposValidos.includes(tipo)) {
             return err(new BadRequestError(`Tipo inválido. Válidos: ${tiposValidos.join(', ')}`));
         }

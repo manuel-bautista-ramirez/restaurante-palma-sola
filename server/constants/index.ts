@@ -72,11 +72,106 @@ export const USER_ROLES = {
   COOK: 'cocinero',
   BARTENDER: 'barman',
 } as const;
+export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES];
 
 // Áreas de preparación de productos (a qué sala de cocina/bar va la comanda)
 export const PRODUCT_AREAS = {
   KITCHEN: 'cocina',
   BAR: 'bar',
+  BOTH: 'both',
+} as const;
+export type ProductArea = (typeof PRODUCT_AREAS)[keyof typeof PRODUCT_AREAS];
+
+// Estados del ciclo de vida de una mesa
+export const MESA_STATES = {
+  AVAILABLE: 'disponible',
+  OCCUPIED: 'ocupada',
+  IN_PROGRESS: 'en_proceso',
+  SERVED: 'servido',
+  WAITING_PAYMENT: 'esperando_pago',
+  PAID: 'pagada',
+  RESERVED: 'reservada',
+  OUT_OF_SERVICE: 'fuera_de_servicio',
+} as const;
+export type MesaState = (typeof MESA_STATES)[keyof typeof MESA_STATES];
+
+// Estados de un ítem dentro de un pedido (comanda).
+// 'eliminado' no es un estado persistido: los ítems se borran de la BD;
+// solo aparece como valor de evento en tiempo real.
+export const ITEM_STATES = {
+  PENDING: 'pendiente',
+  IN_PREPARATION: 'en_preparacion',
+  READY: 'listo',
+  IN_DELIVERY: 'en_entrega',
+  SERVED: 'servido',
+  DELIVERED: 'entregado',
+} as const;
+export type ItemState = (typeof ITEM_STATES)[keyof typeof ITEM_STATES];
+
+// Estados de un pedido completo (espejan el ciclo del ítem + cancelación)
+export const PEDIDO_STATES = {
+  PENDING: 'pendiente',
+  IN_PREPARATION: 'en_preparacion',
+  READY: 'listo',
+  SERVED: 'servido',
+  CANCELLED: 'cancelado',
+} as const;
+export type PedidoState = (typeof PEDIDO_STATES)[keyof typeof PEDIDO_STATES];
+
+// Estados de una cuenta (pre-cuenta / cuenta por cobrar)
+export const CUENTA_STATES = {
+  OPEN: 'abierta',
+  PRE_BILL: 'pre_cuenta',
+  PENDING_CONFIRMATION: 'pendiente_confirmacion',
+  PAID: 'pagada',
+} as const;
+export type CuentaState = (typeof CUENTA_STATES)[keyof typeof CUENTA_STATES];
+
+// Métodos de pago aceptados
+export const PAYMENT_METHODS = {
+  CASH: 'efectivo',
+  CARD: 'tarjeta',
+  TRANSFER: 'transferencia',
+} as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[keyof typeof PAYMENT_METHODS];
+
+// Categorías de insumos de almacén
+export const ALMACEN_CATEGORIAS = {
+  COLD: 'frio',
+  ROOM_TEMP: 'tiempo',
+} as const;
+export type AlmacenCategoria = (typeof ALMACEN_CATEGORIAS)[keyof typeof ALMACEN_CATEGORIAS];
+
+// Tipos de movimiento en almacén
+export const ALMACEN_MOVIMIENTOS = {
+  ENTRY: 'entrada',
+  EXIT: 'salida',
+  WASTE: 'merma',
+  ADJUSTMENT: 'ajuste',
+} as const;
+export type AlmacenMovimiento = (typeof ALMACEN_MOVIMIENTOS)[keyof typeof ALMACEN_MOVIMIENTOS];
+
+// Tipos de ajuste en inventario de productos
+export const INVENTARIO_TIPOS = {
+  ENTRY: 'entrada',
+  SALE_EXIT: 'salida_venta',
+  WASTE_EXIT: 'salida_merma',
+  ADJUSTMENT: 'ajuste',
+} as const;
+export type InventarioTipo = (typeof INVENTARIO_TIPOS)[keyof typeof INVENTARIO_TIPOS];
+
+// Estado de stock calculado (almacén e inventario de menú)
+export const STOCK_STATES = {
+  AVAILABLE: 'disponible',
+  LOW: 'bajo',
+  OUT: 'agotado',
+} as const;
+export type StockState = (typeof STOCK_STATES)[keyof typeof STOCK_STATES];
+
+// Tolerancias monetarias para validación de pagos (en pesos)
+export const PAYMENT_TOLERANCE = {
+  UNDERPAY: 0.01,
+  OVERPAY: 0.05,
 } as const;
 
 // Salas de Socket.IO. Los nombres coinciden con los valores de USER_ROLES

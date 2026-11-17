@@ -1,6 +1,8 @@
-export type CategoriaAlmacen = 'frio' | 'tiempo';
-export type TipoMovimientoAlmacen = 'entrada' | 'salida' | 'merma' | 'ajuste';
-export type EstadoStock = 'disponible' | 'bajo' | 'agotado';
+import type { AlmacenCategoria, AlmacenMovimiento, StockState } from '../../constants/index.js';
+
+export type CategoriaAlmacen = AlmacenCategoria;
+export type TipoMovimientoAlmacen = AlmacenMovimiento;
+export type EstadoStock = StockState;
 
 export interface InsumoAlmacenEntity {
     id: number;

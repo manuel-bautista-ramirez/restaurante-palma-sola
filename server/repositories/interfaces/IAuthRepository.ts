@@ -1,4 +1,4 @@
-export type UserRole = 'administrador' | 'mesero' | 'cajero' | 'cocinero' | 'barman';
+import type { UserRole } from '../../constants/index.js';
 
 export interface UserEntity {
     id: number;

@@ -5,6 +5,7 @@ import {
     PagoEntity
 } from '../interfaces/IPagosRepository';
 import { ItemPagoDTO } from '@/schemas/pagos.schema';
+import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, PAYMENT_METHODS, INVENTARIO_TIPOS } from '@/constants/index';
 
 export class SqlitePagosRepository implements IPagosRepository {
     async findAll(): Promise<any[]> {
@@ -25,7 +26,7 @@ export class SqlitePagosRepository implements IPagosRepository {
     }
 
     async findCuentasByMesaId(mesa_id: number): Promise<CuentaEntity[]> {
-        const rows = await db.query("SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'", [mesa_id]);
+        const rows = await db.query(`SELECT * FROM cuentas WHERE mesa_id = ? AND estado != '${CUENTA_STATES.PAID}'`, [mesa_id]);
         return rows as CuentaEntity[];
     }
 
@@ -54,11 +55,11 @@ export class SqlitePagosRepository implements IPagosRepository {
             // Registrar los pagos
             for (const pago of pagos) {
                 const monto = Number(pago.monto);
-                const efectivoRecibido = pago.metodo_pago === 'efectivo'
+                const efectivoRecibido = pago.metodo_pago === PAYMENT_METHODS.CASH
                     ? (pago.efectivo_recibido !== undefined ? Number(pago.efectivo_recibido) : monto)
                     : 0;
 
-                const cambio = pago.metodo_pago === 'efectivo'
+                const cambio = pago.metodo_pago === PAYMENT_METHODS.CASH
                     ? Math.max(0, efectivoRecibido - monto)
                     : 0;
 
@@ -83,12 +84,12 @@ export class SqlitePagosRepository implements IPagosRepository {
 
             // Actualizar cuenta a pendiente de confirmación
             await conn.query(
-                "UPDATE cuentas SET estado = 'pendiente_confirmacion' WHERE id = ?",
+                `UPDATE cuentas SET estado = '${CUENTA_STATES.PENDING_CONFIRMATION}' WHERE id = ?`,
                 [cuenta.id]
             );
 
             // Actualizar mesa a esperando pago
-            await conn.query("UPDATE mesas SET estado = 'esperando_pago' WHERE id = ?", [cuenta.mesa_id]);
+            await conn.query(`UPDATE mesas SET estado = '${MESA_STATES.WAITING_PAYMENT}' WHERE id = ?`, [cuenta.mesa_id]);
 
             await conn.commit();
             return pagosRegistrados;
@@ -118,21 +119,21 @@ export class SqlitePagosRepository implements IPagosRepository {
 
             const cuenta = cuentaRows[0] as CuentaEntity;
 
-            if (cuenta.estado !== 'pendiente_confirmacion') {
+            if (cuenta.estado !== CUENTA_STATES.PENDING_CONFIRMATION) {
                 throw new Error('La cuenta no está en estado pendiente de confirmación');
             }
 
             // Actualizar cuenta a pagada
             await conn.query(
-                "UPDATE cuentas SET estado = 'pagada', fecha_cierre = CURRENT_TIMESTAMP, cajero_id = ? WHERE id = ?",
+                `UPDATE cuentas SET estado = '${CUENTA_STATES.PAID}', fecha_cierre = CURRENT_TIMESTAMP, cajero_id = ? WHERE id = ?`,
                 [cajero_id, cuenta_id]
             );
 
             // Actualizar todos los pedidos de la mesa a servido
-            await conn.query("UPDATE pedidos SET estado = 'servido' WHERE mesa_id = ?", [cuenta.mesa_id]);
+            await conn.query(`UPDATE pedidos SET estado = '${PEDIDO_STATES.SERVED}' WHERE mesa_id = ?`, [cuenta.mesa_id]);
 
             // Actualizar mesa a disponible
-            await conn.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [cuenta.mesa_id]);
+            await conn.query(`UPDATE mesas SET estado = '${MESA_STATES.AVAILABLE}' WHERE id = ?`, [cuenta.mesa_id]);
 
             // Descontar inventario de todos los pedidos de la mesa
             const items = await conn.query(
@@ -154,7 +155,7 @@ export class SqlitePagosRepository implements IPagosRepository {
                 if (invRows.length > 0) {
                     await conn.query(
                         `INSERT INTO movimientos_inventario (inventario_id, tipo_movimiento, cantidad, motivo)
-                         VALUES (?, 'salida_venta', ?, ?)`,
+                         VALUES (?, '${INVENTARIO_TIPOS.SALE_EXIT}', ?, ?)`,
                         [invRows[0].id, item.cantidad, `Venta liquidada - Cuenta #${cuenta.id}`]
                     );
                 }
@@ -190,11 +191,11 @@ export class SqlitePagosRepository implements IPagosRepository {
             // Registrar un solo pago para la cuenta principal
             for (const pago of pagos) {
                 const monto = Number(pago.monto);
-                const efectivoRecibido = pago.metodo_pago === 'efectivo'
+                const efectivoRecibido = pago.metodo_pago === PAYMENT_METHODS.CASH
                     ? (pago.efectivo_recibido !== undefined ? Number(pago.efectivo_recibido) : monto)
                     : 0;
 
-                const cambio = pago.metodo_pago === 'efectivo'
+                const cambio = pago.metodo_pago === PAYMENT_METHODS.CASH
                     ? Math.max(0, efectivoRecibido - monto)
                     : 0;
 
@@ -218,9 +219,9 @@ export class SqlitePagosRepository implements IPagosRepository {
             }
 
             // Actualizar todas las cuentas de la mesa a pagada
-            await conn.query("UPDATE cuentas SET estado = 'pagada', fecha_cierre = CURRENT_TIMESTAMP WHERE mesa_id = ?", [cuenta.mesa_id]);
-            await conn.query("UPDATE pedidos SET estado = 'servido' WHERE mesa_id = ?", [cuenta.mesa_id]);
-            await conn.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [cuenta.mesa_id]);
+            await conn.query(`UPDATE cuentas SET estado = '${CUENTA_STATES.PAID}', fecha_cierre = CURRENT_TIMESTAMP WHERE mesa_id = ?`, [cuenta.mesa_id]);
+            await conn.query(`UPDATE pedidos SET estado = '${PEDIDO_STATES.SERVED}' WHERE mesa_id = ?`, [cuenta.mesa_id]);
+            await conn.query(`UPDATE mesas SET estado = '${MESA_STATES.AVAILABLE}' WHERE id = ?`, [cuenta.mesa_id]);
 
             // Descontar inventario de todos los pedidos de la mesa
             const items = await conn.query(
@@ -242,7 +243,7 @@ export class SqlitePagosRepository implements IPagosRepository {
                 if (invRows.length > 0) {
                     await conn.query(
                         `INSERT INTO movimientos_inventario (inventario_id, tipo_movimiento, cantidad, motivo)
-                         VALUES (?, 'salida_venta', ?, ?)`,
+                         VALUES (?, '${INVENTARIO_TIPOS.SALE_EXIT}', ?, ?)`,
                         [invRows[0].id, item.cantidad, `Venta liquidada - Cuenta #${cuenta.id}`]
                     );
                 }

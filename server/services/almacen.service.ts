@@ -6,9 +6,10 @@ import {
 } from '../repositories/interfaces/IAlmacenRepository';
 import { AppError, BadRequestError, NotFoundError } from '../core/errors/AppError';
 import { Result, ok, err } from '../core/result/Result';
+import { ALMACEN_CATEGORIAS, ALMACEN_MOVIMIENTOS } from '../constants/index.js';
 
-const CATEGORIAS_VALIDAS: InsumoAlmacenInput['categoria'][] = ['frio', 'tiempo'];
-const TIPOS_MOVIMIENTO_VALIDOS: TipoMovimientoAlmacen[] = ['entrada', 'salida', 'merma', 'ajuste'];
+const CATEGORIAS_VALIDAS = Object.values(ALMACEN_CATEGORIAS);
+const TIPOS_MOVIMIENTO_VALIDOS = Object.values(ALMACEN_MOVIMIENTOS);
 
 export class AlmacenService {
     constructor(private readonly almacenRepo: IAlmacenRepository) {}
@@ -83,7 +84,7 @@ export class AlmacenService {
             return new BadRequestError('El nombre del insumo es obligatorio.');
         }
         if (!CATEGORIAS_VALIDAS.includes(input.categoria)) {
-            return new BadRequestError('La categoría debe ser "frio" o "tiempo".');
+            return new BadRequestError(`La categoría debe ser: ${CATEGORIAS_VALIDAS.join(' o ')}.`);
         }
         return null;
     }

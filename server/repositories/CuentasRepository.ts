@@ -5,6 +5,7 @@ import type {
     PrecuentaInput,
     PrecuentaResult
 } from './interfaces/ICuentaRepository.js';
+import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, ITEM_STATES } from '../constants/index.js';
 
 /**
  * Repositorio portable de cuentas.
@@ -19,7 +20,7 @@ export class CuentasRepository implements ICuentaRepository {
                 SELECT p.id AS pedido_id, p.mesa_id, p.mesero_id
                 FROM pedidos p
                 JOIN mesas m ON p.mesa_id = m.id
-                WHERE p.estado != 'cancelado' AND m.estado != 'disponible'
+                WHERE p.estado != '${PEDIDO_STATES.CANCELLED}' AND m.estado != '${MESA_STATES.AVAILABLE}'
                 ORDER BY p.fecha_creacion ASC, p.id ASC
             `);
 
@@ -37,20 +38,20 @@ export class CuentasRepository implements ICuentaRepository {
                 );
 
                 // Si el pedido ya está en una cuenta pagada, no hacer nada
-                if (pedidoEnCuenta.length > 0 && pedidoEnCuenta[0].estado === 'pagada') {
+                if (pedidoEnCuenta.length > 0 && pedidoEnCuenta[0].estado === CUENTA_STATES.PAID) {
                     continue;
                 }
 
                 // Buscar si ya existe una cuenta abierta para la mesa
                 const existente = await db.query<any[]>(
-                    "SELECT id, estado, descuento, pedido_ids, mesero_id FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+                    `SELECT id, estado, descuento, pedido_ids, mesero_id FROM cuentas WHERE mesa_id = ? AND estado != '${CUENTA_STATES.PAID}'`,
                     [ped.mesa_id]
                 );
 
                 if (existente.length === 0) {
                     // Crear nueva cuenta para la mesa con el pedido_id en el campo pedido_ids y mesero_id
                     await db.query(
-                        "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids, mesero_id) VALUES (?, ?, ?, 0, ?, 'abierta', ?, ?)",
+                        `INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids, mesero_id) VALUES (?, ?, ?, 0, ?, '${CUENTA_STATES.OPEN}', ?, ?)`,
                         [ped.mesa_id, ped.pedido_id, subtotal, subtotal, ped.pedido_id.toString(), ped.mesero_id]
                     );
                 } else {
@@ -100,7 +101,7 @@ export class CuentasRepository implements ICuentaRepository {
                         WHERE p.id = cuentas.pedido_id OR CONCAT(',', COALESCE(cuentas.pedido_ids, ''), ',') LIKE CONCAT('%,', p.id, ',%')
                         LIMIT 1
                     )
-                    WHERE mesero_id IS NULL AND estado != 'pagada'
+                    WHERE mesero_id IS NULL AND estado != '${CUENTA_STATES.PAID}'
                 `);
             } catch (fillErr: any) {
                 console.error('Error al actualizar mesero_id en cuentas:', fillErr.message);
@@ -130,14 +131,14 @@ export class CuentasRepository implements ICuentaRepository {
             LEFT JOIN usuarios u ON c.mesero_id = u.id
             LEFT JOIN usuarios up ON p.mesero_id = up.id
             LEFT JOIN usuarios u2 ON c.cajero_id = u2.id
-            WHERE c.estado != 'pagada'
+            WHERE c.estado != '${CUENTA_STATES.PAID}'
               AND (
-                  c.estado = 'pendiente_confirmacion'
+                  c.estado = '${CUENTA_STATES.PENDING_CONFIRMATION}'
                   OR EXISTS (
                       SELECT 1
                       FROM detalle_pedido dp
                       WHERE (CONCAT(',', c.pedido_ids, ',') LIKE CONCAT('%,', dp.pedido_id, ',%') OR c.pedido_id = dp.pedido_id)
-                        AND dp.estado_item = 'entregado'
+                        AND dp.estado_item = '${ITEM_STATES.DELIVERED}'
                   )
               )
             ORDER BY c.mesa_id ASC
@@ -220,7 +221,7 @@ export class CuentasRepository implements ICuentaRepository {
             LEFT JOIN pedidos p ON c.pedido_id = p.id
             LEFT JOIN usuarios u ON c.mesero_id = u.id
             LEFT JOIN usuarios up ON p.mesero_id = up.id
-            WHERE c.mesa_id = ? AND c.estado != 'pagada'
+            WHERE c.mesa_id = ? AND c.estado != '${CUENTA_STATES.PAID}'
             ORDER BY c.id DESC
             LIMIT 1
         `, [mesaId]);
@@ -262,18 +263,18 @@ export class CuentasRepository implements ICuentaRepository {
             if (existing.length > 0) {
                 cuentaId = existing[0].id;
                 await conn.query(
-                    "UPDATE cuentas SET subtotal = ?, descuento = ?, total = ?, estado = 'pre_cuenta' WHERE id = ?",
+                    `UPDATE cuentas SET subtotal = ?, descuento = ?, total = ?, estado = '${CUENTA_STATES.PRE_BILL}' WHERE id = ?`,
                     [subtotal, descuento, total, cuentaId]
                 );
             } else {
                 const result = await conn.query<any>(
-                    "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, ?, ?, 'pre_cuenta')",
+                    `INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, ?, ?, '${CUENTA_STATES.PRE_BILL}')`,
                     [mesa_id, pedido_id, subtotal, descuento, total]
                 );
                 cuentaId = result.insertId;
             }
 
-            await conn.query("UPDATE mesas SET estado = 'esperando_pago' WHERE id = ?", [mesa_id]);
+            await conn.query(`UPDATE mesas SET estado = '${MESA_STATES.WAITING_PAYMENT}' WHERE id = ?`, [mesa_id]);
             await conn.commit();
 
             return { id: cuentaId, mesa_id, pedido_id, subtotal, descuento, total };

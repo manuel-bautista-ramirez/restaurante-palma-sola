@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { USER_ROLES } from '../constants/index.js';
+import type { UserRole } from '../constants/index.js';
 import { getEnv } from './env.js';
 
 const JWT_SECRET = getEnv('JWT_SECRET');
@@ -8,7 +8,7 @@ if (!JWT_SECRET) {
 }
 export const JWT_EXPIRES_IN = getEnv('JWT_EXPIRES_IN', '8h');
 
-export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES];
+export type { UserRole };
 
 export interface AuthTokenPayload {
     id: number;

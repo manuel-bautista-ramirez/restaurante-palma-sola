@@ -5,23 +5,24 @@ import type {
     InsumoAlmacenInput,
     TipoMovimientoAlmacen
 } from './interfaces/IAlmacenRepository.js';
+import { STOCK_STATES, ALMACEN_CATEGORIAS, ALMACEN_MOVIMIENTOS } from '../constants/index.js';
 
 const SELECT_INSUMO = `
     SELECT id, nombre, categoria, unidad_medida, stock_actual, stock_minimo,
            costo_unitario, ubicacion, notas, fecha_actualizacion, fecha_creacion,
            CASE
-               WHEN stock_actual <= 0 THEN 'agotado'
-               WHEN stock_actual <= stock_minimo THEN 'bajo'
-               ELSE 'disponible'
+               WHEN stock_actual <= 0 THEN '${STOCK_STATES.OUT}'
+               WHEN stock_actual <= stock_minimo THEN '${STOCK_STATES.LOW}'
+               ELSE '${STOCK_STATES.AVAILABLE}'
            END AS estado_stock
     FROM insumos_almacen
 `;
 
 const MOTIVOS_MOVIMIENTO: Record<TipoMovimientoAlmacen, string> = {
-    entrada: 'Entrada (Compra)',
-    salida: 'Salida a cocina',
-    merma: 'Merma / Daño',
-    ajuste: 'Fijar conteo físico'
+    [ALMACEN_MOVIMIENTOS.ENTRY]: 'Entrada (Compra)',
+    [ALMACEN_MOVIMIENTOS.EXIT]: 'Salida a cocina',
+    [ALMACEN_MOVIMIENTOS.WASTE]: 'Merma / Daño',
+    [ALMACEN_MOVIMIENTOS.ADJUSTMENT]: 'Fijar conteo físico'
 };
 
 /**
@@ -34,7 +35,7 @@ export class AlmacenRepository implements IAlmacenRepository {
     async findAll(categoria?: string): Promise<InsumoAlmacenEntity[]> {
         let query = SELECT_INSUMO;
         const params: any[] = [];
-        if (categoria === 'frio' || categoria === 'tiempo') {
+        if (categoria === ALMACEN_CATEGORIAS.COLD || categoria === ALMACEN_CATEGORIAS.ROOM_TEMP) {
             query += ' WHERE categoria = ?';
             params.push(categoria);
         }
@@ -94,9 +95,9 @@ export class AlmacenRepository implements IAlmacenRepository {
 
     async registrarMovimiento(id: number, tipo: TipoMovimientoAlmacen, cantidad: number, motivo?: string): Promise<boolean> {
         const sql =
-            tipo === 'entrada'
+            tipo === ALMACEN_MOVIMIENTOS.ENTRY
                 ? 'UPDATE insumos_almacen SET stock_actual = stock_actual + ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id = ?'
-                : tipo === 'salida' || tipo === 'merma'
+                : tipo === ALMACEN_MOVIMIENTOS.EXIT || tipo === ALMACEN_MOVIMIENTOS.WASTE
                     ? 'UPDATE insumos_almacen SET stock_actual = GREATEST(0, stock_actual - ?), fecha_actualizacion = CURRENT_TIMESTAMP WHERE id = ?'
                     : 'UPDATE insumos_almacen SET stock_actual = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id = ?';
 

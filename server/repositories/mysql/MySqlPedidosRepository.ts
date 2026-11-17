@@ -6,6 +6,7 @@ import {
     DetallePedidoEntity
 } from '../interfaces/IPedidosRepository';
 import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
+import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, ITEM_STATES } from '@/constants/index';
 
 export class MySqlPedidosRepository implements IPedidosRepository {
     async findAll(mesa_id?: number, estado?: string, area?: string, mesero_id?: number): Promise<PedidoEntity[]> {
@@ -22,7 +23,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         const conditions: string[] = [];
 
         // Por defecto, sólo listar pedidos activos no liquidados previamente
-        conditions.push("(c.estado IS NULL OR c.estado != 'pagada')");
+        conditions.push(`(c.estado IS NULL OR c.estado != '${CUENTA_STATES.PAID}')`);
 
         if (mesa_id) {
             conditions.push('p.mesa_id = ?');
@@ -119,7 +120,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
             const pedidoResult = await conn.query(
                 'INSERT INTO pedidos (mesa_id, mesero_id, estado) VALUES (?, ?, ?)',
-                [mesa_id, mesero_id, 'pendiente']
+                [mesa_id, mesero_id, PEDIDO_STATES.PENDING]
             );
             pedidoId = pedidoResult.insertId;
 
@@ -140,12 +141,12 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
                 await conn.query(
                     `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, observaciones, estado_item)
-                     VALUES (?, ?, ?, ?, ?, 'pendiente')`,
+                     VALUES (?, ?, ?, ?, ?, '${ITEM_STATES.PENDING}')`,
                     [pedidoId, item.producto_id, item.cantidad, producto.precio, item.observaciones || null]
                 );
             }
 
-            await conn.query("UPDATE mesas SET estado = 'ocupada' WHERE id = ?", [mesa_id]);
+            await conn.query(`UPDATE mesas SET estado = '${MESA_STATES.OCCUPIED}' WHERE id = ?`, [mesa_id]);
 
             // Sincronizar o crear cuenta abierta automáticamente para este pedido
             const itemSumRows = await conn.query(
@@ -156,7 +157,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
             // Verificar si la mesa ya tiene una cuenta abierta
             const existingCuentas = await conn.query(
-                "SELECT id, subtotal, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != 'pagada' ORDER BY id ASC",
+                `SELECT id, subtotal, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != '${CUENTA_STATES.PAID}' ORDER BY id ASC`,
                 [mesa_id]
             );
             const existingList = existingCuentas as any[];
@@ -187,7 +188,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                 }
             } else {
                 await conn.query(
-                    "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids, mesero_id) VALUES (?, ?, ?, 0, ?, 'abierta', ?, ?)",
+                    `INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids, mesero_id) VALUES (?, ?, ?, 0, ?, '${CUENTA_STATES.OPEN}', ?, ?)`,
                     [mesa_id, pedidoId, subtotal, subtotal, pedidoId.toString(), mesero_id]
                 );
             }
@@ -204,15 +205,15 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
     async updateItemEstado(pedidoId: number, itemId: number, estado: string): Promise<boolean> {
         // 'entregado' tiene su propio método dedicado: marcarEntregado()
-        if (estado === 'entregado') {
-            throw new BadRequestError("Use marcarEntregado() para establecer el estado 'entregado'.");
+        if (estado === ITEM_STATES.DELIVERED) {
+            throw new BadRequestError(`Use marcarEntregado() para establecer el estado '${ITEM_STATES.DELIVERED}'.`);
         }
 
         // Determinar qué campo de timestamp actualizar según el nuevo estado
         let timestampField = '';
-        if (estado === 'en_preparacion') timestampField = ', fecha_inicio_preparacion = NOW()';
-        else if (estado === 'servido') timestampField = ', fecha_servido = NOW()';
-        else if (estado === 'listo') timestampField = ', fecha_listo = NOW()';
+        if (estado === ITEM_STATES.IN_PREPARATION) timestampField = ', fecha_inicio_preparacion = NOW()';
+        else if (estado === ITEM_STATES.SERVED) timestampField = ', fecha_servido = NOW()';
+        else if (estado === ITEM_STATES.READY) timestampField = ', fecha_listo = NOW()';
 
         const result = await db.query(
             `UPDATE detalle_pedido SET estado_item = ?${timestampField} WHERE id = ? AND pedido_id = ?`,
@@ -222,36 +223,36 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         if (result.affectedRows === 0) return false;
 
         // Si se empieza a preparar un ítem, pasar pedido a 'en_preparacion' y mesa a 'en_proceso' (Preparando)
-        if (estado === 'en_preparacion') {
-            await db.query("UPDATE pedidos SET estado = 'en_preparacion' WHERE id = ? AND estado = 'pendiente'", [pedidoId]);
+        if (estado === ITEM_STATES.IN_PREPARATION) {
+            await db.query(`UPDATE pedidos SET estado = '${PEDIDO_STATES.IN_PREPARATION}' WHERE id = ? AND estado = '${PEDIDO_STATES.PENDING}'`, [pedidoId]);
             const pedRows = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
-                await db.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ? AND estado IN ('ocupada', 'esperando_pago', 'servido')", [pedRows[0].mesa_id]);
+                await db.query(`UPDATE mesas SET estado = '${MESA_STATES.IN_PROGRESS}' WHERE id = ? AND estado IN ('${MESA_STATES.OCCUPIED}', '${MESA_STATES.WAITING_PAYMENT}', '${MESA_STATES.SERVED}')`, [pedRows[0].mesa_id]);
             }
         }
 
         // Items que aún no están listos para el mesero (pendiente o en preparación)
         const pendientesPreparacion = await db.query(
-            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item IN ('pendiente', 'en_preparacion', 'servido')",
+            `SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item IN ('${ITEM_STATES.PENDING}', '${ITEM_STATES.IN_PREPARATION}', '${ITEM_STATES.SERVED}')`,
             [pedidoId]
         );
 
         // Items que ya fueron entregados a la mesa
         const noEntregados = await db.query(
-            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado')",
+            `SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('${ITEM_STATES.DELIVERED}')`,
             [pedidoId]
         );
 
         if (noEntregados[0].total === 0) {
             // Todos los platillos fueron entregados a la mesa -> esperando pago
-            await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
+            await db.query(`UPDATE pedidos SET estado = '${PEDIDO_STATES.SERVED}' WHERE id = ?`, [pedidoId]);
             const pedRows = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
-                await db.query("UPDATE mesas SET estado = 'esperando_pago' WHERE id = ?", [pedRows[0].mesa_id]);
+                await db.query(`UPDATE mesas SET estado = '${MESA_STATES.WAITING_PAYMENT}' WHERE id = ?`, [pedRows[0].mesa_id]);
             }
         } else if (pendientesPreparacion[0].total === 0) {
             // Todos los platillos están listos en barra esperando al mesero
-            await db.query("UPDATE pedidos SET estado = 'listo' WHERE id = ? AND estado != 'servido'", [pedidoId]);
+            await db.query(`UPDATE pedidos SET estado = '${PEDIDO_STATES.READY}' WHERE id = ? AND estado != '${PEDIDO_STATES.SERVED}'`, [pedidoId]);
         }
 
         return true;
@@ -260,7 +261,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
     async marcarEntregado(pedidoId: number, itemId: number): Promise<boolean> {
         // Permite la transición listo / en_entrega → entregado
         const result = await db.query(
-            "UPDATE detalle_pedido SET estado_item = 'entregado' WHERE id = ? AND pedido_id = ? AND estado_item IN ('listo', 'en_entrega')",
+            `UPDATE detalle_pedido SET estado_item = '${ITEM_STATES.DELIVERED}' WHERE id = ? AND pedido_id = ? AND estado_item IN ('${ITEM_STATES.READY}', '${ITEM_STATES.IN_DELIVERY}')`,
             [itemId, pedidoId]
         );
 
@@ -268,15 +269,15 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
         // Si todos los ítems están entregados, marcar pedido/mesa como esperando_pago
         const noEntregados = await db.query(
-            "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado')",
+            `SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('${ITEM_STATES.DELIVERED}')`,
             [pedidoId]
         );
 
         if (noEntregados[0].total === 0) {
-            await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
+            await db.query(`UPDATE pedidos SET estado = '${PEDIDO_STATES.SERVED}' WHERE id = ?`, [pedidoId]);
             const pedRows = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
-                await db.query("UPDATE mesas SET estado = 'esperando_pago' WHERE id = ?", [pedRows[0].mesa_id]);
+                await db.query(`UPDATE mesas SET estado = '${MESA_STATES.WAITING_PAYMENT}' WHERE id = ?`, [pedRows[0].mesa_id]);
             }
         }
 
@@ -291,7 +292,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         }
 
         const item = itemsList[0];
-        if (item.estado_item !== 'pendiente') {
+        if (item.estado_item !== ITEM_STATES.PENDING) {
             throw new BadRequestError(`No se puede eliminar el producto porque ya se encuentra en estado '${item.estado_item}' (solo se puede eliminar antes de iniciar su preparación).`);
         }
 
@@ -314,13 +315,13 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         let pedidoCancelado = false;
 
         if (!quedanItems) {
-            await db.query("UPDATE pedidos SET estado = 'cancelado' WHERE id = ?", [pedidoId]);
+            await db.query(`UPDATE pedidos SET estado = '${PEDIDO_STATES.CANCELLED}' WHERE id = ?`, [pedidoId]);
             pedidoCancelado = true;
         }
 
         // Recalcular cuentas abiertas de la mesa
         const cuentasAbiertas = await db.query(
-            "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+            `SELECT * FROM cuentas WHERE mesa_id = ? AND estado != '${CUENTA_STATES.PAID}'`,
             [pedido.mesa_id]
         );
 
@@ -335,7 +336,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             }
 
             const activePedidos = await db.query(
-                'SELECT id FROM pedidos WHERE id IN (?) AND estado != \'cancelado\'',
+                `SELECT id FROM pedidos WHERE id IN (?) AND estado != '${PEDIDO_STATES.CANCELLED}'`,
                 [rawIds.map(Number)]
             );
             const validIds = (activePedidos as any[]).map((p: any) => p.id);
@@ -358,13 +359,13 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
         // Verificar si quedan otros pedidos activos en la mesa
         const otrosPedidos = await db.query(
-            "SELECT id FROM pedidos WHERE mesa_id = ? AND estado != 'cancelado'",
+            `SELECT id FROM pedidos WHERE mesa_id = ? AND estado != '${PEDIDO_STATES.CANCELLED}'`,
             [pedido.mesa_id]
         );
 
         const liberarMesa = (otrosPedidos as any[]).length === 0;
         if (liberarMesa) {
-            await db.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [pedido.mesa_id]);
+            await db.query(`UPDATE mesas SET estado = '${MESA_STATES.AVAILABLE}' WHERE id = ?`, [pedido.mesa_id]);
         }
 
         return { success: true, pedidoCancelado, mesa_id: pedido.mesa_id, liberarMesa };
@@ -390,7 +391,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         }
 
         const item = itemRowsArr[0];
-        if (item.estado_item !== 'pendiente') {
+        if (item.estado_item !== ITEM_STATES.PENDING) {
             throw new BadRequestError(`No se puede cambiar el platillo porque ya se encuentra en estado '${item.estado_item}' (solo se puede cambiar antes de iniciar su preparación).`);
         }
 
@@ -424,7 +425,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
         // Recalcular cuentas abiertas de la mesa
         const cuentasAbiertas = await db.query(
-            "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+            `SELECT * FROM cuentas WHERE mesa_id = ? AND estado != '${CUENTA_STATES.PAID}'`,
             [pedido.mesa_id]
         );
 
@@ -435,7 +436,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
             if (rawIds.length > 0) {
                 const activePedidos = await db.query(
-                    'SELECT id FROM pedidos WHERE id IN (?) AND estado != \'cancelado\'',
+                    `SELECT id FROM pedidos WHERE id IN (?) AND estado != '${PEDIDO_STATES.CANCELLED}'`,
                     [rawIds.map(Number)]
                 );
                 const validIds = (activePedidos as any[]).map((p: any) => p.id);
@@ -480,24 +481,24 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         }
 
         const pedido = pedidoRows[0];
-        if (pedido.estado === 'cancelado') {
+        if (pedido.estado === PEDIDO_STATES.CANCELLED) {
             throw new BadRequestError('El pedido ya está cancelado.');
         }
 
         // Verificar si la cuenta asociada ya fue pagada
         const cuentasPagadas = await db.query(
-            "SELECT id FROM cuentas WHERE (pedido_id = ? OR CONCAT(',', COALESCE(pedido_ids, ''), ',') LIKE CONCAT('%,', ?, ',%')) AND estado = 'pagada'",
+            `SELECT id FROM cuentas WHERE (pedido_id = ? OR CONCAT(',', COALESCE(pedido_ids, ''), ',') LIKE CONCAT('%,', ?, ',%')) AND estado = '${CUENTA_STATES.PAID}'`,
             [id, id.toString()]
         );
         if (cuentasPagadas && (cuentasPagadas as any[]).length > 0) {
             throw new BadRequestError('No se puede cancelar un pedido cuya cuenta ya ha sido pagada/liquidada.');
         }
 
-        await db.query("UPDATE pedidos SET estado = 'cancelado' WHERE id = ?", [id]);
+        await db.query(`UPDATE pedidos SET estado = '${PEDIDO_STATES.CANCELLED}' WHERE id = ?`, [id]);
 
         // Limpiar o actualizar cuentas abiertas de esta mesa
         const cuentasAbiertas = await db.query(
-            "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
+            `SELECT * FROM cuentas WHERE mesa_id = ? AND estado != '${CUENTA_STATES.PAID}'`,
             [pedido.mesa_id]
         );
 
@@ -524,13 +525,13 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         }
 
         const otrosPedidos = await db.query(
-            "SELECT id FROM pedidos WHERE mesa_id = ? AND estado != 'cancelado' AND id != ?",
+            `SELECT id FROM pedidos WHERE mesa_id = ? AND estado != '${PEDIDO_STATES.CANCELLED}' AND id != ?`,
             [pedido.mesa_id, id]
         );
 
         const liberarMesa = (otrosPedidos as any[]).length === 0;
         if (liberarMesa) {
-            await db.query("UPDATE mesas SET estado = 'disponible' WHERE id = ?", [pedido.mesa_id]);
+            await db.query(`UPDATE mesas SET estado = '${MESA_STATES.AVAILABLE}' WHERE id = ?`, [pedido.mesa_id]);
         }
 
         return { success: true, mesa_id: pedido.mesa_id, liberarMesa };

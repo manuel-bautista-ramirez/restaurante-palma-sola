@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import { ITEM_STATES } from '../constants/index.js';
+
+// 'entregado' se excluye: solo se alcanza vía el endpoint dedicado
+// PATCH /:pedidoId/items/:itemId/entregar, nunca por el cambio genérico de estado.
+const ESTADOS_EDITABLES = (Object.values(ITEM_STATES) as string[])
+    .filter(s => s !== ITEM_STATES.DELIVERED) as [string, ...string[]];
 
 export const itemPedidoSchema = z.object({
     producto_id: z.number({ message: 'El ID del producto debe ser numérico' }).int().positive('El ID del producto debe ser positivo'),
@@ -12,7 +18,7 @@ export const crearPedidoSchema = z.object({
 });
 
 export const cambiarEstadoItemSchema = z.object({
-    estado: z.enum(['pendiente', 'en_preparacion', 'listo', 'en_entrega', 'servido'])
+    estado: z.enum(ESTADOS_EDITABLES)
 });
 
 export const cambiarItemSchema = z.object({

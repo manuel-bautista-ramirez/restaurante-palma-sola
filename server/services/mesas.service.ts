@@ -2,6 +2,7 @@ import { IMesasRepository, MesaEntity } from '@/repositories/interfaces/IMesasRe
 import { AppError, NotFoundError, BadRequestError, ConflictError } from '@/core/errors/AppError';
 import { eventBus } from '@/core/events/eventBus';
 import { Result, ok, err } from '@/core/result/Result';
+import { MESA_STATES } from '@/constants/index.js';
 
 export class MesasService {
     constructor(private readonly mesasRepo: IMesasRepository) {}
@@ -31,7 +32,7 @@ export class MesasService {
             numero,
             capacidad,
             zona: zona || null,
-            estado: 'disponible',
+            estado: MESA_STATES.AVAILABLE,
             cliente_reserva: null
         });
     }
@@ -45,7 +46,7 @@ export class MesasService {
         const mesa = mesaResult.value;
 
         // Validación: solo se puede editar si está disponible
-        if (mesa.estado !== 'disponible') {
+        if (mesa.estado !== MESA_STATES.AVAILABLE) {
             return err(new BadRequestError('Solo se pueden editar mesas que estén en estado "disponible".'));
         }
 
@@ -74,12 +75,12 @@ export class MesasService {
         const mesa = mesaResult.value;
 
         // Validación: no se puede poner fuera de servicio si está reservada
-        if (mesa.estado === 'reservada' && estado === 'fuera_de_servicio') {
+        if (mesa.estado === MESA_STATES.RESERVED && estado === MESA_STATES.OUT_OF_SERVICE) {
             return err(new BadRequestError('No se puede poner fuera de servicio una mesa reservada. Primero libere la reserva.'));
         }
 
         // Validación: no se puede reservar si está fuera de servicio
-        if (mesa.estado === 'fuera_de_servicio' && estado === 'reservada') {
+        if (mesa.estado === MESA_STATES.OUT_OF_SERVICE && estado === MESA_STATES.RESERVED) {
             return err(new BadRequestError('No se puede reservar una mesa fuera de servicio. Primero actívela.'));
         }
 
@@ -117,7 +118,7 @@ export class MesasService {
         }
 
         const mesa = mesaResult.value;
-        if (mesa.estado !== 'disponible') {
+        if (mesa.estado !== MESA_STATES.AVAILABLE) {
             return err(new BadRequestError('Solo se pueden eliminar mesas que estén en estado "disponible".'));
         }
 

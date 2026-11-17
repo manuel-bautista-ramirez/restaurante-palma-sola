@@ -1,3 +1,5 @@
+import type { StockState, InventarioTipo, AlmacenMovimiento } from '../../constants/index.js';
+
 export interface InventarioEntity {
     id: number;
     producto_id: number;
@@ -9,7 +11,7 @@ export interface InventarioEntity {
     precio?: number;
     area?: string;
     categoria_nombre?: string;
-    estado_stock?: 'agotado' | 'bajo' | 'disponible';
+    estado_stock?: StockState;
 }
 
 export interface MovimientoInventarioEntity {
@@ -17,7 +19,7 @@ export interface MovimientoInventarioEntity {
     inventario_id?: number | null;
     insumo_id?: number | null;
     origen?: 'almacen' | 'menu';
-    tipo_movimiento: 'entrada' | 'salida_venta' | 'salida_merma' | 'ajuste' | 'salida' | 'merma';
+    tipo_movimiento: InventarioTipo | AlmacenMovimiento;
     cantidad: number;
     unidad_medida?: string;
     motivo?: string;
@@ -35,7 +37,7 @@ export interface RestockInput {
 
 export interface AjusteInput {
     producto_id: number;
-    tipo: 'salida_merma' | 'ajuste';
+    tipo: Exclude<InventarioTipo, 'entrada'>;
     cantidad: number;
     motivo: string;
 }

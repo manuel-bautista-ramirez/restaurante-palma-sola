@@ -3,6 +3,7 @@ import { AppError, NotFoundError, BadRequestError } from '@/core/errors/AppError
 import { eventBus } from '@/core/events/eventBus';
 import { ItemPagoDTO } from '@/schemas/pagos.schema';
 import { Result, ok, err } from '@/core/result/Result';
+import { CUENTA_STATES, MESA_STATES, PAYMENT_TOLERANCE } from '@/constants/index.js';
 
 export class PagosService {
     constructor(private readonly pagosRepo: IPagosRepository) {}
@@ -12,37 +13,62 @@ export class PagosService {
         return ok(pagos);
     }
 
-    async procesarPagoPendiente(cuenta_id: number, mesero_id: number, pagos: ItemPagoDTO[]): Promise<Result<{
-        cuenta: any;
-        pagos: PagoEntity[];
-    }, AppError>> {
-        if (!pagos || pagos.length === 0) {
-            return err(new BadRequestError('Debe registrar al menos un método de pago.'));
-        }
-
+    /**
+     * Validación compartida de un pago contra su cuenta:
+     * la cuenta debe existir, no estar liquidada, y la suma de pagos
+     * debe cubrir el total dentro de las tolerancias definidas.
+     */
+    private async obtenerCuentaParaPago(cuenta_id: number): Promise<Result<any, AppError>> {
         const cuenta = await this.pagosRepo.findCuentaById(cuenta_id);
         if (!cuenta) {
             return err(new NotFoundError(`La cuenta #${cuenta_id} no existe.`));
         }
+        return ok(cuenta);
+    }
 
-        if (cuenta.estado === 'pagada' || cuenta.estado === 'pendiente_confirmacion') {
-            return err(new BadRequestError('Esta cuenta ya está siendo procesada o ha sido liquidada.'));
-        }
-
+    private validarSumaPagos(cuenta: any, pagos: ItemPagoDTO[]): BadRequestError | null {
         const totalCuenta = parseFloat(cuenta.total as any);
         const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
 
-        if (sumaPagos < totalCuenta - 0.01) {
-            return err(new BadRequestError(
+        if (sumaPagos < totalCuenta - PAYMENT_TOLERANCE.UNDERPAY) {
+            return new BadRequestError(
                 `El monto total abonado ($${sumaPagos.toFixed(2)}) no cubre el saldo de la cuenta ($${totalCuenta.toFixed(2)}).`
-            ));
+            );
         }
 
-        if (sumaPagos > totalCuenta + 0.05) {
-            return err(new BadRequestError(
+        if (sumaPagos > totalCuenta + PAYMENT_TOLERANCE.OVERPAY) {
+            return new BadRequestError(
                 `El monto total abonado ($${sumaPagos.toFixed(2)}) excede el total de la cuenta ($${totalCuenta.toFixed(2)}). Ajuste los montos divididos.`
-            ));
+            );
         }
+
+        return null;
+    }
+
+    private validarPagosNoVacios(pagos: ItemPagoDTO[] | undefined): BadRequestError | null {
+        if (!pagos || pagos.length === 0) {
+            return new BadRequestError('Debe registrar al menos un método de pago.');
+        }
+        return null;
+    }
+
+    async procesarPagoPendiente(cuenta_id: number, mesero_id: number, pagos: ItemPagoDTO[]): Promise<Result<{
+        cuenta: any;
+        pagos: PagoEntity[];
+    }, AppError>> {
+        const errorPagos = this.validarPagosNoVacios(pagos);
+        if (errorPagos) return err(errorPagos);
+
+        const cuentaResult = await this.obtenerCuentaParaPago(cuenta_id);
+        if (cuentaResult.isErr()) return err(cuentaResult.error);
+        const cuenta = cuentaResult.value;
+
+        if (cuenta.estado === CUENTA_STATES.PAID || cuenta.estado === CUENTA_STATES.PENDING_CONFIRMATION) {
+            return err(new BadRequestError('Esta cuenta ya está siendo procesada o ha sido liquidada.'));
+        }
+
+        const errorSuma = this.validarSumaPagos(cuenta, pagos);
+        if (errorSuma) return err(errorSuma);
 
         try {
             const pagosRegistrados = await this.pagosRepo.procesarPagoPendiente(
@@ -61,11 +87,11 @@ export class PagosService {
 
             eventBus.emitEvent('mesa:estado_cambiado', {
                 mesaId: cuenta.mesa_id,
-                estado: 'esperando_pago'
+                estado: MESA_STATES.WAITING_PAYMENT
             });
 
             return ok({
-                cuenta: { ...cuenta, estado: 'pendiente_confirmacion' },
+                cuenta: { ...cuenta, estado: CUENTA_STATES.PENDING_CONFIRMATION },
                 pagos: pagosRegistrados
             });
         } catch (dbErr: any) {
@@ -76,12 +102,11 @@ export class PagosService {
     async confirmarPago(cuenta_id: number, cajero_id: number): Promise<Result<{
         cuenta: any;
     }, AppError>> {
-        const cuenta = await this.pagosRepo.findCuentaById(cuenta_id);
-        if (!cuenta) {
-            return err(new NotFoundError(`La cuenta #${cuenta_id} no existe.`));
-        }
+        const cuentaResult = await this.obtenerCuentaParaPago(cuenta_id);
+        if (cuentaResult.isErr()) return err(cuentaResult.error);
+        const cuenta = cuentaResult.value;
 
-        if (cuenta.estado !== 'pendiente_confirmacion') {
+        if (cuenta.estado !== CUENTA_STATES.PENDING_CONFIRMATION) {
             return err(new BadRequestError('La cuenta no está pendiente de confirmación.'));
         }
 
@@ -97,7 +122,7 @@ export class PagosService {
 
             eventBus.emitEvent('mesa:estado_cambiado', {
                 mesaId: cuenta.mesa_id,
-                estado: 'disponible'
+                estado: MESA_STATES.AVAILABLE
             });
 
             return ok({
@@ -112,35 +137,19 @@ export class PagosService {
         cuenta: any;
         pagos: PagoEntity[];
     }, AppError>> {
-        if (!pagos || pagos.length === 0) {
-            return err(new BadRequestError('Debe registrar al menos un método de pago.'));
-        }
+        const errorPagos = this.validarPagosNoVacios(pagos);
+        if (errorPagos) return err(errorPagos);
 
-        const cuenta = await this.pagosRepo.findCuentaById(cuenta_id);
-        if (!cuenta) {
-            return err(new NotFoundError(`La cuenta #${cuenta_id} no existe.`));
-        }
+        const cuentaResult = await this.obtenerCuentaParaPago(cuenta_id);
+        if (cuentaResult.isErr()) return err(cuentaResult.error);
+        const cuenta = cuentaResult.value;
 
-        if (cuenta.estado === 'pagada') {
+        if (cuenta.estado === CUENTA_STATES.PAID) {
             return err(new BadRequestError('Esta cuenta ya ha sido liquidada previamente.'));
         }
 
-        // Obtener el total de la cuenta
-        const totalCuenta = parseFloat(cuenta.total as any);
-        const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
-
-        // REQUERIR que el pago cubra exactamente el total de la cuenta
-        if (sumaPagos < totalCuenta - 0.01) {
-            return err(new BadRequestError(
-                `El monto total abonado ($${sumaPagos.toFixed(2)}) no cubre el saldo total de la mesa ($${totalCuenta.toFixed(2)}).`
-            ));
-        }
-
-        if (sumaPagos > totalCuenta + 0.05) {
-            return err(new BadRequestError(
-                `El monto total abonado ($${sumaPagos.toFixed(2)}) excede el saldo total de la mesa ($${totalCuenta.toFixed(2)}). Ajuste los montos divididos.`
-            ));
-        }
+        const errorSuma = this.validarSumaPagos(cuenta, pagos);
+        if (errorSuma) return err(errorSuma);
 
         try {
             const pagosRegistrados = await this.pagosRepo.procesarPagoTransaccional(
@@ -158,7 +167,7 @@ export class PagosService {
 
             eventBus.emitEvent('mesa:estado_cambiado', {
                 mesaId: cuenta.mesa_id,
-                estado: 'disponible'
+                estado: MESA_STATES.AVAILABLE
             });
 
             return ok({

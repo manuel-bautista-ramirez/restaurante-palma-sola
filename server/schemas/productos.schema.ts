@@ -1,11 +1,8 @@
 import { z } from 'zod';
+import { sanitizeTexto } from './sanitize.js';
+import { PRODUCT_AREAS } from '../constants/index.js';
 
-// Sanitización de textos para prevenir inyección
-const sanitizeTexto = (val: string | null | undefined) => {
-    if (!val) return val;
-    // Solo permitir caracteres alfanuméricos, espacios, comas, puntos y signos básicos
-    return val.replace(/[^\w\s,\.\-\(\)\/]/g, '').trim();
-};
+const AREAS_VALIDAS = Object.values(PRODUCT_AREAS) as [string, ...string[]];
 
 export const crearProductoSchema = z.object({
     categoria_id: z.number({ message: 'El ID de la categoría debe ser numérico' }).int().positive('El ID de la categoría debe ser positivo'),
@@ -16,7 +13,7 @@ export const crearProductoSchema = z.object({
     descripcion: z.string().trim().max(500, 'La descripción no puede exceder 500 caracteres').optional().nullable()
         .transform(sanitizeTexto),
     precio: z.number({ message: 'El precio debe ser numérico' }).positive('El precio debe ser mayor a 0').max(999999.99, 'El precio máximo es 999,999.99'),
-    area: z.enum(['cocina', 'bar', 'both'], { message: 'El área debe ser: cocina, bar o both' }),
+    area: z.enum(AREAS_VALIDAS, { message: `El área debe ser: ${AREAS_VALIDAS.join(', ')}` }),
     disponible: z.boolean().optional(),
     controla_inventario: z.boolean().optional(),
     ingredientes: z.array(z.string().max(50)).max(20, 'Máximo 20 ingredientes').optional(),

@@ -7,6 +7,7 @@ import { IMesasRepository } from '@/repositories/interfaces/IMesasRepository';
 import { AppError, NotFoundError, BadRequestError } from '@/core/errors/AppError';
 import { eventBus } from '@/core/events/eventBus';
 import { Result, ok, err } from '@/core/result/Result';
+import { MESA_STATES, ITEM_STATES } from '@/constants/index.js';
 
 export class PedidosService {
     constructor(
@@ -51,7 +52,7 @@ export class PedidosService {
             eventBus.emitEvent('pedido:creado', { pedido: nuevoPedido });
             eventBus.emitEvent('mesa:estado_cambiado', {
                 mesaId: mesa_id,
-                estado: 'ocupada', // 'ocupada' = Pedido realizado, aún no preparando
+                estado: MESA_STATES.OCCUPIED, // Pedido realizado, aún no preparando
                 mesaNumero: nuevoPedido.mesa_numero
             });
 
@@ -97,37 +98,37 @@ export class PedidosService {
         }
 
         // Si el estado es 'en_preparacion', notificar cambio de estado de mesa a 'en_proceso' (Preparando)
-        if (nuevoEstado === 'en_preparacion' && pedido.mesa_id) {
-            await this.mesasRepo.updateEstado(pedido.mesa_id, 'en_proceso');
+        if (nuevoEstado === ITEM_STATES.IN_PREPARATION && pedido.mesa_id) {
+            await this.mesasRepo.updateEstado(pedido.mesa_id, MESA_STATES.IN_PROGRESS);
             eventBus.emitEvent('mesa:estado_cambiado', {
                 mesaId: pedido.mesa_id,
-                estado: 'en_proceso',
+                estado: MESA_STATES.IN_PROGRESS,
                 mesaNumero: pedido.mesa_numero
             });
         }
 
         // Si el estado es 'servido', solo pasar la mesa a 'servido' si ya se completaron TODOS los platillos
-        if (nuevoEstado === 'servido' && pedido.mesa_id) {
+        if (nuevoEstado === ITEM_STATES.SERVED && pedido.mesa_id) {
             const pedidoActualizado = await this.getById(pedidoId);
             if (pedidoActualizado.isOk()) {
                 const itemsIncompletos = (pedidoActualizado.value.items || []).filter(
-                    (i: any) => i.estado_item === 'pendiente' || i.estado_item === 'en_preparacion'
+                    (i: any) => i.estado_item === ITEM_STATES.PENDING || i.estado_item === ITEM_STATES.IN_PREPARATION
                 );
 
                 if (itemsIncompletos.length === 0) {
                     // Todos los platillos fueron preparados/servidos -> la mesa completa pasa a 'servido'
-                    await this.mesasRepo.updateEstado(pedido.mesa_id, 'servido');
+                    await this.mesasRepo.updateEstado(pedido.mesa_id, MESA_STATES.SERVED);
                     eventBus.emitEvent('mesa:estado_cambiado', {
                         mesaId: pedido.mesa_id,
-                        estado: 'servido',
+                        estado: MESA_STATES.SERVED,
                         mesaNumero: pedido.mesa_numero
                     });
                 } else {
                     // Aún hay platillos pendientes o en preparación -> la mesa sigue en 'en_proceso' (Preparando)
-                    await this.mesasRepo.updateEstado(pedido.mesa_id, 'en_proceso');
+                    await this.mesasRepo.updateEstado(pedido.mesa_id, MESA_STATES.IN_PROGRESS);
                     eventBus.emitEvent('mesa:estado_cambiado', {
                         mesaId: pedido.mesa_id,
-                        estado: 'en_proceso',
+                        estado: MESA_STATES.IN_PROGRESS,
                         mesaNumero: pedido.mesa_numero
                     });
                 }
@@ -179,17 +180,17 @@ export class PedidosService {
         }
 
         // Si ya está entregado (por ejemplo, doble clic o concurrencia), responder con éxito idempotentemente
-        if (item.estado_item === 'entregado') {
+        if (item.estado_item === ITEM_STATES.DELIVERED) {
             return ok({
                 pedidoId,
                 itemId,
-                estado: 'entregado',
+                estado: ITEM_STATES.DELIVERED,
                 productoNombre: item.producto_nombre,
                 mesaNumero: pedido.mesa_numero
             });
         }
 
-        if (item.estado_item !== 'listo' && item.estado_item !== 'en_entrega') {
+        if (item.estado_item !== ITEM_STATES.READY && item.estado_item !== ITEM_STATES.IN_DELIVERY) {
             return err(new BadRequestError(`El ítem debe estar en estado 'listo' o 'en_entrega' para poder entregarlo. Estado actual: '${item.estado_item}'.`));
         }
 
@@ -202,7 +203,7 @@ export class PedidosService {
         eventBus.emitEvent('item:estado_cambiado', {
             pedidoId,
             itemId,
-            estado: 'entregado',
+            estado: ITEM_STATES.DELIVERED,
             productoNombre: item.producto_nombre,
             area: item.area,
             mesaNumero: pedido.mesa_numero,
@@ -219,13 +220,13 @@ export class PedidosService {
         const pedidoPostEntrega = await this.getById(pedidoId);
         if (pedidoPostEntrega.isOk()) {
             const noEntregados = (pedidoPostEntrega.value.items || []).filter(
-                (i: any) => i.estado_item !== 'entregado'
+                (i: any) => i.estado_item !== ITEM_STATES.DELIVERED
             );
             if (noEntregados.length === 0 && pedido.mesa_id) {
-                await this.mesasRepo.updateEstado(pedido.mesa_id, 'esperando_pago');
+                await this.mesasRepo.updateEstado(pedido.mesa_id, MESA_STATES.WAITING_PAYMENT);
                 eventBus.emitEvent('mesa:estado_cambiado', {
                     mesaId: pedido.mesa_id,
-                    estado: 'esperando_pago',
+                    estado: MESA_STATES.WAITING_PAYMENT,
                     mesaNumero: pedido.mesa_numero
                 });
             }
@@ -234,7 +235,7 @@ export class PedidosService {
         return ok({
             pedidoId,
             itemId,
-            estado: 'entregado',
+            estado: ITEM_STATES.DELIVERED,
             productoNombre: item.producto_nombre,
             mesaNumero: pedido.mesa_numero
         });
@@ -258,7 +259,7 @@ export class PedidosService {
                 return err(new NotFoundError(`El ítem #${itemId} no pertenece al pedido #${pedidoId}.`));
             }
 
-            if (item.estado_item !== 'pendiente') {
+            if (item.estado_item !== ITEM_STATES.PENDING) {
                 return err(new BadRequestError(`No se puede eliminar el producto "${item.producto_nombre}" porque ya se encuentra en estado '${item.estado_item}' (solo se puede eliminar antes de iniciar su preparación).`));
             }
 
@@ -277,7 +278,7 @@ export class PedidosService {
             if (resultado.liberarMesa) {
                 eventBus.emitEvent('mesa:estado_cambiado', {
                     mesaId: resultado.mesa_id,
-                    estado: 'disponible'
+                    estado: MESA_STATES.AVAILABLE
                 });
             }
 
@@ -306,7 +307,7 @@ export class PedidosService {
                 return err(new NotFoundError(`El ítem #${itemId} no pertenece al pedido #${pedidoId}.`));
             }
 
-            if (item.estado_item !== 'pendiente') {
+            if (item.estado_item !== ITEM_STATES.PENDING) {
                 return err(new BadRequestError(`No se puede cambiar el platillo "${item.producto_nombre}" porque ya se encuentra en estado '${item.estado_item}' (solo se puede cambiar antes de iniciar su preparación).`));
             }
 
@@ -347,7 +348,7 @@ export class PedidosService {
             if (resultado.liberarMesa) {
                 eventBus.emitEvent('mesa:estado_cambiado', {
                     mesaId: resultado.mesa_id,
-                    estado: 'disponible'
+                    estado: MESA_STATES.AVAILABLE
                 });
             }
 

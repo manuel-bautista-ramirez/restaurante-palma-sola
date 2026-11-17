@@ -1,11 +1,8 @@
 import { z } from 'zod';
+import { sanitizeMotivo } from './sanitize.js';
+import { INVENTARIO_TIPOS } from '../constants/index.js';
 
-// Sanitización de motivos para prevenir inyección
-const sanitizeMotivo = (val: string | null | undefined) => {
-    if (!val) return val;
-    // Solo permitir caracteres alfanuméricos, espacios, comas, puntos y signos básicos
-    return val.replace(/[^\w\s,\.\-\(\)]/g, '').trim();
-};
+const TIPOS_VALIDOS = Object.values(INVENTARIO_TIPOS) as [string, ...string[]];
 
 export const restockSchema = z.object({
     cantidad: z
@@ -18,8 +15,8 @@ export const restockSchema = z.object({
 });
 
 export const ajusteInventarioSchema = z.object({
-    tipo: z.enum(['entrada', 'salida_merma', 'ajuste'], {
-        message: 'Tipo debe ser: entrada, salida_merma o ajuste'
+    tipo: z.enum(TIPOS_VALIDOS, {
+        message: `Tipo debe ser: ${TIPOS_VALIDOS.join(', ')}`
     }),
     cantidad: z
         .number({ message: 'La cantidad debe ser un número' })
