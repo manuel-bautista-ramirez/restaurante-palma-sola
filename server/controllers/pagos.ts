@@ -17,7 +17,7 @@ export class PagosController {
     procesarPagoPendiente = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { cuenta_id, pagos } = req.body;
-            const mesero_id = req.user.id;
+            const mesero_id = req.user!.id;
 
             const result = await this.pagosService.procesarPagoPendiente(cuenta_id, mesero_id, pagos);
             if (result.isErr()) return next(result.error);
@@ -36,7 +36,7 @@ export class PagosController {
     confirmarPago = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { cuenta_id } = req.body;
-            const cajero_id = req.user.id;
+            const cajero_id = req.user!.id;
 
             const result = await this.pagosService.confirmarPago(cuenta_id, cajero_id);
             if (result.isErr()) return next(result.error);
@@ -54,7 +54,7 @@ export class PagosController {
     procesarPago = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { cuenta_id, pagos } = req.body;
-            const cajero_id = req.user.id;
+            const cajero_id = req.user!.id;
 
             const result = await this.pagosService.procesarPago(cuenta_id, cajero_id, pagos);
             if (result.isErr()) return next(result.error);

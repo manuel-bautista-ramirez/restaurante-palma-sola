@@ -1,6 +1,7 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import { eventBus } from '../core/events/eventBus.js';
+import { verificarTokenPayload, JwtUserPayload } from '../middleware/auth.js';
 
 export function setupSockets(httpServer: HttpServer): SocketIOServer {
     const localIP = process.env.LOCAL_IP || 'localhost';
@@ -33,6 +34,35 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             },
             methods: ['GET', 'POST'],
             credentials: true
+        }
+    });
+
+    // ==========================================
+    // AUTENTICACIÓN DE CONEXIONES WEBSOCKET
+    // ==========================================
+    io.use(async (socket, next) => {
+        try {
+            const authToken = socket.handshake.auth?.token;
+            const headerToken = socket.handshake.headers?.authorization;
+            const queryToken = socket.handshake.query?.token;
+            const token = (typeof authToken === 'string' && authToken)
+                || (typeof headerToken === 'string' && headerToken.replace(/^Bearer\s+/i, ''))
+                || (typeof queryToken === 'string' && queryToken)
+                || null;
+
+            if (!token) {
+                return next(new Error('Autenticación requerida'));
+            }
+
+            const payload = await verificarTokenPayload(token);
+            if (!payload) {
+                return next(new Error('Token inválido o sesión expirada'));
+            }
+
+            socket.data.user = payload;
+            next();
+        } catch (err) {
+            next(new Error('Error de autenticación'));
         }
     });
 
@@ -294,10 +324,11 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         });
 
         socket.on('mesa:iniciar_captura', (
-            data: { mesaId: number; meseroId: number; meseroNombre: string },
+            data: { mesaId: number },
             acknowledge?: (response: { ok: boolean; meseroNombre?: string }) => void
         ) => {
-            if (!data || !Number(data.mesaId) || !Number(data.meseroId)) {
+            const user = socket.data.user as JwtUserPayload | undefined;
+            if (!user || !data || !Number(data.mesaId)) {
                 acknowledge?.({ ok: false });
                 return;
             }
@@ -311,8 +342,8 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
 
             mesasEnCaptura.set(mesaId, {
                 mesaId,
-                meseroId: Number(data.meseroId),
-                meseroNombre: data.meseroNombre || 'Mesero',
+                meseroId: user.id,
+                meseroNombre: user.nombre,
                 socketId: socket.id,
                 iniciadoEn: new Date().toISOString()
             });
@@ -330,15 +361,16 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         });
 
         // El primer mesero que registra un pedido queda como responsable de la mesa.
-        socket.on('mesa:iniciar_atencion', (data: { mesaId: number; meseroId: number; meseroNombre: string }) => {
-            if (!data || !data.mesaId || !data.meseroId) return;
+        socket.on('mesa:iniciar_atencion', (data: { mesaId: number }) => {
+            const user = socket.data.user as JwtUserPayload | undefined;
+            if (!user || !data || !data.mesaId) return;
             const mesaId = Number(data.mesaId);
             if (!mesasAtendidas.has(mesaId)) {
-                console.log(`Mesero "${data.meseroNombre}" (#${data.meseroId}) quedó como responsable de la Mesa #${mesaId}`);
+                console.log(`Mesero "${user.nombre}" (#${user.id}) quedó como responsable de la Mesa #${mesaId}`);
                 mesasAtendidas.set(mesaId, {
                     mesaId,
-                    meseroId: Number(data.meseroId),
-                    meseroNombre: data.meseroNombre || 'Mesero',
+                    meseroId: user.id,
+                    meseroNombre: user.nombre,
                     socketId: socket.id,
                     iniciadoEn: new Date().toISOString()
                 });
@@ -359,19 +391,18 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         });
 
         // Unirse a una sala según el rol
-        socket.on('unirse_sala', (data: { rol: string; userId?: number }) => {
-            const { rol, userId } = data;
+        // ✅ FIX: El rol se toma del token JWT verificado, no del payload declarado por el cliente
+        socket.on('unirse_sala', (_data?: unknown) => {
+            const tokenUser = socket.data.user;
+            if (!tokenUser) return;
 
-            // Unirse a sala por rol
+            const rol = tokenUser.rol;
+            const userId = tokenUser.id;
+
+            // Unirse a sala por rol verificado en el token
             socket.join(rol);
-
-            // Si hay userId, unirse también a sala específica del usuario
-            if (userId) {
-                socket.join(`user_${userId}`);
-                console.log(`  └─ ${socket.id} unido a sala: ${rol} y user_${userId}`);
-            } else {
-                console.log(`  └─ ${socket.id} unido a sala: ${rol}`);
-            }
+            socket.join(`user_${userId}`);
+            console.log(`  └─ ${socket.id} unido a sala: ${rol} y user_${userId}`);
         });
 
         // La responsabilidad de la mesa permanece hasta que se liquide la cuenta.

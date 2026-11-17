@@ -25,6 +25,11 @@ class SocketService {
         path: '/ws',
         transports: ['websocket', 'polling'],
         withCredentials: true,
+        // El servidor exige JWT en el handshake; se lee en cada intento de conexión
+        auth: (cb) => {
+          const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+          cb({ token: token || undefined });
+        },
         autoConnect: true,
         reconnection: true,
         reconnectionAttempts: Infinity,

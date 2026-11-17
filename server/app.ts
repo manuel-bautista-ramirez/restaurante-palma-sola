@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
+import helmet from 'helmet';
 
 import authRoutes from './routes/auth';
 import mesasRoutes from './routes/mesas';
@@ -22,16 +23,46 @@ import { errorHandler } from './core/middlewares/errorHandler';
 const app = express();
 
 // ==========================================
+// SEGURIDAD — Cabeceras HTTP seguras
+// ==========================================
+app.use(helmet({
+    // Permite cargar recursos desde la misma red local (tablets, etc.)
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    // No forzar HSTS en entorno local sin HTTPS
+    strictTransportSecurity: false,
+}));
+
+// ==========================================
 // MIDDLEWARES
 // ==========================================
 
 app.use(requestIdMiddleware);
 
+// ==========================================
+// CORS — Solo orígenes locales permitidos
+// ==========================================
+const LOCAL_IP = process.env.LOCAL_IP || '';
+const ALLOWED_ORIGINS: (string | RegExp)[] = [
+    'http://localhost:3000',
+    'http://localhost:5173',
+    'http://localhost:5174',
+    // IPs de red local (tablets / teléfonos de la red del restaurante)
+    /^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/,
+];
+if (LOCAL_IP) ALLOWED_ORIGINS.push(`http://${LOCAL_IP}:3000`);
+
 app.use(cors({
-    origin: (_origin, callback) => {
-        // Permitir cualquier origen para accesos desde tablets/teléfonos
-        // en la red local
-        callback(null, true);
+    origin: (origin, callback) => {
+        // Permitir peticiones sin origen (apps móviles nativas, curl en desarrollo)
+        if (!origin) return callback(null, true);
+        const allowed = ALLOWED_ORIGINS.some(o =>
+            typeof o === 'string' ? o === origin : o.test(origin)
+        );
+        if (allowed) {
+            callback(null, true);
+        } else {
+            callback(new Error(`Origen no permitido por CORS: ${origin}`));
+        }
     },
     credentials: true
 }));
@@ -42,7 +73,7 @@ app.use('/api/admin/backups', backupRoutes);
 app.use(express.json({ limit: '30mb' }));
 app.use(express.urlencoded({ extended: true, limit: '30mb' }));
 
-app.use(morgan('dev'));
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 // ==========================================
 // ENDPOINT RAÍZ DEL SERVIDOR

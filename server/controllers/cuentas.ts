@@ -7,7 +7,7 @@ export const getAll = async (req: Request, res: Response) => {
         
         // Si el usuario autenticado es mesero, solo retornar cuentas de las mesas que él está atendiendo
         if (req.user?.rol === 'mesero') {
-            const misCuentas = cuentas.filter((c: any) => c.mesero_id === req.user.id);
+            const misCuentas = cuentas.filter((c: any) => c.mesero_id === req.user!.id);
             return res.json(misCuentas);
         }
 

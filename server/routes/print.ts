@@ -32,6 +32,15 @@ router.post('/ticket', verificarToken, async (req: Request, res: Response) => {
             return;
         }
 
+        // ✅ FIX: Validar que printerName sea seguro antes de pasarlo al script PowerShell
+        if (printerName !== undefined) {
+            const SAFE_PRINTER_RE = /^[\w\s\-\.()[\]]+$/;
+            if (typeof printerName !== 'string' || !SAFE_PRINTER_RE.test(printerName) || printerName.length > 256) {
+                res.status(400).json({ ok: false, message: 'Nombre de impresora inválido o no seguro.' });
+                return;
+            }
+        }
+
         // Obtener configuración del restaurante de la base de datos
         const configuracion = await configuracionModel.get();
 

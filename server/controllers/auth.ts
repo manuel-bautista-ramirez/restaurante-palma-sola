@@ -11,7 +11,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 dotenv.config({ path: join(__dirname, '..', '..', '.env') });
 
-const JWT_SECRET = process.env.JWT_SECRET || 'palmasola_jwt_secret_key_2026';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+    throw new Error('[Auth] JWT_SECRET no está definido en las variables de entorno.');
+}
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
 
 export const login = async (req: Request, res: Response) => {
@@ -94,7 +97,7 @@ export const register = async (req: Request, res: Response) => {
 
 export const getMe = async (req: Request, res: Response) => {
   try {
-    const user = await authModel.getUserById(req.user.id);
+    const user = await authModel.getUserById(req.user!.id);
 
     if (!user) {
       return res.status(404).json({ error: 'Usuario no encontrado.' });
@@ -115,14 +118,14 @@ export const updateMe = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Nombre inválido. Debe tener entre 2 y 100 caracteres.' });
     }
 
-    const updated = await authModel.updateUserName(req.user.id, nombre.trim());
+    const updated = await authModel.updateUserName(req.user!.id, nombre.trim());
     if (!updated) {
       return res.status(404).json({ error: 'Usuario no encontrado.' });
     }
 
     // Actualizar token con el nuevo nombre
     const token = jwt.sign(
-      { id: req.user.id, nombre: nombre.trim(), usuario: req.user.usuario, rol: req.user.rol },
+      { id: req.user!.id, nombre: nombre.trim(), usuario: req.user!.usuario, rol: req.user!.rol },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN as any }
     );
@@ -131,10 +134,10 @@ export const updateMe = async (req: Request, res: Response) => {
       message: 'Perfil actualizado correctamente.',
       token,
       user: {
-        id: req.user.id,
+        id: req.user!.id,
         nombre: nombre.trim(),
-        usuario: req.user.usuario,
-        rol: req.user.rol
+        usuario: req.user!.usuario,
+        rol: req.user!.rol
       }
     });
   } catch (err) {
@@ -161,19 +164,19 @@ export const updateMyPhoto = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'La imagen es muy grande. Máximo 20MB.' });
     }
 
-    const updated = await authModel.updateUserPhoto(req.user.id, foto_url.trim());
+    const updated = await authModel.updateUserPhoto(req.user!.id, foto_url.trim());
     if (!updated) {
       return res.status(404).json({ error: 'Usuario no encontrado.' });
     }
 
     // Emitir evento para actualizar foto en tiempo real
     eventBus.emitEvent('usuario:foto_actualizada', {
-      userId: req.user.id,
+      userId: req.user!.id,
       fotoUrl: foto_url.trim()
     });
 
     // Obtener usuario actualizado
-    const user = await authModel.getUserById(req.user.id);
+    const user = await authModel.getUserById(req.user!.id);
 
     res.json({
       message: 'Foto de perfil actualizada correctamente.',

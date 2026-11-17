@@ -32,7 +32,7 @@ export class PedidosController {
     create = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { mesa_id, items } = req.body;
-            const mesero_id = req.user.id;
+            const mesero_id = req.user!.id;
 
             const result = await this.pedidosService.create(mesa_id, mesero_id, items);
             if (result.isErr()) return next(result.error);
