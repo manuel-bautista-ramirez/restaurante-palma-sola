@@ -22,15 +22,15 @@ import {
  */
 const router = Router();
 
+// Todos los errores (BackupError es AppError) fluyen por la cadena
+// centralizada de error handlers registrada en app.ts.
 const handle =
   (fn: (req: Request, res: Response) => Promise<unknown> | unknown) =>
-  async (req: Request, res: Response) => {
+  async (req: Request, res: Response, next: (err?: any) => void) => {
     try {
       await fn(req, res);
-    } catch (err: any) {
-      const status = err instanceof BackupError ? err.statusCode : HTTP_STATUS.INTERNAL_SERVER_ERROR;
-      console.error('❌ Error en respaldos:', err?.message);
-      res.status(status).json({ message: err?.message || 'Error al procesar el respaldo' });
+    } catch (err) {
+      next(err);
     }
   };
 

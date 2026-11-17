@@ -4,6 +4,7 @@ import { writeFile, unlink } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
+import { PAYMENT_METHODS, BUSINESS_TIMEZONE, DEFAULT_BUSINESS_NAME } from '@/constants/index';
 
 const execAsync = promisify(exec);
 
@@ -127,7 +128,7 @@ function generarEscPos(ticket: TicketData, colWidth = 48): string {
       const d = new Date(ticket.fecha_cierre || ticket.fecha_apertura || '');
       // Forzar zona horaria de Mexico para fecha/hora correctas
       const fmt = new Intl.DateTimeFormat('es-MX', {
-        timeZone: 'America/Mexico_City',
+        timeZone: BUSINESS_TIMEZONE,
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -153,7 +154,7 @@ function generarEscPos(ticket: TicketData, colWidth = 48): string {
   buf += CMD.NO_CHAR_SPACING;  // Sin espaciado extra entre caracteres
   buf += CMD.ALIGN_LEFT;       // Todo alineado a la izquierda, centrado con espacios
   buf += CMD.BOLD_ON;
-  buf += center(norm(ticket.configuracion?.nombre_comercial || 'RESTAURANTE LA PALMA SOLA')) + '\n';
+  buf += center(norm(ticket.configuracion?.nombre_comercial || DEFAULT_BUSINESS_NAME)) + '\n';
   buf += CMD.BOLD_OFF;
   if (ticket.configuracion?.direccion) {
     buf += center(norm(ticket.configuracion.direccion)) + '\n';
@@ -205,7 +206,7 @@ function generarEscPos(ticket: TicketData, colWidth = 48): string {
   buf += 'FORMA(S) DE PAGO:\n';
   for (const p of ticket.pagos) {
     buf += padBetween(`* ${norm(p.metodo_pago).toUpperCase()}:`, `$${Number(p.monto).toFixed(2)}`) + '\n';
-    if (p.metodo_pago === 'efectivo' && Number(p.efectivo_recibido) > 0) {
+    if (p.metodo_pago === PAYMENT_METHODS.CASH && Number(p.efectivo_recibido) > 0) {
       buf += padBetween('  Recibido:', `$${Number(p.efectivo_recibido).toFixed(2)}`) + '\n';
       buf += padBetween('  Cambio:', `$${Number(p.cambio || 0).toFixed(2)}`) + '\n';
     }

@@ -191,7 +191,7 @@ export class PedidosService {
         }
 
         if (item.estado_item !== ITEM_STATES.READY && item.estado_item !== ITEM_STATES.IN_DELIVERY) {
-            return err(new BadRequestError(`El ítem debe estar en estado 'listo' o 'en_entrega' para poder entregarlo. Estado actual: '${item.estado_item}'.`));
+            return err(new BadRequestError(`El ítem debe estar en estado '${ITEM_STATES.READY}' o '${ITEM_STATES.IN_DELIVERY}' para poder entregarlo. Estado actual: '${item.estado_item}'.`));
         }
 
         const updated = await this.pedidosRepo.marcarEntregado(pedidoId, itemId);

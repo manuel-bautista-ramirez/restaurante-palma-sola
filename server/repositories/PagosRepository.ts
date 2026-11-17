@@ -6,6 +6,7 @@ import {
 } from './interfaces/IPagosRepository';
 import { ItemPagoDTO } from '@/schemas/pagos.schema';
 import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, PAYMENT_METHODS, INVENTARIO_TIPOS } from '@/constants/index';
+import { NotFoundError, ConflictError } from '@/core/errors/AppError';
 
 export class PagosRepository implements IPagosRepository {
     async findAll(): Promise<any[]> {
@@ -114,13 +115,13 @@ export class PagosRepository implements IPagosRepository {
             );
 
             if (cuentaRows.length === 0) {
-                throw new Error('Cuenta no encontrada');
+                throw new NotFoundError('Cuenta no encontrada');
             }
 
             const cuenta = cuentaRows[0] as CuentaEntity;
 
             if (cuenta.estado !== CUENTA_STATES.PENDING_CONFIRMATION) {
-                throw new Error('La cuenta no está en estado pendiente de confirmación');
+                throw new ConflictError('La cuenta no está en estado pendiente de confirmación');
             }
 
             // Actualizar cuenta a pagada

@@ -1,3 +1,5 @@
+import { AppError } from '@/core/errors/AppError';
+
 /**
  * Contrato compartido para los motores de respaldo.
  * Cada motor de base de datos implementa BackupEngine;
@@ -37,9 +39,9 @@ export interface BackupEngine {
   ): Promise<number>;
 }
 
-export class BackupError extends Error {
-  constructor(message: string, public statusCode = 400) {
-    super(message);
+export class BackupError extends AppError {
+  constructor(message: string, statusCode = 400) {
+    super(message, statusCode);
   }
 }
 
