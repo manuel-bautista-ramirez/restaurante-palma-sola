@@ -1,7 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import db, { isSqlite } from '../config/db.js';
+import { getBackupEngine } from './backup/engine.js';
+import { BackupError, type BackupDocument, type BackupFileInfo } from './backup/types.js';
+
+// Re-exportar para compatibilidad con rutas que importan desde este módulo
+export { BackupError };
+export type { BackupDocument, BackupFileInfo };
 
 /**
  * Servicio de respaldos lógicos (JSON) de la base de datos.
@@ -10,6 +15,9 @@ import db, { isSqlite } from '../config/db.js';
  * - Restaura un respaldo dentro de una transacción (todo o nada).
  * - Guarda copias en disco (server/database/backups) para restaurarlas después.
  * - Antes de cada restauración crea automáticamente un respaldo de seguridad.
+ *
+ * Las operaciones específicas de cada motor de base de datos
+ * están delegadas a BackupEngine (ver ./backup/).
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -20,93 +28,24 @@ export const BACKUP_FORMAT = 'palma-sola-backup';
 export const BACKUP_VERSION = 1;
 const FILE_RE = /^[a-zA-Z0-9_.-]+\.json$/;
 
-export interface BackupDocument {
-  format: typeof BACKUP_FORMAT;
-  version: number;
-  createdAt: string;
-  engine: 'sqlite' | 'mysql';
-  label?: string;
-  tables: Record<string, Record<string, unknown>[]>;
-}
-
-export interface BackupFileInfo {
-  file: string;
-  size: number;
-  createdAt: string;
-  label?: string;
-  tables: number;
-  rows: number;
-}
-
-export class BackupError extends Error {
-  constructor(message: string, public statusCode = 400) {
-    super(message);
-  }
-}
-
-const quoteIdent = (name: string) => (isSqlite() ? `"${name.replace(/"/g, '""')}"` : `\`${name.replace(/`/g, '``')}\``);
-
 function ensureDir() {
   if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
-}
-
-// ==========================================
-// INTROSPECCIÓN
-// ==========================================
-
-async function listTables(): Promise<string[]> {
-  if (isSqlite()) {
-    const rows = (db as any).db
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-      .all() as { name: string }[];
-    return rows.map((r) => r.name);
-  }
-  const rows = await (db as any).query(
-    "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME"
-  );
-  return (rows as { name: string }[]).map((r) => r.name);
-}
-
-async function listColumns(table: string): Promise<string[]> {
-  if (isSqlite()) {
-    const rows = (db as any).db.prepare(`PRAGMA table_info(${quoteIdent(table)})`).all() as { name: string }[];
-    return rows.map((r) => r.name);
-  }
-  const rows = await (db as any).query(
-    'SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION',
-    [table]
-  );
-  return (rows as { name: string }[]).map((r) => r.name);
 }
 
 // ==========================================
 // EXPORTAR
 // ==========================================
 
-export async function createBackupDocument(label?: string): Promise<BackupDocument> {
-  const tables = await listTables();
-  const data: Record<string, Record<string, unknown>[]> = {};
-
-  if (isSqlite()) {
-    const sqlite = (db as any).db;
-    // Lectura consistente: todas las tablas dentro de la misma transacción de lectura
-    sqlite.transaction(() => {
-      for (const t of tables) {
-        data[t] = sqlite.prepare(`SELECT * FROM ${quoteIdent(t)}`).all();
-      }
-    })();
-  } else {
-    for (const t of tables) {
-      const rows = await (db as any).query(`SELECT * FROM ${quoteIdent(t)}`);
-      data[t] = rows as Record<string, unknown>[];
-    }
-  }
+export async function createBackupDocument(label?: string) {
+  const engine = getBackupEngine();
+  const tables = await engine.listTables();
+  const data = await engine.exportTables(tables);
 
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     createdAt: new Date().toISOString(),
-    engine: isSqlite() ? 'sqlite' : 'mysql',
+    engine: engine.engineName,
     label: label?.slice(0, 80),
     tables: data,
   };
@@ -158,92 +97,17 @@ export function summarize(doc: BackupDocument) {
 export async function restoreBackupDocument(doc: BackupDocument) {
   validateBackup(doc);
 
-  const currentTables = await listTables();
+  const engine = getBackupEngine();
+  const currentTables = await engine.listTables();
   const toRestore = currentTables.filter((t) => Object.prototype.hasOwnProperty.call(doc.tables, t));
   const skipped = Object.keys(doc.tables).filter((t) => !currentTables.includes(t));
 
   const columnsByTable: Record<string, string[]> = {};
-  for (const t of toRestore) columnsByTable[t] = await listColumns(t);
+  for (const t of toRestore) columnsByTable[t] = await engine.listColumns(t);
 
-  let inserted = 0;
-
-  if (isSqlite()) {
-    const sqlite = (db as any).db;
-    // foreign_keys no se puede cambiar dentro de una transacción
-    sqlite.pragma('foreign_keys = OFF');
-    try {
-      sqlite.transaction(() => {
-        for (const t of toRestore) {
-          sqlite.prepare(`DELETE FROM ${quoteIdent(t)}`).run();
-        }
-        for (const t of toRestore) {
-          const cols = columnsByTable[t];
-          const rows = doc.tables[t];
-          if (!rows.length) continue;
-          const usable = cols.filter((c) => Object.prototype.hasOwnProperty.call(rows[0], c));
-          if (!usable.length) continue;
-          const stmt = sqlite.prepare(
-            `INSERT INTO ${quoteIdent(t)} (${usable.map(quoteIdent).join(', ')}) VALUES (${usable.map(() => '?').join(', ')})`
-          );
-          for (const row of rows) {
-            stmt.run(usable.map((c) => normalizeValue(row[c])));
-            inserted++;
-          }
-        }
-        // Reiniciar autoincrementos para que coincidan con los datos restaurados
-        const hasSeq = sqlite.prepare("SELECT name FROM sqlite_master WHERE name='sqlite_sequence'").get();
-        if (hasSeq) {
-          for (const t of toRestore) {
-            sqlite.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(t);
-            if (columnsByTable[t].includes('id')) {
-              const max = sqlite.prepare(`SELECT MAX(id) AS m FROM ${quoteIdent(t)}`).get() as { m: number | null };
-              if (max?.m) sqlite.prepare('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)').run(t, max.m);
-            }
-          }
-        }
-        const fkErrors = sqlite.pragma('foreign_key_check') as unknown[];
-        if (fkErrors.length) {
-          throw new BackupError(`El respaldo tiene ${fkErrors.length} referencia(s) rotas entre tablas. No se aplicó ningún cambio.`);
-        }
-      })();
-    } finally {
-      sqlite.pragma('foreign_keys = ON');
-    }
-  } else {
-    const conn = await (db as any).getConnection();
-    try {
-      await conn.query('SET FOREIGN_KEY_CHECKS = 0');
-      await conn.beginTransaction();
-      for (const t of toRestore) await conn.query(`DELETE FROM ${quoteIdent(t)}`);
-      for (const t of toRestore) {
-        const rows = doc.tables[t];
-        if (!rows.length) continue;
-        const usable = columnsByTable[t].filter((c) => Object.prototype.hasOwnProperty.call(rows[0], c));
-        if (!usable.length) continue;
-        const sql = `INSERT INTO ${quoteIdent(t)} (${usable.map(quoteIdent).join(', ')}) VALUES (${usable.map(() => '?').join(', ')})`;
-        for (const row of rows) {
-          await conn.query(sql, usable.map((c) => normalizeValue(row[c])));
-          inserted++;
-        }
-      }
-      await conn.commit();
-    } catch (err) {
-      await conn.rollback();
-      throw err;
-    } finally {
-      await conn.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
-      conn.release();
-    }
-  }
+  const inserted = await engine.restoreTables(toRestore, doc.tables, columnsByTable);
 
   return { restoredTables: toRestore.length, skippedTables: skipped, insertedRows: inserted };
-}
-
-function normalizeValue(v: unknown) {
-  if (v === undefined) return null;
-  if (typeof v === 'boolean') return v ? 1 : 0;
-  if (v !== null && typeof v === 'object') return JSON.stringify(v);
-  return v;
 }
 
 // ==========================================

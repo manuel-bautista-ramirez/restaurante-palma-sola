@@ -20,14 +20,15 @@ import { PedidosController } from '@/controllers/pedidos';
 import { PagosController } from '@/controllers/pagos';
 import { InventarioController } from '@/controllers/inventario';
 import { VentasController } from '@/controllers/ventas';
+import { isSqlite } from '../config/db.js';
 
 /**
  * Contenedor de Inversión de Control (IoC) y Dependency Injection (DI)
  * Ensambla el grafo de dependencias de la aplicación (Repositorios -> Servicios -> Controladores).
  */
 export class DIContainer {
-    // Usar SQLite si está activo, si no MySQL
-    readonly useSqlite = process.env.DB_CLIENT === 'sqlite' || (!process.env.NODE_ENV?.includes('production') && process.env.DB_CLIENT !== 'mysql');
+    // Fuente única de verdad: el mismo flag que usa config/db.ts
+    readonly useSqlite = isSqlite();
 
     // 1. Repositorios de Infraestructura
     readonly mesasRepository = this.useSqlite ? new SqliteMesasRepository() : new MySqlMesasRepository();

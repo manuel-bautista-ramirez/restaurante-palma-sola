@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { AppError } from '../errors/AppError.js';
+import { DatabaseErrorHandler } from './databaseErrorHandler.js';
+import { RESPONSE_STATUS, HTTP_STATUS } from '../../constants/index.js';
 
 // Interfaz para manejadores de errores específicos
 export interface ErrorHandler {
@@ -15,7 +17,7 @@ export class AppErrorHandler implements ErrorHandler {
 
     handle(err: AppError, req: Request, res: Response): void {
         res.status(err.statusCode).json({
-            status: 'error',
+            status: RESPONSE_STATUS.ERROR,
             statusCode: err.statusCode,
             message: err.message,
             ...(req.id ? { requestId: req.id } : {}),
@@ -33,9 +35,9 @@ export class UnknownErrorHandler implements ErrorHandler {
     handle(err: any, req: Request, res: Response): void {
         console.error(`❌ [${req.id || 'NO-ID'}] Error no controlado:`, err.stack || err);
 
-        res.status(500).json({
-            status: 'error',
-            statusCode: 500,
+        res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
+            status: RESPONSE_STATUS.ERROR,
+            statusCode: HTTP_STATUS.INTERNAL_SERVER_ERROR,
             message: 'Error interno del servidor.',
             ...(req.id ? { requestId: req.id } : {})
         });
@@ -71,38 +73,21 @@ export class ErrorHandlerChain {
     }
 }
 
-// Configuración de manejadores por entorno
+// DatabaseErrorHandler mapea códigos de error (ER_*, ECONNREFUSED) que tanto
+// MySQL como SqliteAdapter (vía mapSqliteError) emiten. No contiene lógica
+// específica de MySQL: es seguro registrarlo en cualquier entorno.
+const errorHandlerChain = new ErrorHandlerChain([new DatabaseErrorHandler()]);
+
 export const createErrorHandler = () => {
-    const handlers: ErrorHandler[] = [];
-    
-    // Solo agregar manejadores específicos de MySQL en producción
-    if (process.env.NODE_ENV === 'production' && process.env.DB_CLIENT === 'mysql') {
-        // Importar dinámicamente para evitar acoplamiento en desarrollo
-        const { DatabaseErrorHandler } = require('./databaseErrorHandler.js');
-        handlers.push(new DatabaseErrorHandler());
-    }
-    
-    const chain = new ErrorHandlerChain(handlers);
-    
     return (
         err: any,
         req: Request,
         res: Response,
         _next: any
     ) => {
-        chain.handle(err, req, res);
+        errorHandlerChain.handle(err, req, res);
     };
 };
 
-// Instancia singleton para compatibilidad
-const errorHandlerChain = new ErrorHandlerChain();
-
 // Middleware principal que usa el chain
-export const errorHandler = (
-    err: any,
-    req: Request,
-    res: Response,
-    _next: any
-) => {
-    errorHandlerChain.handle(err, req, res);
-};
+export const errorHandler = createErrorHandler();

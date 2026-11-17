@@ -1,9 +1,6 @@
 import db from '../config/db.js';
 import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
-// Función auxiliar para detectar si estamos usando SQLite
-const isSqlite = (db as any).db !== undefined;
-
 export const cuentasModel = {
     async getAll() {
         try {
@@ -63,26 +60,14 @@ export const cuentasModel = {
                             }
                         }
                         const extraIds = existente.slice(1).map((e: any) => e.id);
-                        if (isSqlite) {
-                            await db.query(`DELETE FROM cuentas WHERE id IN (${extraIds.map(() => '?').join(',')})`, extraIds);
-                        } else {
-                            await db.query('DELETE FROM cuentas WHERE id IN (?)', [extraIds]);
-                        }
+                        await db.query('DELETE FROM cuentas WHERE id IN (?)', [extraIds]);
                     }
 
                     // Recalcular total sumando todos los pedidos de la mesa
-                    let allPedidos;
-                    if (isSqlite) {
-                        allPedidos = await db.query<RowDataPacket[]>(
-                            `SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (${pedidoIds.map(() => '?').join(',')})`,
-                            pedidoIds
-                        );
-                    } else {
-                        allPedidos = await db.query<RowDataPacket[]>(
-                            'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
-                            [pedidoIds]
-                        );
-                    }
+                    const allPedidos = await db.query<RowDataPacket[]>(
+                        'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
+                        [pedidoIds]
+                    );
                     const newSubtotal = Number(allPedidos[0]?.subtotal || 0);
                     const desc = Number(cuenta.descuento || 0);
                     const total = Math.max(0, newSubtotal - desc);
@@ -97,18 +82,16 @@ export const cuentasModel = {
 
             // Asegurar que cualquier cuenta abierta sin mesero_id lo recupere del pedido
             try {
-                if (isSqlite) {
-                    await db.query(`
-                        UPDATE cuentas
-                        SET mesero_id = (
-                            SELECT p.mesero_id
-                            FROM pedidos p
-                            WHERE p.id = cuentas.pedido_id OR (',' || COALESCE(cuentas.pedido_ids, '') || ',' LIKE '%,' || p.id || ',%')
-                            LIMIT 1
-                        )
-                        WHERE mesero_id IS NULL AND estado != 'pagada'
-                    `);
-                }
+                await db.query(`
+                    UPDATE cuentas
+                    SET mesero_id = (
+                        SELECT p.mesero_id
+                        FROM pedidos p
+                        WHERE p.id = cuentas.pedido_id OR CONCAT(',', COALESCE(cuentas.pedido_ids, ''), ',') LIKE CONCAT('%,', p.id, ',%')
+                        LIMIT 1
+                    )
+                    WHERE mesero_id IS NULL AND estado != 'pagada'
+                `);
             } catch (fillErr: any) {
                 console.error('Error al actualizar mesero_id en cuentas:', fillErr.message);
             }
@@ -143,7 +126,7 @@ export const cuentasModel = {
                   OR EXISTS (
                       SELECT 1
                       FROM detalle_pedido dp
-                      WHERE (',' || c.pedido_ids || ',' LIKE '%,' || dp.pedido_id || ',%' OR c.pedido_id = dp.pedido_id)
+                      WHERE (CONCAT(',', c.pedido_ids, ',') LIKE CONCAT('%,', dp.pedido_id, ',%') OR c.pedido_id = dp.pedido_id)
                         AND dp.estado_item = 'entregado'
                   )
               )

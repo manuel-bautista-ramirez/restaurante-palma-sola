@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { ErrorHandler } from './errorHandler.js';
+import type { ErrorHandler } from './errorHandler.js';
+import { ERROR_CODES, HTTP_STATUS, ERROR_MESSAGES, RESPONSE_STATUS } from '../../constants/index.js';
 
 // Configuración de errores mapeados para MySQL
 interface ErrorMapping {
@@ -14,29 +15,29 @@ interface ErrorMapping {
 export class DatabaseErrorHandler implements ErrorHandler {
     private readonly errorMappings: ErrorMapping[] = [
         {
-            code: 'ER_DUP_ENTRY',
-            statusCode: 409,
-            message: 'El registro ya existe o viola una restricción de unicidad.'
+            code: ERROR_CODES.ER_DUP_ENTRY,
+            statusCode: HTTP_STATUS.CONFLICT,
+            message: ERROR_MESSAGES.DUPLICATE_ENTRY
         },
         {
-            code: 'ER_NO_REFERENCED_ROW_2',
-            statusCode: 400,
-            message: 'Uno de los recursos relacionados (clave foránea) no existe.'
+            code: ERROR_CODES.ER_NO_REFERENCED_ROW_2,
+            statusCode: HTTP_STATUS.BAD_REQUEST,
+            message: ERROR_MESSAGES.FOREIGN_KEY_VIOLATION
         },
         {
-            code: 'ER_ROW_IS_REFERENCED_2',
-            statusCode: 409,
-            message: 'No es posible eliminar o modificar el registro porque tiene otros datos asociados.'
+            code: ERROR_CODES.ER_ROW_IS_REFERENCED_2,
+            statusCode: HTTP_STATUS.CONFLICT,
+            message: ERROR_MESSAGES.REFERENCED_RECORD
         },
         {
-            code: 'ECONNREFUSED',
-            statusCode: 503,
-            message: 'El servicio de base de datos no se encuentra disponible temporalmente.'
+            code: ERROR_CODES.ECONNREFUSED,
+            statusCode: HTTP_STATUS.SERVICE_UNAVAILABLE,
+            message: ERROR_MESSAGES.DATABASE_UNAVAILABLE
         },
         {
-            code: 'ER_DATA_TOO_LONG',
-            statusCode: 400,
-            message: 'Uno de los campos supera la longitud máxima permitida.'
+            code: ERROR_CODES.ER_DATA_TOO_LONG,
+            statusCode: HTTP_STATUS.BAD_REQUEST,
+            message: ERROR_MESSAGES.DATA_TOO_LONG
         }
     ];
 
@@ -48,7 +49,7 @@ export class DatabaseErrorHandler implements ErrorHandler {
         const mapping = this.errorMappings.find(m => m.code === err.code);
         if (mapping) {
             res.status(mapping.statusCode).json({
-                status: 'error',
+                status: RESPONSE_STATUS.ERROR,
                 statusCode: mapping.statusCode,
                 message: mapping.message,
                 ...(req.id ? { requestId: req.id } : {}),

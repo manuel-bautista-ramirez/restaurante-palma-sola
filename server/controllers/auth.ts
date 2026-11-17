@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { authModel } from '../models/auth.js';
 import { eventBus } from '../core/events/eventBus.js';
 import { getLoginCookieConfig, getLogoutCookieConfig } from '../config/cookies.js';
+import { HTTP_STATUS, ERROR_MESSAGES, COOKIE_NAMES, USER_ROLES } from '../constants/index.js';
 import * as dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -23,23 +24,23 @@ export const login = async (req: Request, res: Response) => {
     const { usuario, password } = req.body;
 
     if (!usuario || !password) {
-      return res.status(400).json({ error: 'Usuario y contraseña son requeridos.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Usuario y contraseña son requeridos.' });
     }
 
     const user = await authModel.findUserByUsername(usuario);
 
     if (!user) {
-      return res.status(401).json({ error: 'Credenciales inválidas.' });
+      return res.status(HTTP_STATUS.UNAUTHORIZED).json({ error: ERROR_MESSAGES.INVALID_CREDENTIALS });
     }
 
     if (!user.activo) {
-      return res.status(403).json({ error: 'Usuario desactivado. Contacte al administrador.' });
+      return res.status(HTTP_STATUS.FORBIDDEN).json({ error: ERROR_MESSAGES.USER_DISABLED });
     }
 
     const passwordValido = await bcrypt.compare(password, user.password_hash);
 
     if (!passwordValido) {
-      return res.status(401).json({ error: 'Credenciales inválidas.' });
+      return res.status(HTTP_STATUS.UNAUTHORIZED).json({ error: ERROR_MESSAGES.INVALID_CREDENTIALS });
     }
 
     const token = jwt.sign(
@@ -49,7 +50,7 @@ export const login = async (req: Request, res: Response) => {
     );
 
     // Enviar token como httpOnly cookie (protegido contra XSS)
-    res.cookie('token', token, getLoginCookieConfig());
+    res.cookie(COOKIE_NAMES.AUTH_TOKEN, token, getLoginCookieConfig());
 
     res.json({
       message: 'Inicio de sesión exitoso',
@@ -72,23 +73,23 @@ export const register = async (req: Request, res: Response) => {
     const { nombre, usuario, password, rol } = req.body;
 
     if (!nombre || !usuario || !password || !rol) {
-      return res.status(400).json({ error: 'Todos los campos son requeridos.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Todos los campos son requeridos.' });
     }
 
-    const rolesValidos = ['administrador', 'mesero', 'cajero', 'cocinero', 'barman'];
+    const rolesValidos = [USER_ROLES.ADMIN, USER_ROLES.WAITER, USER_ROLES.CASHIER, USER_ROLES.COOK, USER_ROLES.BARTENDER];
     if (!rolesValidos.includes(rol)) {
-      return res.status(400).json({ error: `Rol inválido. Roles válidos: ${rolesValidos.join(', ')}` });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: `Rol inválido. Roles válidos: ${rolesValidos.join(', ')}` });
     }
 
     const exists = await authModel.checkUserExists(usuario);
     if (exists) {
-      return res.status(409).json({ error: 'El nombre de usuario ya está en uso.' });
+      return res.status(HTTP_STATUS.CONFLICT).json({ error: 'El nombre de usuario ya está en uso.' });
     }
 
     const password_hash = await bcrypt.hash(password, 10);
     const insertId = await authModel.createUser(nombre, usuario, password_hash, rol);
 
-    res.status(201).json({
+    res.status(HTTP_STATUS.CREATED).json({
       message: 'Usuario registrado exitosamente',
       user: { id: insertId, nombre, usuario, rol }
     });
@@ -103,7 +104,7 @@ export const getMe = async (req: Request, res: Response) => {
     const user = await authModel.getUserById(req.user!.id);
 
     if (!user) {
-      return res.status(404).json({ error: 'Usuario no encontrado.' });
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ error: ERROR_MESSAGES.USER_NOT_FOUND });
     }
 
     res.json({ user });
@@ -118,12 +119,12 @@ export const updateMe = async (req: Request, res: Response) => {
     const { nombre } = req.body;
 
     if (!nombre || typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 100) {
-      return res.status(400).json({ error: 'Nombre inválido. Debe tener entre 2 y 100 caracteres.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Nombre inválido. Debe tener entre 2 y 100 caracteres.' });
     }
 
     const updated = await authModel.updateUserName(req.user!.id, nombre.trim());
     if (!updated) {
-      return res.status(404).json({ error: 'Usuario no encontrado.' });
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ error: ERROR_MESSAGES.USER_NOT_FOUND });
     }
 
     // Actualizar token con el nuevo nombre
@@ -134,7 +135,7 @@ export const updateMe = async (req: Request, res: Response) => {
     );
 
     // Actualizar cookie
-    res.cookie('token', token, getLoginCookieConfig());
+    res.cookie(COOKIE_NAMES.AUTH_TOKEN, token, getLoginCookieConfig());
 
     res.json({
       message: 'Perfil actualizado correctamente.',
@@ -156,22 +157,22 @@ export const updateMyPhoto = async (req: Request, res: Response) => {
     const { foto_url } = req.body;
 
     if (!foto_url || typeof foto_url !== 'string' || foto_url.trim().length === 0) {
-      return res.status(400).json({ error: 'URL de foto inválida.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'URL de foto inválida.' });
     }
 
     // Validar que sea un base64 válido (data:image/...)
     if (!foto_url.startsWith('data:image/')) {
-      return res.status(400).json({ error: 'La foto debe ser una imagen en formato base64.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'La foto debe ser una imagen en formato base64.' });
     }
 
     // Validar tamaño máximo (~5MB en base64 ≈ 3.7MB de imagen; el cliente envía ~50KB)
     if (foto_url.length > 5 * 1024 * 1024) {
-      return res.status(400).json({ error: 'La imagen es muy grande. Máximo 4MB.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'La imagen es muy grande. Máximo 4MB.' });
     }
 
     const updated = await authModel.updateUserPhoto(req.user!.id, foto_url.trim());
     if (!updated) {
-      return res.status(404).json({ error: 'Usuario no encontrado.' });
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ error: ERROR_MESSAGES.USER_NOT_FOUND });
     }
 
     // Emitir evento para notificar que la foto cambió (sin enviar el blob;
@@ -196,7 +197,7 @@ export const updateMyPhoto = async (req: Request, res: Response) => {
 export const logout = async (_req: Request, res: Response) => {
   try {
     // Limpiar cookie httpOnly
-    res.clearCookie('token', getLogoutCookieConfig());
+    res.clearCookie(COOKIE_NAMES.AUTH_TOKEN, getLogoutCookieConfig());
 
     // Para implementación futura: registrar logout en logs de auditoría
     res.json({ message: 'Sesión cerrada exitosamente.' });
@@ -212,20 +213,20 @@ export const getUserPhoto = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {
-      return res.status(400).json({ error: 'ID de usuario inválido.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'ID de usuario inválido.' });
     }
-    if (req.user!.id !== id && req.user!.rol !== 'administrador') {
-      return res.status(403).json({ error: 'No autorizado.' });
+    if (req.user!.id !== id && req.user!.rol !== USER_ROLES.ADMIN) {
+      return res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'No autorizado.' });
     }
 
     const fotoUrl = await authModel.getUserPhotoById(id);
     if (!fotoUrl || typeof fotoUrl !== 'string') {
-      return res.status(404).json({ error: 'El usuario no tiene foto de perfil.' });
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'El usuario no tiene foto de perfil.' });
     }
 
     const match = fotoUrl.match(/^data:([^;,]+);base64,(.+)$/s);
     if (!match) {
-      return res.status(404).json({ error: 'Formato de foto no válido.' });
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Formato de foto no válido.' });
     }
 
     const [, mime, base64] = match;
@@ -251,7 +252,7 @@ export const updateUser = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     const { nombre, rol, activo, password } = req.body;
-    const rolesValidos = ['administrador', 'mesero', 'cajero', 'cocinero', 'barman'];
+    const rolesValidos = [USER_ROLES.ADMIN, USER_ROLES.WAITER, USER_ROLES.CASHIER, USER_ROLES.COOK, USER_ROLES.BARTENDER];
 
     if (
       !Number.isInteger(id) ||
@@ -260,16 +261,16 @@ export const updateUser = async (req: Request, res: Response) => {
       typeof activo !== 'boolean' ||
       (password !== undefined && password !== '' && (typeof password !== 'string' || password.length < 8 || password.length > 128))
     ) {
-      return res.status(400).json({ error: 'Datos de usuario inválidos.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Datos de usuario inválidos.' });
     }
 
-    if (req.user?.id === id && (rol !== 'administrador' || !activo)) {
-      return res.status(400).json({ error: 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.' });
+    if (req.user?.id === id && (rol !== USER_ROLES.ADMIN || !activo)) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.' });
     }
 
     const passwordHash = password ? await bcrypt.hash(password, 10) : undefined;
     const updated = await authModel.updateUser(id, nombre.trim(), rol, activo, passwordHash);
-    if (!updated) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    if (!updated) return res.status(HTTP_STATUS.NOT_FOUND).json({ error: ERROR_MESSAGES.USER_NOT_FOUND });
 
     // Si el usuario fue marcado como inactivo, cerrar forzosamente su sesión en tiempo real
     if (!activo) {
@@ -292,16 +293,16 @@ export const deleteUser = async (req: Request, res: Response) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id)) {
-      return res.status(400).json({ error: 'ID de usuario inválido.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'ID de usuario inválido.' });
     }
 
     if (req.user?.id === id) {
-      return res.status(400).json({ error: 'No puedes eliminar tu propia cuenta de administrador.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'No puedes eliminar tu propia cuenta de administrador.' });
     }
 
     const result = await authModel.deleteUser(id);
     if (!result.success) {
-      return res.status(404).json({ error: 'Usuario no encontrado.' });
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ error: ERROR_MESSAGES.USER_NOT_FOUND });
     }
 
     // Emitir evento WebSocket para sacar inmediatamente al usuario al login
