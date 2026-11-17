@@ -20,7 +20,7 @@ import backupRoutes from './routes/backup';
 import { verificarToken, autorizarRol } from './middleware/auth';
 
 import { requestIdMiddleware } from './core/middlewares/requestId';
-import { errorHandler } from './core/middlewares/errorHandler';
+import { createErrorHandler } from './core/middlewares/errorHandler';
 
 const app = express();
 
@@ -224,6 +224,6 @@ app.use((req, res) => {
 // MANEJO CENTRALIZADO DE ERRORES
 // ==========================================
 
-app.use(errorHandler);
+app.use(createErrorHandler());
 
 export default app;

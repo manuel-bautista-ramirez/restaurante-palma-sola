@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { authModel } from '../models/auth.js';
 import { eventBus } from '../core/events/eventBus.js';
+import { getLoginCookieConfig, getLogoutCookieConfig } from '../config/cookies.js';
 import * as dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -48,13 +49,7 @@ export const login = async (req: Request, res: Response) => {
     );
 
     // Enviar token como httpOnly cookie (protegido contra XSS)
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production', // Solo HTTPS en producción
-      sameSite: 'strict',
-      maxAge: 8 * 60 * 60 * 1000, // 8 horas en milisegundos
-      path: '/'
-    });
+    res.cookie('token', token, getLoginCookieConfig());
 
     res.json({
       message: 'Inicio de sesión exitoso',
@@ -139,13 +134,7 @@ export const updateMe = async (req: Request, res: Response) => {
     );
 
     // Actualizar cookie
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 8 * 60 * 60 * 1000,
-      path: '/'
-    });
+    res.cookie('token', token, getLoginCookieConfig());
 
     res.json({
       message: 'Perfil actualizado correctamente.',
@@ -207,12 +196,7 @@ export const updateMyPhoto = async (req: Request, res: Response) => {
 export const logout = async (_req: Request, res: Response) => {
   try {
     // Limpiar cookie httpOnly
-    res.clearCookie('token', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      path: '/'
-    });
+    res.clearCookie('token', getLogoutCookieConfig());
 
     // Para implementación futura: registrar logout en logs de auditoría
     res.json({ message: 'Sesión cerrada exitosamente.' });
