@@ -11,6 +11,8 @@ Sistema de gestión de restaurante con punto de venta (POS) y Kitchen Display Sy
 
 ### Instalación
 
+#### Para Desarrollo
+
 1. **Clonar el repositorio**
 ```bash
 git clone <repository-url>
@@ -48,6 +50,24 @@ npm run dev:server
 
 # Terminal 2 - Cliente Frontend
 npm run dev:client
+```
+
+#### Para Producción
+
+Para instalación en producción, sigue la guía completa en [DEPLOYMENT.md](./DEPLOYMENT.md).
+
+**Instalación rápida:**
+```batch
+install-prod.bat
+```
+
+**Iniciar en producción:**
+```batch
+# Copiar configuración de producción
+copy .env.production .env
+
+# Iniciar servicios
+start-prod.bat
 ```
 
 ## 📡 Configuración de Red
@@ -95,6 +115,8 @@ VITE_SOCKET_URL=http://localhost:3001
 ```
 
 ⚠️ **IMPORTANTE**: Revisa [SEGURIDAD.md](./SEGURIDAD.md) para conocer las mejoras de seguridad implementadas y acciones requeridas.
+
+📖 **Para producción**: Revisa [DEPLOYMENT.md](./DEPLOYMENT.md) para la guía completa de instalación en producción.
 
 ## 🌐 Verificación de WebSocket
 

@@ -9,6 +9,7 @@ node_modules/
 */node_modules/
 .pnp
 .pnp.js
+package-lock.json
 
 # -------------------------------------------------------
 # 2. Variables de Entorno & Credenciales

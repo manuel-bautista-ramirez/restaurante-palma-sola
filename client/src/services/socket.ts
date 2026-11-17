@@ -22,6 +22,15 @@ class SocketService {
   private currentUserId: number | null = null;
 
   connect(rol?: string, userId?: number): Socket {
+    // Actualizar rol y userId siempre
+    if (rol !== undefined) {
+      this.currentRole = rol;
+    }
+    if (userId !== undefined) {
+      this.currentUserId = userId;
+    }
+
+    // Crear nuevo socket solo si no existe
     if (!this.socket) {
       this.socket = io(SOCKET_URL, {
         path: '/ws',

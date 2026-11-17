@@ -52,7 +52,7 @@ const localIP = preferredIP ? preferredIP.address : 'localhost';
 
 console.log('\n');
 console.log('╔══════════════════════════════════════════════════════════════╗');
-console.log('║     🌴 RESTAURANTE LA PALMA SOLA - SERVIDOR INICIADO          ║');
+console.log('║     🌴 RESTAURANTE LA PALMA SOLA - SERVIDOR INICIADO         ║');
 console.log('╚══════════════════════════════════════════════════════════════╝');
 console.log('');
 console.log('📡 IP DETECTADA:', localIP);

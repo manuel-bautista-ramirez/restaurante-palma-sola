@@ -7,7 +7,8 @@
     "dev": "node scripts/auto-update-config.js",
     "dev:info": "node scripts/show-ip.js",
     "build": "next build",
-    "start": "node scripts/auto-update-config.js",
+    "start": "next start",
+    "start:dev": "node scripts/auto-update-config.js",
     "lint": "oxlint"
   },
   "dependencies": {
