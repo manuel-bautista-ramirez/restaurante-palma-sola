@@ -4,17 +4,18 @@ import { validate } from '@/core/middlewares/validate';
 import { idempotency } from '@/core/middlewares/idempotency';
 import { procesarPagoSchema, confirmarPagoSchema } from '@/schemas/pagos.schema';
 import { container } from '@/core/container';
+import { USER_ROLES } from '../constants/index.js';
 
 const router = Router();
 const controller = container.pagosController;
 
-router.get('/', verificarToken, autorizarRol('cajero', 'administrador', 'mesero'), controller.getAll);
+router.get('/', verificarToken, autorizarRol(USER_ROLES.CASHIER, USER_ROLES.ADMIN, USER_ROLES.WAITER), controller.getAll);
 
 // Nuevo: Mesero procesa pago (pendiente de confirmación)
 router.post(
     '/procesar-pendiente',
     verificarToken,
-    autorizarRol('mesero', 'administrador'),
+    autorizarRol(USER_ROLES.WAITER, USER_ROLES.ADMIN),
     idempotency(),
     validate(procesarPagoSchema),
     controller.procesarPagoPendiente
@@ -24,7 +25,7 @@ router.post(
 router.post(
     '/confirmar',
     verificarToken,
-    autorizarRol('cajero', 'administrador', 'mesero'),
+    autorizarRol(USER_ROLES.CASHIER, USER_ROLES.ADMIN, USER_ROLES.WAITER),
     validate(confirmarPagoSchema),
     controller.confirmarPago
 );
@@ -33,7 +34,7 @@ router.post(
 router.post(
     '/procesar',
     verificarToken,
-    autorizarRol('cajero', 'administrador'),
+    autorizarRol(USER_ROLES.CASHIER, USER_ROLES.ADMIN),
     idempotency(),
     validate(procesarPagoSchema),
     controller.procesarPago

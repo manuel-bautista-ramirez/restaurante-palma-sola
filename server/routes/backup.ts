@@ -1,5 +1,6 @@
 import express, { Router, Request, Response } from 'express';
 import { verificarToken, autorizarRol } from '../middleware/auth';
+import { USER_ROLES, HTTP_STATUS } from '../constants/index.js';
 import {
   BackupError,
   buildFileName,
@@ -26,13 +27,13 @@ const handle =
     try {
       await fn(req, res);
     } catch (err: any) {
-      const status = err instanceof BackupError ? err.statusCode : 500;
+      const status = err instanceof BackupError ? err.statusCode : HTTP_STATUS.INTERNAL_SERVER_ERROR;
       console.error('❌ Error en respaldos:', err?.message);
       res.status(status).json({ message: err?.message || 'Error al procesar el respaldo' });
     }
   };
 
-router.use(verificarToken, autorizarRol('administrador'));
+router.use(verificarToken, autorizarRol(USER_ROLES.ADMIN));
 
 // Rutas de respaldo por archivo: el cuerpo llega crudo y el servidor lo parsea
 // una sola vez. Así el navegador no necesita cargar ni serializar el JSON completo.
@@ -42,7 +43,7 @@ const parseRawBackup = (req: Request): unknown => {
   try {
     return JSON.parse(req.body.toString('utf8'));
   } catch {
-    throw new BackupError('El archivo está dañado o no es JSON válido.', 400);
+    throw new BackupError('El archivo está dañado o no es JSON válido.', HTTP_STATUS.BAD_REQUEST);
   }
 };
 
@@ -80,7 +81,7 @@ router.post(
   '/',
   handle(async (req, res) => {
     const info = await saveBackupToDisk('respaldo', typeof req.body?.label === 'string' ? req.body.label : undefined);
-    res.status(201).json(info);
+    res.status(HTTP_STATUS.CREATED).json(info);
   })
 );
 

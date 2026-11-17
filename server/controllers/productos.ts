@@ -1,120 +1,132 @@
-import { Request, Response } from 'express';
-import { productosModel } from '../models/productos.js';
+import { Request, Response, NextFunction } from 'express';
+import { ProductosService } from '../services/productos.service';
 import { eventBus } from '../core/events/eventBus.js';
+import { HTTP_STATUS, ERROR_CODES } from '../constants/index.js';
 
-export const getAll = async (req: Request, res: Response) => {
-    try {
-        const categoria_id = req.query.categoria_id ? Number(req.query.categoria_id) : undefined;
-        const area = req.query.area ? String(req.query.area) : undefined;
-        
-        const productos = await productosModel.getAll(categoria_id, area);
-        res.json(productos);
-    } catch (err) {
-        console.error('Error al obtener productos:', err);
-        res.status(500).json({ error: 'Error al obtener productos.' });
-    }
-};
+// Respuesta de dominio: duplicado de código único.
+// El resto de errores inesperados los maneja la cadena centralizada (next(err)).
+const esDuplicado = (err: any) =>
+    err?.code === ERROR_CODES.ER_DUP_ENTRY || err?.message?.includes('UNIQUE constraint failed');
 
-export const getById = async (req: Request, res: Response) => {
-    try {
-        const producto = await productosModel.getById(Number(req.params.id));
-        if (!producto) {
-            return res.status(404).json({ error: 'Producto no encontrado.' });
+export class ProductosController {
+    constructor(private readonly productosService: ProductosService) {}
+
+    getAll = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const categoria_id = req.query.categoria_id ? Number(req.query.categoria_id) : undefined;
+            const area = req.query.area ? String(req.query.area) : undefined;
+
+            const result = await this.productosService.getAll(categoria_id, area);
+            if (result.isErr()) return next(result.error);
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
-        res.json(producto);
-    } catch (err) {
-        console.error('Error al obtener producto:', err);
-        res.status(500).json({ error: 'Error al obtener producto.' });
-    }
-};
+    };
 
-export const create = async (req: Request, res: Response) => {
-    try {
-        const { categoria_id, codigo, nombre, precio, area } = req.body;
-
-        if (!categoria_id || !codigo || !nombre || precio === undefined || !area) {
-            return res.status(400).json({ error: 'Campos requeridos: categoria_id, codigo, nombre, precio, area.' });
+    getById = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const producto = await this.productosService.getById(Number(req.params.id));
+            if (producto.isErr()) return next(producto.error);
+            if (!producto.value) {
+                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Producto no encontrado.' });
+            }
+            res.json(producto.value);
+        } catch (err) {
+            next(err);
         }
+    };
 
-        const insertId = await productosModel.create(req.body);
-        const nuevoProducto = await productosModel.getById(insertId);
+    create = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { categoria_id, codigo, nombre, precio, area } = req.body;
 
-        // Emitir evento WebSocket para notificar cambios en tiempo real
-        eventBus.emitEvent('producto:actualizado', { producto: nuevoProducto });
+            if (!categoria_id || !codigo || !nombre || precio === undefined || !area) {
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Campos requeridos: categoria_id, codigo, nombre, precio, area.' });
+            }
 
-        res.status(201).json({
-            message: 'Producto creado exitosamente',
-            producto: nuevoProducto
-        });
-    } catch (err: any) {
-        if (err.code === 'ER_DUP_ENTRY' || err.message?.includes('UNIQUE constraint failed')) {
-            return res.status(409).json({ error: 'Ya existe un producto con ese código.' });
+            const insertId = await this.productosService.create(req.body);
+            if (insertId.isErr()) return next(insertId.error);
+            const nuevoProducto = await this.productosService.getById(insertId.value);
+            if (nuevoProducto.isErr()) return next(nuevoProducto.error);
+
+            // Emitir evento WebSocket para notificar cambios en tiempo real
+            eventBus.emitEvent('producto:actualizado', { producto: nuevoProducto.value });
+
+            res.status(HTTP_STATUS.CREATED).json({
+                message: 'Producto creado exitosamente',
+                producto: nuevoProducto.value
+            });
+        } catch (err: any) {
+            if (esDuplicado(err)) {
+                return res.status(HTTP_STATUS.CONFLICT).json({ error: 'Ya existe un producto con ese código.' });
+            }
+            next(err);
         }
-        console.error('Error al crear producto:', err);
-        res.status(500).json({ error: 'Error al crear producto.' });
-    }
-};
+    };
 
-export const update = async (req: Request, res: Response) => {
-    try {
-        const id = Number(req.params.id);
-        const updated = await productosModel.update(id, req.body);
-        if (!updated) {
-            return res.status(404).json({ error: 'Producto no encontrado.' });
+    update = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const id = Number(req.params.id);
+            const updated = await this.productosService.update(id, req.body);
+            if (updated.isErr()) return next(updated.error);
+            if (!updated.value) {
+                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Producto no encontrado.' });
+            }
+            const producto = await this.productosService.getById(id);
+            if (producto.isErr()) return next(producto.error);
+
+            // Emitir evento WebSocket para notificar cambios en tiempo real
+            eventBus.emitEvent('producto:actualizado', { producto: producto.value });
+
+            res.json({ message: 'Producto actualizado exitosamente.', producto: producto.value });
+        } catch (err: any) {
+            if (esDuplicado(err)) {
+                return res.status(HTTP_STATUS.CONFLICT).json({ error: 'Ya existe otro producto con ese código.' });
+            }
+            next(err);
         }
-        const producto = await productosModel.getById(id);
+    };
 
-        // Emitir evento WebSocket para notificar cambios en tiempo real
-        eventBus.emitEvent('producto:actualizado', { producto });
+    remove = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const id = Number(req.params.id);
+            const result = await this.productosService.delete(id);
+            if (result.isErr()) return next(result.error);
 
-        res.json({ message: 'Producto actualizado exitosamente.', producto });
-    } catch (err: any) {
-        if (err.code === 'ER_DUP_ENTRY' || err.message?.includes('UNIQUE constraint failed')) {
-            return res.status(409).json({ error: 'Ya existe otro producto con ese código.' });
+            // Emitir evento WebSocket para notificar cambios en tiempo real
+            eventBus.emitEvent('producto:actualizado', { productoId: id });
+
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
-        console.error('Error al actualizar producto:', err);
-        res.status(500).json({ error: 'Error al actualizar producto.' });
-    }
-};
+    };
 
-export const remove = async (req: Request, res: Response) => {
-    try {
-        const id = Number(req.params.id);
-        const result = await productosModel.delete(id);
-
-        // Emitir evento WebSocket para notificar cambios en tiempo real
-        eventBus.emitEvent('producto:actualizado', { productoId: id });
-
-        res.json(result);
-    } catch (err) {
-        console.error('Error al eliminar producto:', err);
-        res.status(500).json({ error: 'Error al eliminar producto.' });
-    }
-};
-
-export const getCategorias = async (req: Request, res: Response) => {
-    try {
-        const categorias = await productosModel.getCategorias();
-        res.json(categorias);
-    } catch (err) {
-        console.error('Error al obtener categorías:', err);
-        res.status(500).json({ error: 'Error al obtener categorías.' });
-    }
-};
-
-export const createCategoria = async (req: Request, res: Response) => {
-    try {
-        const { nombre, descripcion } = req.body;
-        if (!nombre || !nombre.trim()) {
-            return res.status(400).json({ error: 'El nombre de la categoría es obligatorio.' });
+    getCategorias = async (_req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.productosService.getCategorias();
+            if (result.isErr()) return next(result.error);
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
-        const categoria = await productosModel.createCategoria(nombre, descripcion);
-        res.status(201).json({ message: 'Categoría creada exitosamente.', categoria });
-    } catch (err: any) {
-        if (err.code === 'ER_DUP_ENTRY' || err.message?.includes('UNIQUE constraint failed')) {
-            return res.status(409).json({ error: 'Ya existe una categoría con ese nombre.' });
+    };
+
+    createCategoria = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { nombre, descripcion } = req.body;
+            if (!nombre || !nombre.trim()) {
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'El nombre de la categoría es obligatorio.' });
+            }
+            const result = await this.productosService.createCategoria(nombre, descripcion);
+            if (result.isErr()) return next(result.error);
+            res.status(HTTP_STATUS.CREATED).json({ message: 'Categoría creada exitosamente.', categoria: result.value });
+        } catch (err: any) {
+            if (esDuplicado(err)) {
+                return res.status(HTTP_STATUS.CONFLICT).json({ error: 'Ya existe una categoría con ese nombre.' });
+            }
+            next(err);
         }
-        console.error('Error al crear categoría:', err);
-        res.status(500).json({ error: 'Error al crear categoría.' });
-    }
-};
+    };
+}

@@ -1,23 +1,20 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { InventarioService } from '../services/inventario.service';
 
 export class InventarioController {
     constructor(private readonly inventarioService: InventarioService) {}
 
-    async getAll(req: Request, res: Response) {
+    getAll = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const result = await this.inventarioService.getAll();
-            if (result.isErr()) {
-                return res.status(500).json({ error: result.error.message });
-            }
+            if (result.isErr()) return next(result.error);
             res.json(result.value);
         } catch (err) {
-            console.error('Error al obtener inventario:', err);
-            res.status(500).json({ error: 'Error al obtener inventario.' });
+            next(err);
         }
-    }
+    };
 
-    async restock(req: Request, res: Response) {
+    restock = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { cantidad, motivo } = req.body;
             const productoId = Number(req.params.productoId);
@@ -28,18 +25,14 @@ export class InventarioController {
                 motivo
             });
 
-            if (result.isErr()) {
-                return res.status(400).json({ error: result.error.message });
-            }
-
+            if (result.isErr()) return next(result.error);
             res.json(result.value);
-        } catch (err: any) {
-            console.error('Error en restock:', err);
-            res.status(500).json({ error: err.message || 'Error al actualizar stock.' });
+        } catch (err) {
+            next(err);
         }
-    }
+    };
 
-    async ajuste(req: Request, res: Response) {
+    ajuste = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { tipo, cantidad, motivo } = req.body;
             const productoId = Number(req.params.productoId);
@@ -51,27 +44,20 @@ export class InventarioController {
                 motivo
             });
 
-            if (result.isErr()) {
-                return res.status(400).json({ error: result.error.message });
-            }
-
+            if (result.isErr()) return next(result.error);
             res.json(result.value);
         } catch (err) {
-            console.error('Error en ajuste de inventario:', err);
-            res.status(500).json({ error: 'Error al registrar ajuste.' });
+            next(err);
         }
-    }
+    };
 
-    async getMovimientos(req: Request, res: Response) {
+    getMovimientos = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const result = await this.inventarioService.getMovimientos();
-            if (result.isErr()) {
-                return res.status(500).json({ error: result.error.message });
-            }
+            if (result.isErr()) return next(result.error);
             res.json(result.value);
         } catch (err) {
-            console.error('Error al obtener movimientos:', err);
-            res.status(500).json({ error: 'Error al obtener movimientos.' });
+            next(err);
         }
-    }
+    };
 }

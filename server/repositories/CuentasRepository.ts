@@ -1,11 +1,21 @@
 import db from '../config/db.js';
-import { RowDataPacket, ResultSetHeader } from 'mysql2';
+import type {
+    ICuentaRepository,
+    CuentaEntity,
+    PrecuentaInput,
+    PrecuentaResult
+} from './interfaces/ICuentaRepository.js';
 
-export const cuentasModel = {
-    async getAll() {
+/**
+ * Repositorio portable de cuentas.
+ * SQL compatible con ambos motores: `?`, IN (?) con arrays (expandido
+ * por los adapters) y CONCAT (nativa en MySQL, registrada en SqliteAdapter).
+ */
+export class CuentasRepository implements ICuentaRepository {
+    async findAll(): Promise<CuentaEntity[]> {
         try {
             // Sincronizar automáticamente cualquier pedido activo para que siempre tenga cuenta disponible
-            const pedidosActivos = await db.query<RowDataPacket[]>(`
+            const pedidosActivos = await db.query<any[]>(`
                 SELECT p.id AS pedido_id, p.mesa_id, p.mesero_id
                 FROM pedidos p
                 JOIN mesas m ON p.mesa_id = m.id
@@ -14,14 +24,14 @@ export const cuentasModel = {
             `);
 
             for (const ped of (pedidosActivos || [])) {
-                const itemSumRows = await db.query<RowDataPacket[]>(
+                const itemSumRows = await db.query<any[]>(
                     'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
                     [ped.pedido_id]
                 );
                 const subtotal = Number(itemSumRows[0]?.subtotal || 0);
 
                 // Primero verificar si el pedido ya está en alguna cuenta
-                const pedidoEnCuenta = await db.query<RowDataPacket[]>(
+                const pedidoEnCuenta = await db.query<any[]>(
                     "SELECT id, estado, pedido_ids FROM cuentas WHERE pedido_ids LIKE ?",
                     [`%${ped.pedido_id}%`]
                 );
@@ -32,7 +42,7 @@ export const cuentasModel = {
                 }
 
                 // Buscar si ya existe una cuenta abierta para la mesa
-                const existente = await db.query<RowDataPacket[]>(
+                const existente = await db.query<any[]>(
                     "SELECT id, estado, descuento, pedido_ids, mesero_id FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
                     [ped.mesa_id]
                 );
@@ -64,7 +74,7 @@ export const cuentasModel = {
                     }
 
                     // Recalcular total sumando todos los pedidos de la mesa
-                    const allPedidos = await db.query<RowDataPacket[]>(
+                    const allPedidos = await db.query<any[]>(
                         'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
                         [pedidoIds]
                     );
@@ -100,7 +110,7 @@ export const cuentasModel = {
         }
 
         // Obtener cuentas activas (una por mesa)
-        const rows = await db.query<RowDataPacket[]>(`
+        const rows = await db.query<any[]>(`
             SELECT
                 c.mesa_id,
                 m.numero AS mesa_numero,
@@ -141,7 +151,7 @@ export const cuentasModel = {
 
             if (pedidoIdsArray.length === 0) return [];
 
-            const allItems = await db.query<RowDataPacket[]>(`
+            const allItems = await db.query<any[]>(`
                 SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
                 FROM detalle_pedido dp
                 JOIN productos pr ON dp.producto_id = pr.id
@@ -170,11 +180,11 @@ export const cuentasModel = {
             console.error('Error cargando items de cuentas:', itemErr.message);
         }
 
-        return rows;
-    },
+        return rows as CuentaEntity[];
+    }
 
-    async getById(id: number) {
-        const rows = await db.query<RowDataPacket[]>(`
+    async findById(id: number): Promise<CuentaEntity | null> {
+        const rows = await db.query<any[]>(`
             SELECT c.*, m.numero AS mesa_numero, m.zona AS mesa_zona,
                    COALESCE(c.mesero_id, p.mesero_id) AS mesero_id,
                    COALESCE(u.nombre, up.nombre) AS mesero_nombre
@@ -189,7 +199,7 @@ export const cuentasModel = {
         if (rows.length === 0) return null;
         const cuenta = rows[0];
 
-        const items = await db.query<RowDataPacket[]>(`
+        const items = await db.query<any[]>(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
@@ -197,11 +207,11 @@ export const cuentasModel = {
         `, [cuenta.pedido_id]);
 
         cuenta.items = items;
-        return cuenta;
-    },
+        return cuenta as CuentaEntity;
+    }
 
-    async getByMesaId(mesaId: number) {
-        const rows = await db.query<RowDataPacket[]>(`
+    async findByMesaId(mesaId: number): Promise<CuentaEntity | null> {
+        const rows = await db.query<any[]>(`
             SELECT c.*, m.numero AS mesa_numero, m.zona AS mesa_zona,
                    COALESCE(c.mesero_id, p.mesero_id) AS mesero_id,
                    COALESCE(u.nombre, up.nombre) AS mesero_nombre
@@ -218,7 +228,7 @@ export const cuentasModel = {
         if (rows.length === 0) return null;
         const cuenta = rows[0];
 
-        const items = await db.query<RowDataPacket[]>(`
+        const items = await db.query<any[]>(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
@@ -226,15 +236,16 @@ export const cuentasModel = {
         `, [cuenta.pedido_id]);
 
         cuenta.items = items;
-        return cuenta;
-    },
+        return cuenta as CuentaEntity;
+    }
 
-    async generarPrecuenta(mesa_id: number, pedido_id: number, descuento: number = 0) {
+    async generarPrecuenta(input: PrecuentaInput): Promise<PrecuentaResult> {
+        const { mesa_id, pedido_id, descuento = 0 } = input;
         const conn = await db.getConnection();
         try {
             await conn.beginTransaction();
 
-            const items = await conn.query<RowDataPacket[]>(
+            const items = await conn.query<any[]>(
                 'SELECT cantidad, precio_unitario FROM detalle_pedido WHERE pedido_id = ?',
                 [pedido_id]
             );
@@ -242,7 +253,7 @@ export const cuentasModel = {
             const subtotal = items.reduce((sum, i) => sum + (i.cantidad * i.precio_unitario), 0);
             const total = Math.max(0, subtotal - descuento);
 
-            const existing = await conn.query<RowDataPacket[]>(
+            const existing = await conn.query<any[]>(
                 'SELECT id FROM cuentas WHERE pedido_id = ?',
                 [pedido_id]
             );
@@ -255,7 +266,7 @@ export const cuentasModel = {
                     [subtotal, descuento, total, cuentaId]
                 );
             } else {
-                const result = await conn.query<ResultSetHeader>(
+                const result = await conn.query<any>(
                     "INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, ?, ?, 'pre_cuenta')",
                     [mesa_id, pedido_id, subtotal, descuento, total]
                 );
@@ -273,4 +284,4 @@ export const cuentasModel = {
             conn.release();
         }
     }
-};
+}

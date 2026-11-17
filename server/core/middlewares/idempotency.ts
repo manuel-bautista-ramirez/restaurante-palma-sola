@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { HTTP_STATUS, RESPONSE_STATUS } from '../../constants/index.js';
 
 interface IdempotencyRecord {
     status: 'in-flight' | 'completed';
@@ -71,9 +72,9 @@ export const idempotency = (store: IdempotencyStore = defaultIdempotencyStore) =
 
         if (existing) {
             if (existing.status === 'in-flight') {
-                return res.status(409).json({
-                    status: 'error',
-                    statusCode: 409,
+                return res.status(HTTP_STATUS.CONFLICT).json({
+                    status: RESPONSE_STATUS.ERROR,
+                    statusCode: HTTP_STATUS.CONFLICT,
                     message: 'Una operación idéntica con esta clave de idempotencia aún está en proceso.'
                 });
             }

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { VentasService } from '@/services/ventas.service';
 import { FiltrosVentas } from '@/repositories/interfaces/IVentasRepository';
+import { USER_ROLES } from '../constants/index.js';
 
 export class VentasController {
     constructor(private readonly ventasService: VentasService) {}
@@ -21,7 +22,7 @@ export class VentasController {
             };
 
             // Si el usuario es mesero, solo puede ver las ventas de las mesas que él atendió
-            if (req.user?.rol === 'mesero') {
+            if (req.user?.rol === USER_ROLES.WAITER) {
                 filtros.meseroId = req.user.id;
             }
 

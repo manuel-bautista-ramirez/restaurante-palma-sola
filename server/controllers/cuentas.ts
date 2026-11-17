@@ -1,72 +1,70 @@
-import { Request, Response } from 'express';
-import { cuentasModel } from '../models/cuentas.js';
+import { Request, Response, NextFunction } from 'express';
+import { CuentasService } from '../services/cuentas.service';
+import { USER_ROLES, HTTP_STATUS } from '../constants/index.js';
 
-export const getAll = async (req: Request, res: Response) => {
-    try {
-        const cuentas = await cuentasModel.getAll();
-        
-        // Si el usuario autenticado es mesero, solo retornar cuentas de las mesas que él está atendiendo
-        if (req.user?.rol === 'mesero') {
-            const misCuentas = cuentas.filter((c: any) => c.mesero_id === req.user!.id);
-            return res.json(misCuentas);
+export class CuentasController {
+    constructor(private readonly cuentasService: CuentasService) {}
+
+    getAll = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            // Si el usuario autenticado es mesero, solo retornar cuentas de las mesas que él está atendiendo
+            if (req.user?.rol === USER_ROLES.WAITER) {
+                const result = await this.cuentasService.getAll(req.user.id);
+                if (result.isErr()) return next(result.error);
+                return res.json(result.value);
+            }
+
+            // Si se pasa query param mesero_id (para administradores y cajeros que filtren)
+            const meseroId = req.query.mesero_id ? Number(req.query.mesero_id) : undefined;
+            const result = await this.cuentasService.getAll(meseroId);
+            if (result.isErr()) return next(result.error);
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
+    };
 
-        // Si se pasa query param mesero_id (para administradores y cajeros que filtren)
-        if (req.query.mesero_id) {
-            const meseroId = Number(req.query.mesero_id);
-            const filtradas = cuentas.filter((c: any) => c.mesero_id === meseroId);
-            return res.json(filtradas);
+    getById = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.cuentasService.getById(Number(req.params.id));
+            if (result.isErr()) return next(result.error);
+            if (!result.value) {
+                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Cuenta no encontrada.' });
+            }
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
+    };
 
-        res.json(cuentas);
-    } catch (err) {
-        console.error('Error al obtener cuentas:', err);
-        res.status(500).json({ error: 'Error al obtener cuentas.' });
-    }
-};
-
-export const getById = async (req: Request, res: Response) => {
-    try {
-        const cuenta = await cuentasModel.getById(Number(req.params.id));
-        if (!cuenta) {
-            return res.status(404).json({ error: 'Cuenta no encontrada.' });
+    getByMesa = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.cuentasService.getByMesaId(Number(req.params.mesaId));
+            if (result.isErr()) return next(result.error);
+            if (!result.value) {
+                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'No hay cuenta activa para esta mesa.' });
+            }
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
-        res.json(cuenta);
-    } catch (err) {
-        console.error('Error al obtener cuenta:', err);
-        res.status(500).json({ error: 'Error al obtener cuenta.' });
-    }
-};
+    };
 
-export const getByMesa = async (req: Request, res: Response) => {
-    try {
-        const cuenta = await cuentasModel.getByMesaId(Number(req.params.mesaId));
-        if (!cuenta) {
-            return res.status(404).json({ error: 'No hay cuenta activa para esta mesa.' });
+    generarPrecuenta = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { mesa_id, pedido_id, descuento } = req.body;
+            const result = await this.cuentasService.generarPrecuenta({
+                mesa_id: Number(mesa_id),
+                pedido_id: Number(pedido_id),
+                descuento: descuento !== undefined ? parseFloat(descuento) : undefined
+            });
+            if (result.isErr()) return next(result.error);
+            res.status(HTTP_STATUS.CREATED).json({
+                message: 'Pre-cuenta generada',
+                cuenta: result.value
+            });
+        } catch (err) {
+            next(err);
         }
-        res.json(cuenta);
-    } catch (err) {
-        console.error('Error al obtener cuenta de mesa:', err);
-        res.status(500).json({ error: 'Error al obtener cuenta de la mesa.' });
-    }
-};
-
-export const generarPrecuenta = async (req: Request, res: Response) => {
-    try {
-        const { mesa_id, pedido_id, descuento } = req.body;
-
-        if (!mesa_id || !pedido_id) {
-            return res.status(400).json({ error: 'mesa_id y pedido_id son requeridos.' });
-        }
-
-        const cuenta = await cuentasModel.generarPrecuenta(mesa_id, pedido_id, parseFloat(descuento) || 0);
-
-        res.status(201).json({
-            message: 'Pre-cuenta generada',
-            cuenta
-        });
-    } catch (err) {
-        console.error('Error al generar pre-cuenta:', err);
-        res.status(500).json({ error: 'Error al generar pre-cuenta.' });
-    }
-};
+    };
+}

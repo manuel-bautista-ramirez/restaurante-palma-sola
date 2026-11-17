@@ -1,17 +1,19 @@
 import { Router } from 'express';
-import { getAll, getById, create, update, remove, getCategorias, createCategoria } from '../controllers/productos.js';
 import { verificarToken, autorizarRol } from '../middleware/auth.js';
 import { validate } from '@/core/middlewares/validate';
 import { crearProductoSchema, actualizarProductoSchema, crearCategoriaSchema } from '@/schemas/productos.schema';
+import { container } from '@/core/container';
+import { USER_ROLES } from '../constants/index.js';
 
 const router = Router();
+const controller = container.productosController;
 
-router.get('/categorias', verificarToken, getCategorias);
-router.post('/categorias', verificarToken, autorizarRol('administrador'), validate(crearCategoriaSchema), createCategoria);
-router.get('/', verificarToken, getAll);
-router.get('/:id', verificarToken, getById);
-router.post('/', verificarToken, autorizarRol('administrador'), validate(crearProductoSchema), create);
-router.put('/:id', verificarToken, autorizarRol('administrador'), validate(actualizarProductoSchema), update);
-router.delete('/:id', verificarToken, autorizarRol('administrador'), remove);
+router.get('/categorias', verificarToken, controller.getCategorias);
+router.post('/categorias', verificarToken, autorizarRol(USER_ROLES.ADMIN), validate(crearCategoriaSchema), controller.createCategoria);
+router.get('/', verificarToken, controller.getAll);
+router.get('/:id', verificarToken, controller.getById);
+router.post('/', verificarToken, autorizarRol(USER_ROLES.ADMIN), validate(crearProductoSchema), controller.create);
+router.put('/:id', verificarToken, autorizarRol(USER_ROLES.ADMIN), validate(actualizarProductoSchema), controller.update);
+router.delete('/:id', verificarToken, autorizarRol(USER_ROLES.ADMIN), controller.remove);
 
 export default router;

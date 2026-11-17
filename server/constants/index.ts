@@ -56,6 +56,9 @@ export const ERROR_MESSAGES = {
   INVALID_CREDENTIALS: 'Credenciales inválidas.',
   USER_DISABLED: 'Usuario desactivado. Contacte al administrador.',
   USER_NOT_FOUND: 'Usuario no encontrado.',
+  TOKEN_MISSING: 'Acceso denegado. Token no proporcionado.',
+  TOKEN_INVALID: 'Token inválido, expirado o usuario inactivo.',
+  TOKEN_EXPIRED: 'Token inválido o expirado.',
 } as const;
 
 export const COOKIE_NAMES = {
@@ -68,6 +71,21 @@ export const USER_ROLES = {
   CASHIER: 'cajero',
   COOK: 'cocinero',
   BARTENDER: 'barman',
+} as const;
+
+// Áreas de preparación de productos (a qué sala de cocina/bar va la comanda)
+export const PRODUCT_AREAS = {
+  KITCHEN: 'cocina',
+  BAR: 'bar',
+} as const;
+
+// Salas de Socket.IO. Los nombres coinciden con los valores de USER_ROLES
+// porque socket.join(rol) une al cliente a una sala con el nombre de su rol.
+export const SOCKET_ROOMS = {
+  COOK: USER_ROLES.COOK,
+  BARTENDER: USER_ROLES.BARTENDER,
+  WAITER: USER_ROLES.WAITER,
+  ADMIN: USER_ROLES.ADMIN,
 } as const;
 
 export const PORTS = {

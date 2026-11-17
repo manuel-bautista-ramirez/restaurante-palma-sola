@@ -11,8 +11,8 @@ import { eventBus } from '@/core/events/eventBus';
 
 class MockMesasRepository implements IMesasRepository {
     private mesas: MesaEntity[] = [
-        { id: 1, numero: 1, capacidad: 4, estado: 'disponible' },
-        { id: 2, numero: 2, capacidad: 6, estado: 'ocupada' }
+        { id: 1, numero: 1, capacidad: 4, estado: 'disponible', zona: null, cliente_reserva: null },
+        { id: 2, numero: 2, capacidad: 6, estado: 'ocupada', zona: null, cliente_reserva: null }
     ];
 
     async findAll(): Promise<MesaEntity[]> {
@@ -27,16 +27,26 @@ class MockMesasRepository implements IMesasRepository {
         return this.mesas.find(m => m.numero === numero) || null;
     }
 
-    async create(numero: number, capacidad: number): Promise<number> {
+    async create(numero: number, capacidad: number, zona?: string): Promise<number> {
         const id = this.mesas.length + 1;
-        this.mesas.push({ id, numero, capacidad, estado: 'disponible' });
+        this.mesas.push({ id, numero, capacidad, estado: 'disponible', zona: zona ?? null, cliente_reserva: null });
         return id;
     }
 
-    async updateEstado(id: number, estado: string): Promise<boolean> {
+    async update(id: number, numero?: number, capacidad?: number, zona?: string): Promise<boolean> {
+        const mesa = this.mesas.find(m => m.id === id);
+        if (!mesa) return false;
+        if (numero !== undefined) mesa.numero = numero;
+        if (capacidad !== undefined) mesa.capacidad = capacidad;
+        if (zona !== undefined) mesa.zona = zona;
+        return true;
+    }
+
+    async updateEstado(id: number, estado: string, clienteReserva?: string): Promise<boolean> {
         const mesa = this.mesas.find(m => m.id === id);
         if (!mesa) return false;
         mesa.estado = estado;
+        if (clienteReserva !== undefined) mesa.cliente_reserva = clienteReserva;
         return true;
     }
 
@@ -97,6 +107,43 @@ class MockPedidosRepository implements IPedidosRepository {
         if (!item) return false;
         item.estado_item = estado;
         return true;
+    }
+
+    async marcarEntregado(pedidoId: number, itemId: number): Promise<boolean> {
+        const pedido = this.pedidos.find(p => p.id === pedidoId);
+        const item = pedido?.items?.find(i => i.id === itemId);
+        if (!item) return false;
+        item.estado_item = 'entregado';
+        return true;
+    }
+
+    async eliminarItem(pedidoId: number, itemId: number): Promise<{ success: boolean; pedidoCancelado: boolean; mesa_id: number; liberarMesa: boolean }> {
+        const pedido = this.pedidos.find(p => p.id === pedidoId);
+        if (!pedido?.items) return { success: false, pedidoCancelado: false, mesa_id: 0, liberarMesa: false };
+        const idx = pedido.items.findIndex(i => i.id === itemId);
+        if (idx === -1) return { success: false, pedidoCancelado: false, mesa_id: pedido.mesa_id, liberarMesa: false };
+        pedido.items.splice(idx, 1);
+        const pedidoCancelado = pedido.items.length === 0;
+        if (pedidoCancelado) pedido.estado = 'cancelado';
+        return { success: true, pedidoCancelado, mesa_id: pedido.mesa_id, liberarMesa: pedidoCancelado };
+    }
+
+    async cambiarItem(
+        pedidoId: number,
+        itemId: number,
+        nuevoProductoId: number,
+        cantidad?: number,
+        observaciones?: string | null
+    ): Promise<{ success: boolean; mesa_id: number; item: any; itemAnteriorNombre: string }> {
+        const pedido = this.pedidos.find(p => p.id === pedidoId);
+        const item = pedido?.items?.find(i => i.id === itemId);
+        if (!pedido || !item) throw new NotFoundError('Ítem no encontrado');
+        const itemAnteriorNombre = item.producto_nombre || '';
+        item.producto_id = nuevoProductoId;
+        item.producto_nombre = 'Platillo Test';
+        if (cantidad !== undefined) item.cantidad = cantidad;
+        if (observaciones !== undefined) item.observaciones = observaciones;
+        return { success: true, mesa_id: pedido.mesa_id, item, itemAnteriorNombre };
     }
 
     async cancelar(id: number): Promise<{ success: boolean; mesa_id: number; liberarMesa: boolean }> {

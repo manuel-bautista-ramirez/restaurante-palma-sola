@@ -21,7 +21,9 @@ import { verificarToken, autorizarRol } from './middleware/auth';
 
 import { requestIdMiddleware } from './core/middlewares/requestId';
 import { createErrorHandler } from './core/middlewares/errorHandler';
-import { LOCAL_CORS_ORIGINS, PORTS } from './constants/index.js';
+import { HTTP_STATUS, RESPONSE_STATUS, USER_ROLES } from './constants/index.js';
+import { isProduction, getEnv } from './config/env.js';
+import { buildAllowedOrigins, isOriginAllowed, corsRejectionError } from './config/cors.js';
 
 const app = express();
 
@@ -32,7 +34,7 @@ app.use(helmet({
     // Permite cargar recursos desde la misma red local (tablets, etc.)
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     // HSTS solo en producción (requiere HTTPS; en HTTP local rompería el sitio)
-    strictTransportSecurity: process.env.NODE_ENV === 'production'
+    strictTransportSecurity: isProduction
         ? { maxAge: 31536000, includeSubDomains: true }
         : false,
 }));
@@ -60,44 +62,16 @@ const globalLimiter = rateLimit({
 app.use(globalLimiter);
 
 // ==========================================
-// CORS — Solo orígenes locales permitidos
+// CORS — Política de orígenes compartida con Socket.IO (config/cors.ts)
 // ==========================================
-const LOCAL_IP = process.env.LOCAL_IP || '';
-const ALLOWED_ORIGINS: (string | RegExp)[] = [...LOCAL_CORS_ORIGINS];
-
-// IPs de red local (tablets / teléfonos de la red del restaurante)
-// Solo permitir si no estamos en producción estricta
-if (process.env.NODE_ENV !== 'production') {
-    ALLOWED_ORIGINS.push(/^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/);
-}
-
-if (LOCAL_IP) ALLOWED_ORIGINS.push(`http://${LOCAL_IP}:${PORTS.CLIENT}`);
-
-// Permitir orígenes adicionales desde variable de entorno (lista separada por comas)
-if (process.env.ALLOWED_ORIGINS) {
-    const extraOrigins = process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim());
-    ALLOWED_ORIGINS.push(...extraOrigins);
-}
+const ALLOWED_ORIGINS = buildAllowedOrigins();
 
 app.use(cors({
     origin: (origin, callback) => {
-        // En desarrollo, permitir peticiones sin origen (apps móviles nativas, curl)
-        // En producción, requerir origen explícito
-        if (!origin) {
-            if (process.env.NODE_ENV === 'production') {
-                return callback(new Error('Origen no proporcionado. En producción se requiere un origen válido.'));
-            }
-            return callback(null, true);
-        }
-
-        const allowed = ALLOWED_ORIGINS.some(o =>
-            typeof o === 'string' ? o === origin : o.test(origin)
-        );
-
-        if (allowed) {
+        if (isOriginAllowed(origin, ALLOWED_ORIGINS)) {
             callback(null, true);
         } else {
-            callback(new Error(`Origen no permitido por CORS: ${origin}`));
+            callback(corsRejectionError(origin));
         }
     },
     credentials: true, // Habilitar cookies para httpOnly
@@ -117,7 +91,7 @@ app.use('/api/admin/backups', backupRoutes);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+app.use(morgan(isProduction ? 'combined' : 'dev'));
 
 // ==========================================
 // ENDPOINT RAÍZ DEL SERVIDOR
@@ -166,27 +140,21 @@ app.get('/api', (_req, res) => {
 // GET /api/health
 // ==========================================
 
-app.get('/api/health', (_req, res) => {
-    res.status(200).json({
-        status: 'healthy',
-        uptime: process.uptime(),
-        environment: process.env.NODE_ENV || 'development',
-        database: 'connected',
-        websocket: 'running',
-        websocketPath: '/ws',
-        timestamp: new Date().toISOString()
-    });
+const healthPayload = () => ({
+    status: 'healthy',
+    uptime: process.uptime(),
+    environment: getEnv('NODE_ENV', 'development'),
+    database: 'connected',
+    websocket: 'running',
+    timestamp: new Date().toISOString()
 });
 
-app.get('/api/admin/health', verificarToken, autorizarRol('administrador'), (_req, res) => {
-    res.status(200).json({
-        status: 'healthy',
-        uptime: process.uptime(),
-        environment: process.env.NODE_ENV || 'development',
-        database: 'connected',
-        websocket: 'running',
-        timestamp: new Date().toISOString()
-    });
+app.get('/api/health', (_req, res) => {
+    res.status(HTTP_STATUS.OK).json({ ...healthPayload(), websocketPath: '/ws' });
+});
+
+app.get('/api/admin/health', verificarToken, autorizarRol(USER_ROLES.ADMIN), (_req, res) => {
+    res.status(HTTP_STATUS.OK).json(healthPayload());
 });
 
 // ==========================================
@@ -210,9 +178,9 @@ app.use('/api/configuracion', configuracionRoutes);
 // ==========================================
 
 app.use((req, res) => {
-    res.status(404).json({
-        status: 'error',
-        statusCode: 404,
+    res.status(HTTP_STATUS.NOT_FOUND).json({
+        status: RESPONSE_STATUS.ERROR,
+        statusCode: HTTP_STATUS.NOT_FOUND,
         message: `Ruta no encontrada: ${req.method} ${req.originalUrl}`
     });
 });

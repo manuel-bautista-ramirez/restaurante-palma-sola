@@ -2,10 +2,12 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import { eventBus } from '../core/events/eventBus.js';
 import { verificarTokenPayload, JwtUserPayload } from '../middleware/auth.js';
-import { LOCAL_CORS_ORIGINS, PORTS } from '../constants/index.js';
+import { SOCKET_ROOMS, PRODUCT_AREAS } from '../constants/index.js';
+import { buildAllowedOrigins, isOriginAllowed, corsRejectionError } from '../config/cors.js';
 
 export function setupSockets(httpServer: HttpServer): SocketIOServer {
-    const localIP = process.env.LOCAL_IP || 'localhost';
+    // Misma política de orígenes que Express (config/cors.ts)
+    const allowedOrigins = buildAllowedOrigins();
 
     const io = new SocketIOServer(httpServer, {
         // Ruta exclusiva para Socket.IO
@@ -13,22 +15,10 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
 
         cors: {
             origin: function (origin, callback) {
-                // Permitir cualquier origen durante desarrollo
-                const allowedOrigins = [
-                    ...LOCAL_CORS_ORIGINS,
-                    `http://${localIP}:${PORTS.CLIENT}`,
-                    null // Permitir conexiones sin origen (apps móviles, etc.)
-                ];
-
-                // Permitir cualquier IP local (192.168.x.x, 10.x.x.x, 172.16.x.x)
-                if (!origin) {
-                    callback(null, true);
-                } else if (allowedOrigins.includes(origin)) {
-                    callback(null, true);
-                } else if (origin.match(/^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/)) {
+                if (isOriginAllowed(origin, allowedOrigins)) {
                     callback(null, true);
                 } else {
-                    callback(new Error('No permitido por CORS'));
+                    callback(corsRejectionError(origin));
                 }
             },
             methods: ['GET', 'POST'],
@@ -77,16 +67,16 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     // 1. Cuando se crea una nueva comanda
     eventBus.onEvent('pedido:creado', ({ pedido }) => {
         const itemsCocina = pedido.items?.filter(
-            (i: any) => i.area === 'cocina'
+            (i: any) => i.area === PRODUCT_AREAS.KITCHEN
         ) || [];
 
         const itemsBar = pedido.items?.filter(
-            (i: any) => i.area === 'bar'
+            (i: any) => i.area === PRODUCT_AREAS.BAR
         ) || [];
 
         // Enviar comanda a cocina
         if (itemsCocina.length > 0) {
-            io.to('cocinero').emit('comanda_cocina', {
+            io.to(SOCKET_ROOMS.COOK).emit('comanda_cocina', {
                 pedido_id: pedido.id,
                 mesa_numero: pedido.mesa_numero,
                 mesero_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
@@ -102,7 +92,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
 
         // Enviar comanda a bar
         if (itemsBar.length > 0) {
-            io.to('barman').emit('comanda_bar', {
+            io.to(SOCKET_ROOMS.BARTENDER).emit('comanda_bar', {
                 pedido_id: pedido.id,
                 mesa_numero: pedido.mesa_numero,
                 mesero_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
@@ -117,22 +107,22 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         }
 
         // Notificar a meseros
-        io.to('mesero').emit('comanda_creada', pedido);
+        io.to(SOCKET_ROOMS.WAITER).emit('comanda_creada', pedido);
 
         // Notificar a administradores
-        io.to('administrador').emit('comanda_creada', pedido);
+        io.to(SOCKET_ROOMS.ADMIN).emit('comanda_creada', pedido);
     });
 
     // 2. Cuando cambia el estado de un item
     eventBus.onEvent('item:estado_cambiado', (data: any) => {
-        console.log('📡 Evento item:estado_cambiado recibido:', data);
-        console.log('📡 mesero_id:', data.mesero_id);
-        console.log('📡 Todos los rooms disponibles:', Array.from(io.sockets.adapter.rooms.keys()));
+        console.log('Evento item:estado_cambiado recibido:', data);
+        console.log('mesero_id:', data.mesero_id);
+        console.log('Todos los rooms disponibles:', Array.from(io.sockets.adapter.rooms.keys()));
 
         // Siempre notificar al área de cocina/bar correspondiente para mantener su vista actualizada
-        const salaArea = data.area === 'cocina' ? 'cocinero' : 'barman';
+        const salaArea = data.area === PRODUCT_AREAS.KITCHEN ? SOCKET_ROOMS.COOK : SOCKET_ROOMS.BARTENDER;
         io.to(salaArea).emit('item_estado_cambiado_area', data);
-        console.log(`📡 Notificación enviada al área ${salaArea} para actualización local`);
+        console.log(`Notificación enviada al área ${salaArea} para actualización local`);
 
         if (data.estado === 'listo') {
             // Notificación específica para cuando sale a barra
@@ -169,29 +159,29 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             }
 
             // Notifica a administradores y meseros para actualizar la barra de pase
-            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: listo)');
+            console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: listo)');
             io.emit('item_estado_actualizado', data);
         } else if (data.estado === 'entregado') {
-            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: entregado)');
+            console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: entregado)');
             io.emit('item_estado_actualizado', data);
         } else if (data.estado === 'servido') {
             // Notificar a todos cuando el platillo pasa a 'servido' (Sirviendo en cocina)
-            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: servido)');
+            console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: servido)');
             io.emit('item_estado_actualizado', data);
         } else if (data.estado === 'en_preparacion') {
             // Notificar a todos cuando el platillo inicia preparación
-            console.log('📡 Emitiendo item_estado_actualizado a todos los clientes (estado: en_preparacion)');
+            console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: en_preparacion)');
             io.emit('item_estado_actualizado', data);
         } else {
-            console.log(`📡 Estado ${data.estado} procesado`);
+            console.log(`Estado ${data.estado} procesado`);
             io.emit('item_estado_actualizado', data);
         }
     });
 
     // Cuando se elimina un item de un pedido antes de prepararlo
     eventBus.onEvent('item:eliminado', (data: any) => {
-        console.log('📡 Evento item:eliminado emitido por socket:', data);
-        const salaArea = data.area === 'cocina' ? 'cocinero' : 'barman';
+        console.log('Evento item:eliminado emitido por socket:', data);
+        const salaArea = data.area === PRODUCT_AREAS.KITCHEN ? SOCKET_ROOMS.COOK : SOCKET_ROOMS.BARTENDER;
         io.to(salaArea).emit('item_eliminado', data);
         io.emit('item_estado_actualizado', { ...data, estado: 'eliminado' });
         io.emit('comanda_creada', data);
@@ -199,8 +189,8 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
 
     // Cuando se cambia un item de un pedido por otro platillo
     eventBus.onEvent('item:cambiado', (data: any) => {
-        console.log('🔄 Evento item:cambiado emitido por socket:', data);
-        const salaArea = data.area === 'cocina' ? 'cocinero' : 'barman';
+        console.log('Evento item:cambiado emitido por socket:', data);
+        const salaArea = data.area === PRODUCT_AREAS.KITCHEN ? SOCKET_ROOMS.COOK : SOCKET_ROOMS.BARTENDER;
         io.to(salaArea).emit('item_cambiado', data);
         io.emit('item_estado_actualizado', { ...data, estado: 'cambiado' });
         io.emit('comanda_creada', data);
@@ -395,7 +385,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         });
 
         // Unirse a una sala según el rol
-        // ✅ FIX: El rol se toma del token JWT verificado, no del payload declarado por el cliente
+        // FIX: El rol se toma del token JWT verificado, no del payload declarado por el cliente
         socket.on('unirse_sala', (_data?: unknown) => {
             const tokenUser = socket.data.user;
             if (!tokenUser) return;

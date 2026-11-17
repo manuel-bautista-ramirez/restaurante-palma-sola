@@ -10,8 +10,9 @@ interface ErrorMapping {
     details?: any;
 }
 
-// Manejador para errores de base de datos MySQL
-// Solo se usa en producción cuando DB_CLIENT=mysql
+// Manejador para errores de base de datos.
+// Los códigos ER_* los emiten tanto MySQL como el adaptador SQLite
+// (mapSqliteError los traduce), por lo que está registrado siempre en la cadena.
 export class DatabaseErrorHandler implements ErrorHandler {
     private readonly errorMappings: ErrorMapping[] = [
         {

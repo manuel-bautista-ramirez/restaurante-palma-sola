@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { verificarToken, autorizarRol } from '../middleware/auth.js';
 import { container } from '@/core/container';
+import { USER_ROLES } from '../constants/index.js';
 
 const router = Router();
 const controller = container.ventasController;
@@ -9,7 +10,7 @@ const controller = container.ventasController;
 router.get(
     '/',
     verificarToken,
-    autorizarRol('cajero', 'administrador', 'mesero'),
+    autorizarRol(USER_ROLES.CASHIER, USER_ROLES.ADMIN, USER_ROLES.WAITER),
     controller.getVentas
 );
 
@@ -17,7 +18,7 @@ router.get(
 router.get(
     '/:id',
     verificarToken,
-    autorizarRol('cajero', 'administrador', 'mesero'),
+    autorizarRol(USER_ROLES.CASHIER, USER_ROLES.ADMIN, USER_ROLES.WAITER),
     controller.getById
 );
 

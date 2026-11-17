@@ -1,14 +1,10 @@
 import { CookieOptions } from 'express';
+import { isProduction } from './env.js';
 
 // Configuración centralizada de cookies para mantener consistencia
 // y seguir el principio Open/Closed (fácil de extender sin modificar)
 export const getCookieConfig = (): CookieOptions => {
-  const isProduction = process.env.NODE_ENV === 'production';
-  const isDevelopment = !isProduction;
-  
-  // En desarrollo, permitir cookies entre puertos en la misma IP
-  // En producción, mantener seguridad estricta
-  const sameSitePolicy = isDevelopment ? 'lax' : 'strict';
+  const sameSitePolicy = isProduction ? 'strict' : 'lax';
   
   return {
     httpOnly: true,

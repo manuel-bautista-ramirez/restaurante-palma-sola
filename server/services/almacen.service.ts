@@ -1,0 +1,90 @@
+import {
+    IAlmacenRepository,
+    InsumoAlmacenEntity,
+    InsumoAlmacenInput,
+    TipoMovimientoAlmacen
+} from '../repositories/interfaces/IAlmacenRepository';
+import { AppError, BadRequestError, NotFoundError } from '../core/errors/AppError';
+import { Result, ok, err } from '../core/result/Result';
+
+const CATEGORIAS_VALIDAS: InsumoAlmacenInput['categoria'][] = ['frio', 'tiempo'];
+const TIPOS_MOVIMIENTO_VALIDOS: TipoMovimientoAlmacen[] = ['entrada', 'salida', 'merma', 'ajuste'];
+
+export class AlmacenService {
+    constructor(private readonly almacenRepo: IAlmacenRepository) {}
+
+    async getAll(categoria?: string): Promise<Result<InsumoAlmacenEntity[], AppError>> {
+        const insumos = await this.almacenRepo.findAll(categoria);
+        return ok(insumos);
+    }
+
+    async create(input: InsumoAlmacenInput): Promise<Result<InsumoAlmacenEntity, AppError>> {
+        const error = this.validarInsumo(input);
+        if (error) return err(error);
+
+        const id = await this.almacenRepo.create(input);
+        const insumo = await this.almacenRepo.findById(id);
+        return ok(insumo!);
+    }
+
+    async update(id: number, input: InsumoAlmacenInput): Promise<Result<InsumoAlmacenEntity, AppError>> {
+        if (!Number.isInteger(id)) {
+            return err(new BadRequestError('ID de insumo inválido.'));
+        }
+        const error = this.validarInsumo(input);
+        if (error) return err(error);
+
+        const updated = await this.almacenRepo.update(id, input);
+        if (!updated) {
+            return err(new NotFoundError('Insumo no encontrado.'));
+        }
+        const insumo = await this.almacenRepo.findById(id);
+        return ok(insumo!);
+    }
+
+    async delete(id: number): Promise<Result<{ message: string }, AppError>> {
+        if (!Number.isInteger(id)) {
+            return err(new BadRequestError('ID de insumo inválido.'));
+        }
+        const deleted = await this.almacenRepo.delete(id);
+        if (!deleted) {
+            return err(new NotFoundError('Insumo no encontrado.'));
+        }
+        return ok({ message: 'Insumo eliminado del almacén correctamente.' });
+    }
+
+    async registrarMovimiento(
+        id: number,
+        tipo: TipoMovimientoAlmacen,
+        cantidad: number,
+        motivo?: string
+    ): Promise<Result<InsumoAlmacenEntity, AppError>> {
+        if (!Number.isInteger(id)) {
+            return err(new BadRequestError('ID de insumo inválido.'));
+        }
+        if (!TIPOS_MOVIMIENTO_VALIDOS.includes(tipo)) {
+            return err(new BadRequestError('Tipo de movimiento inválido.'));
+        }
+        const cantNum = Number(cantidad);
+        if (isNaN(cantNum) || cantNum < 0) {
+            return err(new BadRequestError('La cantidad debe ser un número positivo.'));
+        }
+
+        const updated = await this.almacenRepo.registrarMovimiento(id, tipo, cantNum, motivo);
+        if (!updated) {
+            return err(new NotFoundError('Insumo no encontrado.'));
+        }
+        const insumo = await this.almacenRepo.findById(id);
+        return ok(insumo!);
+    }
+
+    private validarInsumo(input: InsumoAlmacenInput): BadRequestError | null {
+        if (!input.nombre || typeof input.nombre !== 'string' || input.nombre.trim().length === 0) {
+            return new BadRequestError('El nombre del insumo es obligatorio.');
+        }
+        if (!CATEGORIAS_VALIDAS.includes(input.categoria)) {
+            return new BadRequestError('La categoría debe ser "frio" o "tiempo".');
+        }
+        return null;
+    }
+}

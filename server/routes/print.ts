@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { verificarToken } from '../middleware/auth';
 import { imprimirTicket, getPrinters, PrintOptions } from '../services/print.service';
-import { configuracionModel } from '../models/configuracion.js';
+import { container } from '@/core/container';
+import { HTTP_STATUS } from '../constants/index.js';
 
 const router = Router();
 
@@ -14,7 +15,7 @@ router.get('/printers', verificarToken, async (_req: Request, res: Response) => 
         const printers = await getPrinters();
         res.json({ ok: true, data: printers });
     } catch (error: any) {
-        res.status(500).json({ ok: false, message: error?.message ?? 'Error al obtener impresoras' });
+        res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ ok: false, message: error?.message ?? 'Error al obtener impresoras' });
     }
 });
 
@@ -28,7 +29,7 @@ router.post('/ticket', verificarToken, async (req: Request, res: Response) => {
         const { ticket, printerName, paperWidth } = req.body;
 
         if (!ticket || !ticket.folio) {
-            res.status(400).json({ ok: false, message: 'Datos del ticket inválidos o incompletos.' });
+            res.status(HTTP_STATUS.BAD_REQUEST).json({ ok: false, message: 'Datos del ticket inválidos o incompletos.' });
             return;
         }
 
@@ -36,13 +37,13 @@ router.post('/ticket', verificarToken, async (req: Request, res: Response) => {
         if (printerName !== undefined) {
             const SAFE_PRINTER_RE = /^[\w\s\-\.()[\]]+$/;
             if (typeof printerName !== 'string' || !SAFE_PRINTER_RE.test(printerName) || printerName.length > 256) {
-                res.status(400).json({ ok: false, message: 'Nombre de impresora inválido o no seguro.' });
+                res.status(HTTP_STATUS.BAD_REQUEST).json({ ok: false, message: 'Nombre de impresora inválido o no seguro.' });
                 return;
             }
         }
 
         // Obtener configuración del restaurante de la base de datos
-        const configuracion = await configuracionModel.get();
+        const configuracion = await container.configuracionRepository.get();
 
         // Agregar configuración al ticket
         const ticketConConfig = {
@@ -64,11 +65,11 @@ router.post('/ticket', verificarToken, async (req: Request, res: Response) => {
         if (result.ok) {
             res.json({ ok: true, message: result.message });
         } else {
-            res.status(500).json({ ok: false, message: result.message });
+            res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ ok: false, message: result.message });
         }
     } catch (error: any) {
         console.error('[PrintRoute] Error:', error);
-        res.status(500).json({ ok: false, message: error?.message ?? 'Error interno al imprimir.' });
+        res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ ok: false, message: error?.message ?? 'Error interno al imprimir.' });
     }
 });
 

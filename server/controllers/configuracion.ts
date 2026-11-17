@@ -1,35 +1,31 @@
-import { Request, Response } from 'express';
-import { configuracionModel } from '../models/configuracion.js';
+import { Request, Response, NextFunction } from 'express';
+import { ConfiguracionService } from '../services/configuracion.service';
+import type { ConfiguracionUpdate } from '../repositories/interfaces/IConfiguracionRepository';
 
-export const getConfiguracion = async (req: Request, res: Response) => {
-    try {
-        const config = await configuracionModel.get();
-        res.json(config);
-    } catch (err) {
-        console.error('Error al obtener configuración:', err);
-        res.status(500).json({ error: 'Error al obtener configuración.' });
-    }
-};
+export class ConfiguracionController {
+    constructor(private readonly configService: ConfiguracionService) {}
 
-export const updateConfiguracion = async (req: Request, res: Response) => {
-    try {
-        const { nombre_comercial, telefono, direccion, horario_atencion } = req.body;
-        
-        const updated = await configuracionModel.update({
-            nombre_comercial,
-            telefono,
-            direccion,
-            horario_atencion
-        });
-
-        if (!updated) {
-            return res.status(400).json({ error: 'No se pudo actualizar la configuración.' });
+    getConfiguracion = async (_req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.configService.get();
+            if (result.isErr()) return next(result.error);
+            res.json(result.value);
+        } catch (err) {
+            next(err);
         }
+    };
 
-        const config = await configuracionModel.get();
-        res.json({ message: 'Configuración actualizada exitosamente.', config });
-    } catch (err) {
-        console.error('Error al actualizar configuración:', err);
-        res.status(500).json({ error: 'Error al actualizar configuración.' });
-    }
-};
+    updateConfiguracion = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { nombre_comercial, telefono, direccion, horario_atencion } = req.body;
+            const data: ConfiguracionUpdate = { nombre_comercial, telefono, direccion, horario_atencion };
+
+            const result = await this.configService.update(data);
+            if (result.isErr()) return next(result.error);
+
+            res.json({ message: 'Configuración actualizada exitosamente.', config: result.value });
+        } catch (err) {
+            next(err);
+        }
+    };
+}

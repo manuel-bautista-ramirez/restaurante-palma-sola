@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { login, register, getMe, listUsers, updateUser, deleteUser, updateMe, updateMyPhoto, logout, getUserPhoto } from '../controllers/auth.js';
+import { container } from '@/core/container';
 import { verificarToken, autorizarRol } from '../middleware/auth.js';
+import { USER_ROLES } from '../constants/index.js';
 
 const router = Router();
+const controller = container.authController;
 
 // Rate limiting para login — máximo 10 intentos por IP en 15 minutos
 const loginLimiter = rateLimit({
@@ -16,17 +18,17 @@ const loginLimiter = rateLimit({
 });
 
 // Públicas
-router.post('/login', loginLimiter, login);
+router.post('/login', loginLimiter, controller.login);
 
 // Protegidas
-router.post('/register', verificarToken, autorizarRol('administrador'), register);
-router.post('/logout', verificarToken, logout);
-router.get('/users', verificarToken, autorizarRol('administrador'), listUsers);
-router.get('/users/:id/foto', verificarToken, getUserPhoto);
-router.patch('/users/:id', verificarToken, autorizarRol('administrador'), updateUser);
-router.delete('/users/:id', verificarToken, autorizarRol('administrador'), deleteUser);
-router.get('/me', verificarToken, getMe);
-router.patch('/me', verificarToken, updateMe);
-router.patch('/me/photo', verificarToken, updateMyPhoto);
+router.post('/register', verificarToken, autorizarRol(USER_ROLES.ADMIN), controller.register);
+router.post('/logout', verificarToken, controller.logout);
+router.get('/users', verificarToken, autorizarRol(USER_ROLES.ADMIN), controller.listUsers);
+router.get('/users/:id/foto', verificarToken, controller.getUserPhoto);
+router.patch('/users/:id', verificarToken, autorizarRol(USER_ROLES.ADMIN), controller.updateUser);
+router.delete('/users/:id', verificarToken, autorizarRol(USER_ROLES.ADMIN), controller.deleteUser);
+router.get('/me', verificarToken, controller.getMe);
+router.patch('/me', verificarToken, controller.updateMe);
+router.patch('/me/photo', verificarToken, controller.updateMyPhoto);
 
 export default router;

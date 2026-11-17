@@ -1,12 +1,14 @@
 import { Router } from 'express';
-import { getAll, getById, getByMesa, generarPrecuenta } from '../controllers/cuentas.js';
 import { verificarToken, autorizarRol } from '../middleware/auth.js';
+import { container } from '@/core/container';
+import { USER_ROLES } from '../constants/index.js';
 
 const router = Router();
+const controller = container.cuentasController;
 
-router.get('/', verificarToken, getAll);
-router.get('/mesa/:mesaId', verificarToken, getByMesa);
-router.get('/:id', verificarToken, getById);
-router.post('/precuenta', verificarToken, autorizarRol('mesero', 'cajero', 'administrador'), generarPrecuenta);
+router.get('/', verificarToken, controller.getAll);
+router.get('/mesa/:mesaId', verificarToken, controller.getByMesa);
+router.get('/:id', verificarToken, controller.getById);
+router.post('/precuenta', verificarToken, autorizarRol(USER_ROLES.WAITER, USER_ROLES.CASHIER, USER_ROLES.ADMIN), controller.generarPrecuenta);
 
 export default router;

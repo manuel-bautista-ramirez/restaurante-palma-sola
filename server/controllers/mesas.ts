@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { MesasService } from '@/services/mesas.service';
+import { HTTP_STATUS } from '../constants/index.js';
 
 export class MesasController {
     constructor(private readonly mesasService: MesasService) {}
@@ -29,7 +30,7 @@ export class MesasController {
             const { numero, zona } = req.body;
             const result = await this.mesasService.create(Number(numero), 4, zona);
             if (result.isErr()) return next(result.error);
-            res.status(201).json({
+            res.status(HTTP_STATUS.CREATED).json({
                 message: 'Mesa creada exitosamente',
                 mesa: result.value
             });
