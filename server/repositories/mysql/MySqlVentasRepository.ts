@@ -95,7 +95,7 @@ export class MySqlVentasRepository implements IVentasRepository {
             ORDER BY c.id DESC
         `;
 
-        const [rows] = await db.query(querySql, params);
+        const rows = await db.query(querySql, params);
 
         if (!rows || rows.length === 0) {
             return {
@@ -113,7 +113,7 @@ export class MySqlVentasRepository implements IVentasRepository {
 
         const cuentaIds = rows.map((r: any) => r.id);
 
-        const [allPagos] = await db.query(`
+        const allPagos = await db.query(`
             SELECT 
                 p.id,
                 p.cuenta_id,
@@ -165,7 +165,7 @@ export class MySqlVentasRepository implements IVentasRepository {
 
         const itemsPorPedido = new Map<number, VentaItemEntity[]>();
         if (allPedidoIds.length > 0) {
-            const [allItems] = await db.query(`
+            const allItems = await db.query(`
                 SELECT 
                     dp.id,
                     dp.pedido_id,
@@ -294,7 +294,7 @@ export class MySqlVentasRepository implements IVentasRepository {
     }
 
     async findVentaById(id: number): Promise<VentaEntity | null> {
-        const [rows] = await db.query(`
+        const rows = await db.query(`
             SELECT 
                 c.id,
                 c.mesa_id,
@@ -322,7 +322,7 @@ export class MySqlVentasRepository implements IVentasRepository {
         if (!rows || rows.length === 0) return null;
         const r = rows[0];
 
-        const [pagos] = await db.query(`
+        const pagos = await db.query(`
             SELECT 
                 p.id,
                 p.cuenta_id,
@@ -353,7 +353,7 @@ export class MySqlVentasRepository implements IVentasRepository {
 
         const items: VentaItemEntity[] = [];
         if (pIds.length > 0) {
-            const [rawItems] = await db.query(`
+            const rawItems = await db.query(`
                 SELECT 
                     dp.id,
                     dp.pedido_id,

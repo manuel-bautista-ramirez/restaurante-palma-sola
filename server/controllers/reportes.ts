@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
 import { SqliteReportesRepository } from '../repositories/sqlite/SqliteReportesRepository';
+import { MySqlReportesRepository } from '../repositories/mysql/MySqlReportesRepository';
+import { isSqlite } from '../config/db';
 
-const reportesRepo = new SqliteReportesRepository();
+const reportesRepo = isSqlite() ? new SqliteReportesRepository() : new MySqlReportesRepository();
 
 export const ventasDelDia = async (req: Request, res: Response) => {
     try {

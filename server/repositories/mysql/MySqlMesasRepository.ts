@@ -3,22 +3,22 @@ import { IMesasRepository, MesaEntity } from '../interfaces/IMesasRepository';
 
 export class MySqlMesasRepository implements IMesasRepository {
     async findAll(): Promise<MesaEntity[]> {
-        const [rows] = await db.query('SELECT * FROM mesas ORDER BY numero ASC');
+        const rows = await db.query('SELECT * FROM mesas ORDER BY numero ASC');
         return rows as MesaEntity[];
     }
 
     async findById(id: number): Promise<MesaEntity | null> {
-        const [rows] = await db.query('SELECT * FROM mesas WHERE id = ?', [id]);
+        const rows = await db.query('SELECT * FROM mesas WHERE id = ?', [id]);
         return rows.length > 0 ? (rows[0] as MesaEntity) : null;
     }
 
     async findByNumero(numero: number): Promise<MesaEntity | null> {
-        const [rows] = await db.query('SELECT * FROM mesas WHERE numero = ?', [numero]);
+        const rows = await db.query('SELECT * FROM mesas WHERE numero = ?', [numero]);
         return rows.length > 0 ? (rows[0] as MesaEntity) : null;
     }
 
     async create(numero: number, capacidad: number, zona?: string): Promise<number> {
-        const [result] = await db.query(
+        const result = await db.query(
             'INSERT INTO mesas (numero, capacidad, zona, estado) VALUES (?, ?, ?, ?)',
             [numero, capacidad, zona || null, 'disponible']
         );
@@ -45,7 +45,7 @@ export class MySqlMesasRepository implements IMesasRepository {
         if (updates.length === 0) return false;
 
         values.push(id);
-        const [result] = await db.query(
+        const result = await db.query(
             `UPDATE mesas SET ${updates.join(', ')} WHERE id = ?`,
             values
         );
@@ -62,7 +62,7 @@ export class MySqlMesasRepository implements IMesasRepository {
         }
         
         values.push(id);
-        const [result] = await db.query(
+        const result = await db.query(
             `UPDATE mesas SET ${updates.join(', ')} WHERE id = ?`,
             values
         );
@@ -70,7 +70,7 @@ export class MySqlMesasRepository implements IMesasRepository {
     }
 
     async delete(id: number): Promise<boolean> {
-        const [result] = await db.query('DELETE FROM mesas WHERE id = ?', [id]);
+        const result = await db.query('DELETE FROM mesas WHERE id = ?', [id]);
         return result.affectedRows > 0;
     }
 }

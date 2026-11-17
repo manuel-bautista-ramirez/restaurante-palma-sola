@@ -1,91 +1,102 @@
-# Configuración de Base de Datos MySQL
+# Base de Datos — Restaurante La Palma Sola
 
-## Instrucciones de Instalación
+El sistema soporta dos motores, seleccionados por la variable `DB_CLIENT` en `.env`:
 
-### 1. Instalar MySQL
-Asegúrate de tener MySQL instalado en tu sistema:
-- Windows: Descargar desde https://dev.mysql.com/downloads/mysql/
-- macOS: `brew install mysql`
-- Linux: `sudo apt-get install mysql-server`
+| Motor | Cuándo se usa | Archivo de datos |
+|---|---|---|
+| **SQLite** (default en desarrollo) | `DB_CLIENT=sqlite` o sin definir fuera de producción | `server/database/dev_palma_sola.sqlite` |
+| **MySQL/MariaDB** | `DB_CLIENT=mysql` o `NODE_ENV=production` | Servidor MySQL externo |
 
-### 2. Iniciar el servicio MySQL
+Ambos motores comparten el mismo contrato (`SqliteAdapter` / `MysqlAdapter`), así que
+modelos, servicios, controladores y respaldos funcionan igual en los dos.
+
+---
+
+## SQLite (desarrollo)
+
+No requiere instalación. El esquema se crea solo al arrancar
+(`initSqliteSchema` en `sqliteSchema.ts`) y el seeder corre únicamente si la
+base está vacía.
+
+Para usar un archivo distinto: `SQLITE_FILE=/ruta/al/archivo.sqlite`
+
+---
+
+## Migrar a MySQL
+
+### 1. Instalar y arrancar MySQL/MariaDB
+
 ```bash
-# Windows
-net start MySQL
+# Windows (servicio)
+net start MySQL80        # o el nombre de tu servicio
 
-# macOS
-brew services start mysql
-
-# Linux
-sudo systemctl start mysql
+# Verificar puerto (el .env usa 3307; ajústalo si tu MySQL usa otro)
+mysql -u root -p -P 3307
 ```
 
-### 3. Crear la base de datos
+### 2. Crear la base de datos y tablas
+
 ```bash
-# Iniciar sesión en MySQL
-mysql -u root -p
-
-# Ejecutar el script de creación
-source ruta/a/server/database/schema.sql
+mysql -u root -p -P 3307 < database/init.sql
 ```
 
-O desde la línea de comandos:
+`database/init.sql` crea la BD `restaurante_palma_sola` y las 14 tablas
+con el esquema actual (incluye `foto_url`, `insumos_almacen`,
+`configuracion_restaurante`, estados `en_entrega`/`pendiente_confirmacion`, etc.).
+
+### 3. Sembrar datos iniciales (opcional)
+
 ```bash
-mysql -u root -p < server/database/schema.sql
+cd server
+npm run seed
 ```
 
-### 4. Configurar el usuario administrador
-El esquema incluye un usuario admin por defecto con la contraseña hash generada.
+Crea 6 usuarios (password: `palmasola123`), 10 mesas, 6 categorías y 18 productos.
+**Ojo:** el seeder borra el contenido de las tablas antes de insertar —
+úsalo solo en una base vacía o cuando quieras resetear.
 
-Para cambiar la contraseña:
-```bash
-cd server/database
-node setup_admin.js tu_nueva_contraseña
-```
+### 4. Activar MySQL en `.env`
 
-Luego ejecuta el SQL generado en tu base de datos MySQL.
-
-### 5. Verificar la conexión
-El servidor debería conectarse automáticamente si el archivo `.env` tiene las credenciales correctas:
-```
+```env
+DB_CLIENT=mysql
 DB_HOST=localhost
-DB_PORT=3306
+DB_PORT=3307
 DB_USER=root
-DB_PASSWORD=tu_contraseña
+DB_PASSWORD=tu_password
 DB_NAME=restaurante_palma_sola
 ```
 
-## Estructura de la Base de Datos
+### 5. Reiniciar el servidor
 
-### Tablas Principales:
-- **usuarios**: Usuarios del sistema (admin, meseros, cajeros, etc.)
-- **mesas**: Mesas del restaurante
-- **categorias**: Categorías de productos
-- **productos**: Productos del menú
-- **inventario**: Control de stock
-- **movimientos_inventario**: Historial de movimientos de inventario
-- **pedidos**: Pedidos de clientes
-- **detalle_pedido**: Items de cada pedido
-- **cuentas**: Cuentas por mesa
-- **pagos**: Registro de pagos
+```bash
+npm run dev
+```
 
-## Datos Iniciales
-El esquema incluye:
-- 5 categorías de productos
-- 10 mesas con diferentes capacidades
-- 1 usuario administrador (usuario: admin)
+Deberías ver: `✅ Conexión a MySQL establecida correctamente`
+
+---
+
+## Respaldos
+
+Los respaldos JSON (Admin → Respaldos) funcionan en ambos motores.
+El campo `engine` del respaldo indica con qué motor fue creado;
+al restaurar, las tablas se filtran por las columnas existentes en el motor actual.
+
+## Migrar datos existentes de SQLite → MySQL
+
+1. Con SQLite activo, crea un respaldo desde Admin → Respaldos (o `POST /api/admin/backups`).
+2. Activa `DB_CLIENT=mysql` y crea el esquema (`init.sql`).
+3. Restaura el respaldo desde Admin → Respaldos.
+   - Nota: el respaldo guarda los `id` originales, así que las relaciones se conservan.
+
+## Estructura de tablas
+
+`usuarios`, `mesas`, `categorias`, `productos`, `inventario`,
+`movimientos_inventario`, `insumos_almacen`, `movimientos_almacen`,
+`pedidos`, `detalle_pedido`, `cuentas`, `pagos`, `configuracion_restaurante`.
 
 ## Troubleshooting
 
-### Error de conexión
-Verifica que:
-1. MySQL esté corriendo
-2. Las credenciales en `.env` sean correctas
-3. La base de datos `restaurante_palma_sola` exista
-
-### Permisos de usuario
-Si usas un usuario diferente de root, asegúrate de que tenga permisos:
-```sql
-GRANT ALL PRIVILEGES ON restaurante_palma_sola.* TO 'tu_usuario'@'localhost';
-FLUSH PRIVILEGES;
-```
+- **Error de conexión**: verifica que MySQL esté corriendo, las credenciales
+  del `.env` y que `DB_CLIENT=mysql` esté definido.
+- **Permisos**: `GRANT ALL PRIVILEGES ON restaurante_palma_sola.* TO 'usuario'@'localhost'; FLUSH PRIVILEGES;`

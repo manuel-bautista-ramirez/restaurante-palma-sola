@@ -15,6 +15,13 @@ interface AuthState {
 
 // La sesión vive en una cookie httpOnly del servidor; aquí solo se guarda
 // el perfil del usuario para la UI. La validez real la verifica el backend.
+// foto_url (blob base64) NO se persiste en localStorage: se hidrata en memoria
+// desde GET /auth/me para no inflar el almacenamiento ni cargarlo en cada arranque.
+const persistUser = (user: UserInfo) => {
+  const { foto_url: _foto, ...rest } = user;
+  localStorage.setItem('user', JSON.stringify(rest));
+};
+
 const getStoredAuth = () => {
   try {
     const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
@@ -44,13 +51,13 @@ export const useAuthStore = create<AuthState>((set) => ({
   isInitialized: initial.isInitialized,
 
   setAuth: (user) => {
-    localStorage.setItem('user', JSON.stringify(user));
+    persistUser(user);
     socketService.connect(user.rol, user.id);
     set({ user, isAuthenticated: true, isInitialized: true });
   },
 
   updateCurrentUser: (user) => {
-    localStorage.setItem('user', JSON.stringify(user));
+    persistUser(user);
     set({ user });
   },
 
@@ -58,7 +65,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set((state) => {
       if (state.user) {
         const updatedUser = { ...state.user, foto_url: fotoUrl };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        persistUser(updatedUser);
         return { user: updatedUser };
       }
       return state;
@@ -83,14 +90,27 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 }));
 
+// Hidratación única por sesión: recupera el perfil completo (incl. foto_url)
+// y valida que la cookie de sesión siga vigente. Si el servidor responde 401,
+// handleApiError ya redirige a /login; errores de red se ignoran para no
+// cerrar sesión por una caída temporal del servidor.
+if (typeof window !== 'undefined' && initial.isAuthenticated) {
+  api.getMe()
+    .then(({ user }) => {
+      useAuthStore.getState().updateCurrentUser(user);
+    })
+    .catch(() => {
+      // Sesión inválida (401) ya es manejada por handleApiError; el resto se ignora
+    });
+}
+
 // Escuchar actualización de foto en tiempo real (fuera del store para que se registre una vez)
-socketService.on('usuario_foto_actualizada', (data: { userId: number; fotoUrl: string }) => {
-  useAuthStore.setState((state) => {
-    if (state.user && state.user.id === data.userId) {
-      const updatedUser = { ...state.user, foto_url: data.fotoUrl };
-      localStorage.setItem('user', JSON.stringify(updatedUser));
-      return { user: updatedUser };
-    }
-    return state;
-  });
+socketService.on('usuario_foto_actualizada', (data: { userId: number }) => {
+  const state = useAuthStore.getState();
+  if (state.user && state.user.id === data.userId) {
+    // Recargar el perfil para obtener la nueva foto sin persistir el blob
+    api.getMe()
+      .then(({ user }) => useAuthStore.getState().updateCurrentUser(user))
+      .catch(() => {});
+  }
 });

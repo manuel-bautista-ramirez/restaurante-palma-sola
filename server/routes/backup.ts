@@ -20,10 +20,6 @@ import {
  */
 const router = Router();
 
-router.use(verificarToken, autorizarRol('administrador'));
-// Límite específico para backups: 100MB (reducido de 200MB)
-router.use(express.json({ limit: process.env.BACKUP_MAX_SIZE || '100mb' }));
-
 const handle =
   (fn: (req: Request, res: Response) => Promise<unknown> | unknown) =>
   async (req: Request, res: Response) => {
@@ -35,6 +31,47 @@ const handle =
       res.status(status).json({ message: err?.message || 'Error al procesar el respaldo' });
     }
   };
+
+router.use(verificarToken, autorizarRol('administrador'));
+
+// Rutas de respaldo por archivo: el cuerpo llega crudo y el servidor lo parsea
+// una sola vez. Así el navegador no necesita cargar ni serializar el JSON completo.
+const rawBodyParser = express.raw({ limit: process.env.BACKUP_MAX_SIZE || '100mb', type: () => true });
+
+const parseRawBackup = (req: Request): unknown => {
+  try {
+    return JSON.parse(req.body.toString('utf8'));
+  } catch {
+    throw new BackupError('El archivo está dañado o no es JSON válido.', 400);
+  }
+};
+
+// POST /api/admin/backups/preview-file — valida y resume un respaldo subido como cuerpo crudo
+router.post(
+  '/preview-file',
+  rawBodyParser,
+  handle((req, res) => {
+    const doc = parseRawBackup(req);
+    validateBackup(doc);
+    res.json(summarize(doc));
+  })
+);
+
+// POST /api/admin/backups/restore-file — restaura desde un respaldo subido como cuerpo crudo
+router.post(
+  '/restore-file',
+  rawBodyParser,
+  handle(async (req, res) => {
+    const doc = parseRawBackup(req);
+    validateBackup(doc);
+    const safety = await saveBackupToDisk('antes-de-restaurar', 'Automático antes de restaurar');
+    const result = await restoreBackupDocument(doc);
+    res.json({ message: 'Respaldo restaurado correctamente.', safetyBackup: safety.file, ...result });
+  })
+);
+
+// Límite específico para backups: 100MB (reducido de 200MB)
+router.use(express.json({ limit: process.env.BACKUP_MAX_SIZE || '100mb' }));
 
 // GET /api/admin/backups — lista de respaldos guardados en el servidor
 router.get('/', handle((_req, res) => res.json(listStoredBackups())));

@@ -41,7 +41,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         }
         query += ' ORDER BY p.fecha_creacion DESC';
 
-        const [pedidos] = await db.query(query, params);
+        const pedidos = await db.query(query, params);
 
         if (pedidos.length === 0) {
             return [];
@@ -62,7 +62,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             itemParams.push(area);
         }
 
-        const [items] = await db.query(itemsQuery, itemParams);
+        const items = await db.query(itemsQuery, itemParams);
 
         const itemsByPedidoId = new Map<number, any[]>();
         for (const item of items) {
@@ -80,7 +80,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
     }
 
     async findById(id: number): Promise<PedidoEntity | null> {
-        const [rows] = await db.query(`
+        const rows = await db.query(`
             SELECT p.*, m.numero AS mesa_numero, m.zona AS mesa_zona, u.nombre AS mesero_nombre,
                 c.mesero_id AS mesa_mesero_id, responsable.nombre AS mesa_mesero_nombre, c.estado AS cuenta_estado
             FROM pedidos p
@@ -95,7 +95,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
         const pedido = rows[0] as PedidoEntity;
 
-        const [items] = await db.query(`
+        const items = await db.query(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo, pr.area
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
@@ -117,14 +117,14 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         try {
             await conn.beginTransaction();
 
-            const [pedidoResult] = await conn.query(
+            const pedidoResult = await conn.query(
                 'INSERT INTO pedidos (mesa_id, mesero_id, estado) VALUES (?, ?, ?)',
                 [mesa_id, mesero_id, 'pendiente']
             );
             pedidoId = pedidoResult.insertId;
 
             for (const item of items) {
-                const [prodRows] = await conn.query(
+                const prodRows = await conn.query(
                     'SELECT id, nombre, precio, disponible FROM productos WHERE id = ?',
                     [item.producto_id]
                 );
@@ -148,14 +148,14 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             await conn.query("UPDATE mesas SET estado = 'ocupada' WHERE id = ?", [mesa_id]);
 
             // Sincronizar o crear cuenta abierta automáticamente para este pedido
-            const [itemSumRows] = await conn.query(
+            const itemSumRows = await conn.query(
                 'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
                 [pedidoId]
             );
             const subtotal = Number((itemSumRows as any[])[0]?.subtotal || 0);
 
             // Verificar si la mesa ya tiene una cuenta abierta
-            const [existingCuentas] = await conn.query(
+            const existingCuentas = await conn.query(
                 "SELECT id, subtotal, descuento, pedido_ids FROM cuentas WHERE mesa_id = ? AND estado != 'pagada' ORDER BY id ASC",
                 [mesa_id]
             );
@@ -168,7 +168,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                     pedidoIds.push(pedidoId);
                 }
 
-                const [allItems] = await conn.query(
+                const allItems = await conn.query(
                     'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
                     [pedidoIds]
                 );
@@ -214,7 +214,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         else if (estado === 'servido') timestampField = ', fecha_servido = NOW()';
         else if (estado === 'listo') timestampField = ', fecha_listo = NOW()';
 
-        const [result] = await db.query(
+        const result = await db.query(
             `UPDATE detalle_pedido SET estado_item = ?${timestampField} WHERE id = ? AND pedido_id = ?`,
             [estado, itemId, pedidoId]
         );
@@ -224,20 +224,20 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         // Si se empieza a preparar un ítem, pasar pedido a 'en_preparacion' y mesa a 'en_proceso' (Preparando)
         if (estado === 'en_preparacion') {
             await db.query("UPDATE pedidos SET estado = 'en_preparacion' WHERE id = ? AND estado = 'pendiente'", [pedidoId]);
-            const [pedRows] = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
+            const pedRows = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
                 await db.query("UPDATE mesas SET estado = 'en_proceso' WHERE id = ? AND estado IN ('ocupada', 'esperando_pago', 'servido')", [pedRows[0].mesa_id]);
             }
         }
 
         // Items que aún no están listos para el mesero (pendiente o en preparación)
-        const [pendientesPreparacion] = await db.query(
+        const pendientesPreparacion = await db.query(
             "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item IN ('pendiente', 'en_preparacion', 'servido')",
             [pedidoId]
         );
 
         // Items que ya fueron entregados a la mesa
-        const [noEntregados] = await db.query(
+        const noEntregados = await db.query(
             "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado')",
             [pedidoId]
         );
@@ -245,7 +245,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         if (noEntregados[0].total === 0) {
             // Todos los platillos fueron entregados a la mesa -> esperando pago
             await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
-            const [pedRows] = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
+            const pedRows = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
                 await db.query("UPDATE mesas SET estado = 'esperando_pago' WHERE id = ?", [pedRows[0].mesa_id]);
             }
@@ -259,7 +259,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
 
     async marcarEntregado(pedidoId: number, itemId: number): Promise<boolean> {
         // Permite la transición listo / en_entrega → entregado
-        const [result] = await db.query(
+        const result = await db.query(
             "UPDATE detalle_pedido SET estado_item = 'entregado' WHERE id = ? AND pedido_id = ? AND estado_item IN ('listo', 'en_entrega')",
             [itemId, pedidoId]
         );
@@ -267,14 +267,14 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         if (result.affectedRows === 0) return false;
 
         // Si todos los ítems están entregados, marcar pedido/mesa como esperando_pago
-        const [noEntregados] = await db.query(
+        const noEntregados = await db.query(
             "SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ? AND estado_item NOT IN ('entregado')",
             [pedidoId]
         );
 
         if (noEntregados[0].total === 0) {
             await db.query("UPDATE pedidos SET estado = 'servido' WHERE id = ?", [pedidoId]);
-            const [pedRows] = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
+            const pedRows = await db.query('SELECT mesa_id FROM pedidos WHERE id = ?', [pedidoId]);
             if (pedRows.length > 0) {
                 await db.query("UPDATE mesas SET estado = 'esperando_pago' WHERE id = ?", [pedRows[0].mesa_id]);
             }
@@ -284,7 +284,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
     }
 
     async eliminarItem(pedidoId: number, itemId: number): Promise<{ success: boolean; pedidoCancelado: boolean; mesa_id: number; liberarMesa: boolean }> {
-        const [itemRows] = await db.query('SELECT * FROM detalle_pedido WHERE id = ? AND pedido_id = ?', [itemId, pedidoId]);
+        const itemRows = await db.query('SELECT * FROM detalle_pedido WHERE id = ? AND pedido_id = ?', [itemId, pedidoId]);
         const itemsList = itemRows as any[];
         if (!itemsList || itemsList.length === 0) {
             throw new NotFoundError(`El ítem #${itemId} no existe en el pedido #${pedidoId}.`);
@@ -295,7 +295,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             throw new BadRequestError(`No se puede eliminar el producto porque ya se encuentra en estado '${item.estado_item}' (solo se puede eliminar antes de iniciar su preparación).`);
         }
 
-        const [pedRows] = await db.query('SELECT * FROM pedidos WHERE id = ?', [pedidoId]);
+        const pedRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [pedidoId]);
         const pedidosList = pedRows as any[];
         if (!pedidosList || pedidosList.length === 0) {
             throw new NotFoundError(`El pedido #${pedidoId} no existe.`);
@@ -306,7 +306,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         await db.query('DELETE FROM detalle_pedido WHERE id = ?', [itemId]);
 
         // Verificar cuántos ítems quedan en este pedido
-        const [restantes] = await db.query(
+        const restantes = await db.query(
             'SELECT COUNT(*) AS total FROM detalle_pedido WHERE pedido_id = ?',
             [pedidoId]
         );
@@ -319,7 +319,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         }
 
         // Recalcular cuentas abiertas de la mesa
-        const [cuentasAbiertas] = await db.query(
+        const cuentasAbiertas = await db.query(
             "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
             [pedido.mesa_id]
         );
@@ -334,7 +334,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                 continue;
             }
 
-            const [activePedidos] = await db.query(
+            const activePedidos = await db.query(
                 'SELECT id FROM pedidos WHERE id IN (?) AND estado != \'cancelado\'',
                 [rawIds.map(Number)]
             );
@@ -343,7 +343,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             if (validIds.length === 0) {
                 await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
             } else {
-                const [itemSums] = await db.query(
+                const itemSums = await db.query(
                     'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
                     [validIds]
                 );
@@ -357,7 +357,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         }
 
         // Verificar si quedan otros pedidos activos en la mesa
-        const [otrosPedidos] = await db.query(
+        const otrosPedidos = await db.query(
             "SELECT id FROM pedidos WHERE mesa_id = ? AND estado != 'cancelado'",
             [pedido.mesa_id]
         );
@@ -377,7 +377,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         cantidad?: number,
         observaciones?: string | null
     ): Promise<{ success: boolean; mesa_id: number; item: DetallePedidoEntity; itemAnteriorNombre: string }> {
-        const [itemRows] = await db.query(
+        const itemRows = await db.query(
             `SELECT dp.*, pr.nombre AS producto_nombre
              FROM detalle_pedido dp
              JOIN productos pr ON dp.producto_id = pr.id
@@ -394,7 +394,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             throw new BadRequestError(`No se puede cambiar el platillo porque ya se encuentra en estado '${item.estado_item}' (solo se puede cambiar antes de iniciar su preparación).`);
         }
 
-        const [prodRows] = await db.query('SELECT * FROM productos WHERE id = ?', [nuevoProductoId]);
+        const prodRows = await db.query('SELECT * FROM productos WHERE id = ?', [nuevoProductoId]);
         const prodRowsArr = prodRows as any[];
         if (!prodRowsArr || prodRowsArr.length === 0) {
             throw new NotFoundError(`El producto con ID ${nuevoProductoId} no existe.`);
@@ -404,7 +404,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             throw new BadRequestError(`El platillo "${nuevoProd.nombre}" no está disponible.`);
         }
 
-        const [pedRows] = await db.query('SELECT * FROM pedidos WHERE id = ?', [pedidoId]);
+        const pedRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [pedidoId]);
         const pedRowsArr = pedRows as any[];
         if (!pedRowsArr || pedRowsArr.length === 0) {
             throw new NotFoundError(`El pedido #${pedidoId} no existe.`);
@@ -423,7 +423,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         );
 
         // Recalcular cuentas abiertas de la mesa
-        const [cuentasAbiertas] = await db.query(
+        const cuentasAbiertas = await db.query(
             "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
             [pedido.mesa_id]
         );
@@ -434,13 +434,13 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                 : (c.pedido_id ? [c.pedido_id.toString()] : []);
 
             if (rawIds.length > 0) {
-                const [activePedidos] = await db.query(
+                const activePedidos = await db.query(
                     'SELECT id FROM pedidos WHERE id IN (?) AND estado != \'cancelado\'',
                     [rawIds.map(Number)]
                 );
                 const validIds = (activePedidos as any[]).map((p: any) => p.id);
                 if (validIds.length > 0) {
-                    const [itemSums] = await db.query(
+                    const itemSums = await db.query(
                         'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
                         [validIds]
                     );
@@ -474,7 +474,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
     }
 
     async cancelar(id: number): Promise<{ success: boolean; mesa_id: number; liberarMesa: boolean }> {
-        const [pedidoRows] = await db.query('SELECT * FROM pedidos WHERE id = ?', [id]);
+        const pedidoRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [id]);
         if (pedidoRows.length === 0) {
             throw new NotFoundError(`El pedido #${id} no existe.`);
         }
@@ -485,7 +485,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         }
 
         // Verificar si la cuenta asociada ya fue pagada
-        const [cuentasPagadas] = await db.query(
+        const cuentasPagadas = await db.query(
             "SELECT id FROM cuentas WHERE (pedido_id = ? OR CONCAT(',', COALESCE(pedido_ids, ''), ',') LIKE CONCAT('%,', ?, ',%')) AND estado = 'pagada'",
             [id, id.toString()]
         );
@@ -496,7 +496,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
         await db.query("UPDATE pedidos SET estado = 'cancelado' WHERE id = ?", [id]);
 
         // Limpiar o actualizar cuentas abiertas de esta mesa
-        const [cuentasAbiertas] = await db.query(
+        const cuentasAbiertas = await db.query(
             "SELECT * FROM cuentas WHERE mesa_id = ? AND estado != 'pagada'",
             [pedido.mesa_id]
         );
@@ -507,7 +507,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
                 if (ids.length === 0) {
                     await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
                 } else {
-                    const [items] = await db.query(
+                    const items = await db.query(
                         "SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)",
                         [ids.map(Number)]
                     );
@@ -523,7 +523,7 @@ export class MySqlPedidosRepository implements IPedidosRepository {
             }
         }
 
-        const [otrosPedidos] = await db.query(
+        const otrosPedidos = await db.query(
             "SELECT id FROM pedidos WHERE mesa_id = ? AND estado != 'cancelado' AND id != ?",
             [pedido.mesa_id, id]
         );

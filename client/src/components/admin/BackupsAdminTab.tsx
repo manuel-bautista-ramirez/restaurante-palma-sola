@@ -28,7 +28,7 @@ const formatDate = (iso: string) =>
   new Date(iso).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
 type PendingRestore =
-  | { kind: 'file'; name: string; data: unknown; preview: BackupPreview }
+  | { kind: 'file'; name: string; file: File; preview: BackupPreview }
   | { kind: 'stored'; info: BackupFileInfo };
 
 export default function BackupsAdminTab() {
@@ -113,16 +113,10 @@ export default function BackupsAdminTab() {
     }
     setBusy('preview');
     try {
-      const text = await file.text();
-      let data: unknown;
-      try {
-        data = JSON.parse(text);
-      } catch {
-        throw new Error('El archivo está dañado o no es JSON válido.');
-      }
-      const preview = await api.previewBackup(data);
+      // El servidor recibe y parsea el archivo: el navegador no lo carga en memoria
+      const preview = await api.previewBackupFile(file);
       setConfirmText('');
-      setPending({ kind: 'file', name: file.name, data, preview });
+      setPending({ kind: 'file', name: file.name, file, preview });
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Archivo inválido', true);
     } finally {
@@ -137,7 +131,7 @@ export default function BackupsAdminTab() {
     try {
       const result =
         pending.kind === 'file'
-          ? await api.importBackup(pending.data)
+          ? await api.importBackupFile(pending.file)
           : await api.restoreStoredBackup(pending.info.file);
       setPending(null);
       flash(
@@ -391,7 +385,7 @@ export default function BackupsAdminTab() {
                 <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
                   <Icon icon="solar:danger-triangle-bold" className="text-xl" />
                 </div>
-                <div>
+                <div>+
                   <h3 className="text-base font-black">Restaurar respaldo</h3>
                   <p className="text-xs text-slate-400">
                     Se reemplazará <strong className="text-amber-300">toda la información actual</strong> (pedidos, ventas, menú, usuarios…) por la del respaldo.

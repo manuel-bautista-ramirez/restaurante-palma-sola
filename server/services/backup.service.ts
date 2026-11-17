@@ -63,7 +63,7 @@ async function listTables(): Promise<string[]> {
       .all() as { name: string }[];
     return rows.map((r) => r.name);
   }
-  const [rows] = await (db as any).query(
+  const rows = await (db as any).query(
     "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME"
   );
   return (rows as { name: string }[]).map((r) => r.name);
@@ -74,7 +74,7 @@ async function listColumns(table: string): Promise<string[]> {
     const rows = (db as any).db.prepare(`PRAGMA table_info(${quoteIdent(table)})`).all() as { name: string }[];
     return rows.map((r) => r.name);
   }
-  const [rows] = await (db as any).query(
+  const rows = await (db as any).query(
     'SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION',
     [table]
   );
@@ -99,7 +99,7 @@ export async function createBackupDocument(label?: string): Promise<BackupDocume
     })();
   } else {
     for (const t of tables) {
-      const [rows] = await (db as any).query(`SELECT * FROM ${quoteIdent(t)}`);
+      const rows = await (db as any).query(`SELECT * FROM ${quoteIdent(t)}`);
       data[t] = rows as Record<string, unknown>[];
     }
   }

@@ -106,7 +106,12 @@ app.use(cors({
     credentials: true, // Habilitar cookies para httpOnly
 }));
 
-// Respaldos: se monta antes del parser global para admitir archivos grandes
+// Cookie parser antes de las rutas: verificarToken depende de req.cookies.
+// No consume el body, así que puede ir antes de express.json sin problema.
+app.use(cookieParser());
+
+// Respaldos: se monta antes del parser JSON global porque tiene su propio
+// límite de body (100MB) dentro de su router.
 app.use('/api/admin/backups', backupRoutes);
 
 // Límites de payload reducidos para prevenir DoS
@@ -114,9 +119,6 @@ app.use('/api/admin/backups', backupRoutes);
 // Para archivos grandes (backups): rutas específicas tienen sus propios límites
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-
-// Cookie parser para httpOnly cookies
-app.use(cookieParser());
 
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 

@@ -8,7 +8,7 @@ import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
 
 export class MySqlInventarioRepository implements IInventarioRepository {
     async findAll(): Promise<InventarioEntity[]> {
-        const [rows] = await db.query(`
+        const rows = await db.query(`
             SELECT i.*, p.nombre AS producto_nombre, p.codigo, p.precio, p.area,
                    c.nombre AS categoria_nombre,
                    CASE
@@ -25,7 +25,7 @@ export class MySqlInventarioRepository implements IInventarioRepository {
     }
 
     async findByProductoId(productoId: number): Promise<InventarioEntity | null> {
-        const [rows] = await db.query(`
+        const rows = await db.query(`
             SELECT i.*, p.nombre AS producto_nombre, p.codigo, p.precio, p.area,
                    c.nombre AS categoria_nombre,
                    CASE
@@ -48,16 +48,16 @@ export class MySqlInventarioRepository implements IInventarioRepository {
         try {
             await conn.beginTransaction();
 
-            const [result] = await conn.query(
+            const result = await conn.query(
                 'UPDATE inventario SET existencia_actual = existencia_actual + ?, ultima_actualizacion = NOW() WHERE producto_id = ?',
                 [cantidad, productoId]
-            ) as any[];
+            ) as any;
 
             if (result.affectedRows === 0) {
                 throw new NotFoundError('Producto no encontrado en inventario.');
             }
 
-            const [inv] = await conn.query(
+            const inv = await conn.query(
                 'SELECT id FROM inventario WHERE producto_id = ?',
                 [productoId]
             ) as any[];
@@ -97,7 +97,7 @@ export class MySqlInventarioRepository implements IInventarioRepository {
                 );
             }
 
-            const [inv] = await conn.query(
+            const inv = await conn.query(
                 'SELECT id FROM inventario WHERE producto_id = ?',
                 [productoId]
             ) as any[];
@@ -119,7 +119,7 @@ export class MySqlInventarioRepository implements IInventarioRepository {
     }
 
     async getMovimientos(): Promise<MovimientoInventarioEntity[]> {
-        const [rows] = await db.query(`
+        const rows = await db.query(`
             SELECT mi.id, mi.inventario_id, NULL AS insumo_id, 'menu' AS origen,
                    mi.tipo_movimiento, mi.cantidad, 'unidades' AS unidad_medida, mi.motivo, mi.fecha,
                    i.producto_id, p.nombre AS producto_nombre, p.codigo
@@ -148,7 +148,7 @@ export class MySqlInventarioRepository implements IInventarioRepository {
             await conn.beginTransaction();
 
             // Verificar si el producto controla inventario
-            const [prod] = await conn.query(
+            const prod = await conn.query(
                 'SELECT controla_inventario FROM productos WHERE id = ?',
                 [productoId]
             ) as any[];
@@ -159,16 +159,16 @@ export class MySqlInventarioRepository implements IInventarioRepository {
 
             // Solo reducir inventario si controla_inventario = 1
             if (prod[0].controla_inventario === 1) {
-                const [result] = await conn.query(
+                const result = await conn.query(
                     'UPDATE inventario SET existencia_actual = GREATEST(0, existencia_actual - ?), ultima_actualizacion = NOW() WHERE producto_id = ?',
                     [cantidad, productoId]
-                ) as any[];
+                ) as any;
 
                 if (result.affectedRows === 0) {
                     throw new NotFoundError('Producto no encontrado en inventario.');
                 }
 
-                const [inv] = await conn.query(
+                const inv = await conn.query(
                     'SELECT id, existencia_actual FROM inventario WHERE producto_id = ?',
                     [productoId]
                 ) as any[];

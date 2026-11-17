@@ -44,6 +44,7 @@ function AdminPageContent() {
   const [newUser, setNewUser] = useState({ nombre: '', usuario: '', password: '', rol: 'mesero' as UserInfo['rol'] });
   const [creatingUser, setCreatingUser] = useState(false);
   const [restaurant, setRestaurant] = useState({ nombre: 'Restaurante La Palma Sola', telefono: '', direccion: '', horario: '10:00 - 22:00' });
+  const [photoVersion, setPhotoVersion] = useState(0);
 
   const loadUsers = async () => {
     try {
@@ -84,13 +85,12 @@ function AdminPageContent() {
     };
     void loadConfiguracion();
 
-    // Escuchar actualización de foto de perfil en tiempo real
-    const handleFotoActualizada = (data: { userId: number; fotoUrl: string }) => {
-      setUsers((prevUsers) =>
-        prevUsers.map((user) =>
-          user.id === data.userId ? { ...user, foto_url: data.fotoUrl } : user
-        )
-      );
+    // Escuchar actualización de foto de perfil en tiempo real.
+    // El evento ya no trae el blob: se recargan los usuarios y se fuerza
+    // la recarga de las imágenes con un nuevo cache-buster.
+    const handleFotoActualizada = (_data: { userId: number }) => {
+      setPhotoVersion((v) => v + 1);
+      void loadUsers();
     };
 
     socketService.on('usuario_foto_actualizada', handleFotoActualizada);
@@ -321,8 +321,8 @@ function AdminPageContent() {
                           <td className="px-2 py-1.5">
                             <div className="flex items-center gap-2">
                               <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0 overflow-hidden">
-                                {user.foto_url ? (
-                                  <img src={user.foto_url} alt={user.nombre} className="w-full h-full object-cover" />
+                                {user.tiene_foto ? (
+                                  <img src={`${api.userPhotoUrl(user.id)}?v=${photoVersion}`} alt={user.nombre} className="w-full h-full object-cover" />
                                 ) : (
                                   <Icon icon="solar:user-bold" className="text-slate-300 text-sm" />
                                 )}
@@ -391,8 +391,8 @@ function AdminPageContent() {
                       <div className="flex items-start justify-between gap-2 mb-1">
                         <div className="flex items-center gap-1.5">
                           <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0 overflow-hidden">
-                            {user.foto_url ? (
-                              <img src={user.foto_url} alt={user.nombre} className="w-full h-full object-cover" />
+                            {user.tiene_foto ? (
+                              <img src={`${api.userPhotoUrl(user.id)}?v=${photoVersion}`} alt={user.nombre} className="w-full h-full object-cover" />
                             ) : (
                               <Icon icon="solar:user-bold" className="text-slate-300 text-sm" />
                             )}

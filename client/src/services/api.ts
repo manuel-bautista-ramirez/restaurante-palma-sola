@@ -38,6 +38,7 @@ export interface LoginResponse {
 
 export interface AdminUser extends UserInfo {
   activo: boolean;
+  tiene_foto?: boolean;
   fecha_creacion: string;
 }
 
@@ -408,6 +409,20 @@ export const api = {
     return data;
   },
 
+  async getMe(): Promise<{ user: UserInfo }> {
+    const response = await apiFetch(`${API_URL}/auth/me`, {
+      headers: this.getAuthHeaders(),
+    });
+    const data = await response.json();
+    if (!response.ok) handleApiError(response, data, 'Error al cargar perfil');
+    return data;
+  },
+
+  /** URL bajo demanda para la foto de perfil (el blob no viaja en las listas de usuarios) */
+  userPhotoUrl(userId: number): string {
+    return `${API_URL}/auth/users/${userId}/foto`;
+  },
+
   async getAdminUsers(): Promise<AdminUser[]> {
     const response = await apiFetch(`${API_URL}/auth/users`, { headers: this.getAuthHeaders() });
     const data = await response.json();
@@ -517,22 +532,23 @@ export const api = {
     URL.revokeObjectURL(href);
   },
 
-  async previewBackup(backup: unknown): Promise<BackupPreview> {
-    const response = await apiFetch(`${API_URL}/admin/backups/preview`, {
+  // El archivo se envía crudo: el navegador no parsea ni retiene el JSON en memoria.
+  async previewBackupFile(file: File): Promise<BackupPreview> {
+    const response = await apiFetch(`${API_URL}/admin/backups/preview-file`, {
       method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(backup),
+      headers: { 'Content-Type': 'application/json' },
+      body: file,
     });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'El archivo no es un respaldo válido');
     return data;
   },
 
-  async importBackup(backup: unknown): Promise<BackupRestoreResult> {
-    const response = await apiFetch(`${API_URL}/admin/backups/import`, {
+  async importBackupFile(file: File): Promise<BackupRestoreResult> {
+    const response = await apiFetch(`${API_URL}/admin/backups/restore-file`, {
       method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(backup),
+      headers: { 'Content-Type': 'application/json' },
+      body: file,
     });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al restaurar respaldo');
