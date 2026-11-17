@@ -19,8 +19,6 @@ export const BACKUP_DIR = process.env.BACKUP_DIR || path.join(__dirname, '..', '
 export const BACKUP_FORMAT = 'palma-sola-backup';
 export const BACKUP_VERSION = 1;
 const FILE_RE = /^[a-zA-Z0-9_.-]+\.json$/;
-const META_SUFFIX = '.meta.json';
-const MAX_STORED_BACKUPS = Number(process.env.MAX_STORED_BACKUPS || 30);
 
 export interface BackupDocument {
   format: typeof BACKUP_FORMAT;
@@ -254,47 +252,35 @@ function normalizeValue(v: unknown) {
 
 export async function saveBackupToDisk(prefix = 'respaldo', label?: string): Promise<BackupFileInfo> {
   ensureDir();
+
+  // 1. Crear el documento de respaldo en memoria
   const doc = await createBackupDocument(label);
   const file = buildFileName(prefix);
-  fs.writeFileSync(path.join(BACKUP_DIR, file), JSON.stringify(doc));
-  const info = fileInfo(file, doc);
-  // Sidecar de metadatos para no parsear el respaldo completo al listar
-  fs.writeFileSync(metaPath(file), JSON.stringify({
-    createdAt: info.createdAt,
-    label: info.label,
-    tables: info.tables,
-    rows: info.rows,
-  }));
-  pruneOldBackups();
-  return info;
-}
+  const fullPath = path.join(BACKUP_DIR, file);
 
-function metaPath(file: string) {
-  return path.join(BACKUP_DIR, file + META_SUFFIX);
+  // 2. Escribir el nuevo respaldo a disco
+  fs.writeFileSync(fullPath, JSON.stringify(doc));
+
+  // 3. Verificar que el archivo quedó correctamente escrito (existe y no está vacío)
+  const stat = fs.statSync(fullPath);
+  if (!fs.existsSync(fullPath) || stat.size === 0) {
+    // Si algo falló al escribir, lanzar error sin tocar los respaldos anteriores
+    try { fs.unlinkSync(fullPath); } catch { /* ignorar */ }
+    throw new BackupError('El respaldo no se pudo escribir correctamente en disco.', 500);
+  }
+
+  // 4. Solo después de confirmar que el nuevo respaldo está completo,
+  //    eliminar los respaldos anteriores
+  clearAllBackups(file);
+
+  // 5. No crear archivo de metadatos - solo el archivo de backup principal
+  const info = fileInfo(file, doc);
+  return info;
 }
 
 function fileInfo(file: string, doc?: BackupDocument): BackupFileInfo {
   const full = path.join(BACKUP_DIR, file);
   const stat = fs.statSync(full);
-
-  // Metadatos en sidecar: evita parsear el JSON completo del respaldo
-  // (puede pesar decenas de MB) solo para listar archivos.
-  const metaFile = metaPath(file);
-  if (fs.existsSync(metaFile)) {
-    try {
-      const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
-      return {
-        file,
-        size: stat.size,
-        createdAt: meta.createdAt || stat.mtime.toISOString(),
-        label: meta.label,
-        tables: meta.tables ?? 0,
-        rows: meta.rows ?? 0,
-      };
-    } catch {
-      // Meta dañado: continuar con el parseo completo como respaldo
-    }
-  }
 
   let parsed = doc;
   if (!parsed) {
@@ -319,13 +305,13 @@ export function listStoredBackups(): BackupFileInfo[] {
   ensureDir();
   return fs
     .readdirSync(BACKUP_DIR)
-    .filter((f) => FILE_RE.test(f) && !f.endsWith(META_SUFFIX))
+    .filter((f) => FILE_RE.test(f))
     .map((f) => fileInfo(f))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export function resolveStoredFile(file: string) {
-  if (!FILE_RE.test(file) || file.endsWith(META_SUFFIX)) throw new BackupError('Nombre de archivo inválido.');
+  if (!FILE_RE.test(file)) throw new BackupError('Nombre de archivo inválido.');
   const full = path.join(BACKUP_DIR, path.basename(file));
   if (!fs.existsSync(full)) throw new BackupError('El respaldo no existe.', 404);
   return full;
@@ -342,17 +328,30 @@ export function readStoredBackup(file: string): BackupDocument {
 
 export function deleteStoredBackup(file: string) {
   fs.unlinkSync(resolveStoredFile(file));
-  const meta = metaPath(file);
-  if (fs.existsSync(meta)) fs.unlinkSync(meta);
 }
 
-function pruneOldBackups() {
-  const all = listStoredBackups();
-  all.slice(MAX_STORED_BACKUPS).forEach((b) => {
+/**
+ * Elimina todos los respaldos del directorio,
+ * exceptuando el archivo recién creado (excludeFile) para no borrarlo accidentalmente.
+ * Solo se llama DESPUÉS de verificar que el nuevo respaldo quedó completo en disco.
+ * Borra todos los archivos del directorio, no solo los que cumplen el patrón JSON.
+ */
+function clearAllBackups(excludeFile?: string) {
+  ensureDir();
+  const allFiles = fs.readdirSync(BACKUP_DIR);
+  for (const file of allFiles) {
+    // Proteger el archivo recién creado
+    if (excludeFile && file === excludeFile) continue;
+    // Proteger archivos que no son de backup (README, etc.)
+    if (file === 'README.md' || file === '.gitkeep') continue;
+
+    const fullPath = path.join(BACKUP_DIR, file);
     try {
-      deleteStoredBackup(b.file);
+      if (fs.statSync(fullPath).isFile()) {
+        fs.unlinkSync(fullPath);
+      }
     } catch {
-      /* ignorar */
+      /* ignorar archivos que ya no existan o no se puedan borrar */
     }
-  });
+  }
 }

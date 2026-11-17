@@ -135,7 +135,7 @@ export default function BackupsAdminTab() {
           : await api.restoreStoredBackup(pending.info.file);
       setPending(null);
       flash(
-        `${result.message} ${result.insertedRows} registros en ${result.restoredTables} tablas. Se guardó una copia previa: ${result.safetyBackup}`
+        `${result.message} ${result.insertedRows} registros en ${result.restoredTables} tablas.`
       );
       await load();
       // Los datos cambiaron por completo: recargar para refrescar sesión y vistas

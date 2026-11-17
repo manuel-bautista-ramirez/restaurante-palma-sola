@@ -64,9 +64,8 @@ router.post(
   handle(async (req, res) => {
     const doc = parseRawBackup(req);
     validateBackup(doc);
-    const safety = await saveBackupToDisk('antes-de-restaurar', 'Automático antes de restaurar');
     const result = await restoreBackupDocument(doc);
-    res.json({ message: 'Respaldo restaurado correctamente.', safetyBackup: safety.file, ...result });
+    res.json({ message: 'Respaldo restaurado correctamente.', ...result });
   })
 );
 
@@ -110,9 +109,8 @@ router.post(
   '/import',
   handle(async (req, res) => {
     validateBackup(req.body);
-    const safety = await saveBackupToDisk('antes-de-restaurar', 'Automático antes de restaurar');
     const result = await restoreBackupDocument(req.body);
-    res.json({ message: 'Respaldo restaurado correctamente.', safetyBackup: safety.file, ...result });
+    res.json({ message: 'Respaldo restaurado correctamente.', ...result });
   })
 );
 
@@ -131,9 +129,8 @@ router.post(
   handle(async (req, res) => {
     const doc = readStoredBackup(String(req.params.file));
     validateBackup(doc);
-    const safety = await saveBackupToDisk('antes-de-restaurar', 'Automático antes de restaurar');
     const result = await restoreBackupDocument(doc);
-    res.json({ message: 'Respaldo restaurado correctamente.', safetyBackup: safety.file, ...result });
+    res.json({ message: 'Respaldo restaurado correctamente.', ...result });
   })
 );
 

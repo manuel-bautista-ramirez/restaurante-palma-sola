@@ -54,18 +54,21 @@ const io = setupSockets(server);
 
 app.set('io', io);
 
-// Verificar conexión a base de datos antes de iniciar
-checkConnection();
-server.listen(PORT, '0.0.0.0', () => {
-    console.log('');
-    console.log('=======================================================');
-    console.log('  🌴 RESTAURANTE LA PALMA SOLA — API Server (TS)');
-    console.log('=======================================================');
-    console.log(`  🚀 Servidor HTTP:    http://localhost:${PORT}/`);
-    console.log(`  📡 API REST:         http://localhost:${PORT}/api`);
-    console.log(`  🔌 WebSockets:       ws://localhost:${PORT}/ws`);
-    console.log(`  💚 Health Check:     http://localhost:${PORT}/api/health`);
-    console.log(`  📡 IP de Red:        http://${localIP}:${PORT}/`);
-    console.log('=======================================================');
-    console.log('');
+// Verificar conexión a base de datos antes de levantar el servidor
+checkConnection().then((dbInfo) => {
+    server.listen(PORT, '0.0.0.0', () => {
+        console.log('');
+        console.log('=======================================================');
+        console.log('  🌴 RESTAURANTE LA PALMA SOLA — API Server');
+        console.log('=======================================================');
+        console.log(`  🗄️  Base de datos:    ${dbInfo}`);
+        console.log('-------------------------------------------------------');
+        console.log(`  🚀 Servidor HTTP:    http://localhost:${PORT}/`);
+        console.log(`  📡 API REST:         http://localhost:${PORT}/api`);
+        console.log(`  🔌 WebSockets:       ws://localhost:${PORT}/ws`);
+        console.log(`  💚 Health Check:     http://localhost:${PORT}/api/health`);
+        console.log(`  📡 IP de Red:        http://${localIP}:${PORT}/`);
+        console.log('=======================================================');
+        console.log('');
+    });
 });

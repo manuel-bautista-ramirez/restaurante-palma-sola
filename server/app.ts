@@ -47,7 +47,7 @@ app.use(requestIdMiddleware);
 // ==========================================
 const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
-    max: 1000, // Máximo 1000 peticiones por IP en 15 minutos
+    max: 5000, // Aumentado a 5000 peticiones por IP en 15 minutos (para múltiples dispositivos en red local)
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Demasiadas peticiones desde esta IP. Por favor, intente de nuevo más tarde.' },

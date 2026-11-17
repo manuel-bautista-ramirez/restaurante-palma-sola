@@ -66,29 +66,34 @@ if (useSqlite) {
 }
 
 // Verificar conexión al iniciar y sembrar datos si SQLite está vacío
-export const checkConnection = async () => {
+export const checkConnection = async (): Promise<string> => {
     if (isUsingSqlite) {
+        const dbPath = process.env.SQLITE_FILE || join(__dirname, '..', 'database', 'dev_palma_sola.sqlite');
         try {
-            console.log('✅ Base de datos SQLite activa para modo desarrollo (better-sqlite3)');
             // SqliteAdapter.query devuelve el array de rows directamente (no estilo MySQL [rows, fields])
             const rows: any = await dbClient.query('SELECT COUNT(*) as count FROM usuarios');
             const count = Array.isArray(rows) ? Number(rows[0]?.count ?? 0) : 0;
             if (count === 0) {
-                console.log('📦 Base de datos SQLite vacía. Inicializando datos de prueba...');
+                console.log('  📦 Base de datos SQLite vacía. Inicializando datos de prueba...');
                 await runSeeder(dbClient);
-            } else {
-                console.log(`📊 Base de datos SQLite lista con ${count} usuario(s) registrado(s)`);
             }
+            return `SQLite · ${dbPath} · ${count} usuario(s)`;
         } catch (err: any) {
             console.error('❌ Error al verificar base de datos SQLite:', err.message);
+            return `SQLite · ${dbPath} · ⚠️  error: ${err.message}`;
         }
     } else {
+        const host = process.env.DB_HOST || 'localhost';
+        const port = process.env.DB_PORT || '3306';
+        const name = process.env.DB_NAME || 'restaurante_palma_sola';
+        const user = process.env.DB_USER || 'root';
         try {
             const conn = await dbClient.getConnection();
-            console.log('✅ Conexión a MySQL establecida correctamente');
             conn.release();
+            return `MySQL · ${user}@${host}:${port}/${name}`;
         } catch (err: any) {
             console.error('❌ Error al conectar a MySQL:', err.message);
+            return `MySQL · ${user}@${host}:${port}/${name} · ⚠️  error: ${err.message}`;
         }
     }
 };

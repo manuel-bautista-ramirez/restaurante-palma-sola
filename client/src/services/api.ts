@@ -15,8 +15,36 @@ const API_URL = getApiUrl();
 
 // Todas las llamadas a la API envían la cookie httpOnly de sesión.
 // 'include' es necesario cuando el frontend y la API están en puertos/orígenes distintos.
-const apiFetch = (input: RequestInfo | URL, init?: RequestInit) =>
-  fetch(input, { credentials: 'include', ...init });
+// Contador de reintentos por endpoint para evitar loops infinitos
+const retryCounters = new Map<string, number>();
+const MAX_RETRIES = 3;
+const RETRY_DELAY = 2000; // 2 segundos
+
+const apiFetch = async (input: RequestInfo | URL, init?: RequestInit, retryCount = 0): Promise<Response> => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  const response = await fetch(input, { credentials: 'include', ...init });
+
+  // Manejo específico para rate limiting (429)
+  if (response.status === 429 && retryCount < MAX_RETRIES) {
+    const currentRetries = retryCounters.get(url) || 0;
+    if (currentRetries < MAX_RETRIES) {
+      retryCounters.set(url, currentRetries + 1);
+      // Esperar con backoff exponencial
+      const delay = RETRY_DELAY * Math.pow(2, currentRetries);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      console.warn(`Rate limit alcanzado. Reintentando (${currentRetries + 1}/${MAX_RETRIES}) en ${delay}ms...`);
+      return apiFetch(input, init, retryCount + 1);
+    } else {
+      // Limpiar contador después de máximo reintentos
+      retryCounters.delete(url);
+    }
+  } else if (response.status !== 429) {
+    // Limpiar contador en respuestas exitosas o otros errores
+    retryCounters.delete(url);
+  }
+
+  return response;
+};
 
 export interface LoginRequest {
   usuario: string;
@@ -281,7 +309,6 @@ export interface BackupPreview {
 
 export interface BackupRestoreResult {
   message: string;
-  safetyBackup: string;
   restoredTables: number;
   skippedTables: string[];
   insertedRows: number;
@@ -320,6 +347,11 @@ function handleApiError(response: Response, data: any, fallback: string): never 
 
   // Logging para debugging
   console.error(`API Error ${response.status}:`, message, data);
+
+  // Rate limiting (429) - no redirigir, solo informar
+  if (response.status === 429) {
+    throw new Error(`${message}. Por favor, espere unos momentos antes de intentar nuevamente.`);
+  }
 
   // Sesión expirada o token inválido → limpiar y redirigir al login
   if (response.status === 401 || response.status === 403) {
