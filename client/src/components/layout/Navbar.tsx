@@ -351,8 +351,7 @@ export default function Navbar() {
   const handleSaveProfile = async () => {
     try {
       const result = await api.updateProfile(editName);
-      // Actualizar el token y el usuario en el store
-      api.setToken(result.token);
+      // El servidor renueva la cookie httpOnly; aquí solo se actualiza el usuario en el store
       updateCurrentUser(result.user);
 
       // Si hay una foto nueva, actualizarla

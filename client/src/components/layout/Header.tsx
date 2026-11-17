@@ -8,7 +8,7 @@ interface HeaderProps {
 
 export default function Header({ userName, userRole, onLogout }: HeaderProps) {
   const handleLogout = () => {
-    api.removeToken();
+    api.logout();
     localStorage.removeItem('user');
     if (onLogout) onLogout();
     // Recargar la página para redirigir al login

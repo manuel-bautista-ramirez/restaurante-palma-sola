@@ -5,9 +5,9 @@ Sistema de gestión de restaurante con punto de venta (POS) y Kitchen Display Sy
 ## 🚀 Configuración Rápida
 
 ### Requisitos Previos
-- Node.js 18+ 
+- Node.js 18+
 - npm o yarn
-- MongoDB (base de datos)
+- MySQL/MariaDB (producción) o SQLite (desarrollo)
 
 ### Instalación
 
@@ -19,33 +19,35 @@ cd restaurante-palma-sola
 
 2. **Instalar dependencias**
 ```bash
-# Servidor (Backend)
-cd server
-npm install
-
-# Cliente (Frontend)  
-cd ../client
-npm install
+# Instalar todas las dependencias (raíz, server y client)
+npm run install:all
 ```
 
-3. **Configurar base de datos**
+3. **Configurar variables de entorno**
 ```bash
-cd ../database
-# Configurar conexión MongoDB en server/.env
+# Copiar archivo de ejemplo
+cp .env.example .env
+
+# Editar .env con tu configuración
+# - Generar JWT_SECRET seguro: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# - Configurar conexión a base de datos
+# - Verificar SEGURIDAD.md para más detalles
 ```
 
 4. **Iniciar servidores**
 
-**En una terminal - Servidor Backend:**
+**Desde la raíz del proyecto (inicia ambos servidores):**
 ```bash
-cd server
 npm run dev
 ```
 
-**En otra terminal - Cliente Frontend:**
+**O separadamente:**
 ```bash
-cd client
-npm run dev
+# Terminal 1 - Servidor Backend
+npm run dev:server
+
+# Terminal 2 - Cliente Frontend
+npm run dev:client
 ```
 
 ## 📡 Configuración de Red
@@ -66,17 +68,33 @@ El script `client/scripts/auto-update-config.js` detecta automáticamente tu IP 
 
 ## 🔧 Configuración de Variables de Entorno
 
-### Servidor (server/.env)
+### Variables de Entorno (.env)
 ```env
+# Servidor
 PORT=3001
-MONGODB_URI=mongodb://localhost:27017/restaurante-palma-sola
-JWT_SECRET=tu-secret-key-aqui
+NODE_ENV=development
+
+# Base de Datos (MySQL para producción, SQLite para desarrollo)
+DB_HOST=localhost
+DB_PORT=3307
+DB_USER=root
+DB_PASSWORD=cambiar_esta_password_en_produccion
+DB_NAME=restaurante_palma_sola
+
+# JWT (Autenticación)
+# GENERAR UN SECRETO SEGURO: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+JWT_SECRET=GENERAR_UN_SECRETO_SEGURO_AQUI
+JWT_EXPIRES_IN=8h
+
+# CORS (orígenes adicionales permitidos, separados por comas)
+ALLOWED_ORIGINS=
+
+# Cliente
+VITE_API_URL=http://localhost:3001/api
+VITE_SOCKET_URL=http://localhost:3001
 ```
 
-### Cliente (client/.env)
-```env
-NEXT_PUBLIC_API_URL=http://localhost:3001
-```
+⚠️ **IMPORTANTE**: Revisa [SEGURIDAD.md](./SEGURIDAD.md) para conocer las mejoras de seguridad implementadas y acciones requeridas.
 
 ## 🌐 Verificación de WebSocket
 

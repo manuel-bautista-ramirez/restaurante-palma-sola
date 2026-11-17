@@ -60,17 +60,22 @@ export async function verificarTokenPayload(token: string): Promise<JwtUserPaylo
 }
 
 export function verificarToken(req: Request, res: Response, next: NextFunction) {
+    // Primero intentar obtener token de cookie (httpOnly)
+    const token = req.cookies?.token;
+
+    // Fallback a Authorization header para compatibilidad
     const authHeader = req.headers['authorization'];
-
-    if (!authHeader) {
-        return res.status(401).json({ error: 'Acceso denegado. Token no proporcionado.' });
-    }
-
-    const token = authHeader.startsWith('Bearer ')
+    const headerToken = authHeader?.startsWith('Bearer ')
         ? authHeader.slice(7)
         : authHeader;
 
-    verificarTokenPayload(token)
+    const tokenToVerify = token || headerToken;
+
+    if (!tokenToVerify) {
+        return res.status(401).json({ error: 'Acceso denegado. Token no proporcionado.' });
+    }
+
+    verificarTokenPayload(tokenToVerify)
         .then((payload) => {
             if (!payload) {
                 return res.status(401).json({ error: 'Token inválido, expirado o usuario inactivo.' });

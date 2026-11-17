@@ -72,7 +72,7 @@ export default function Login() {
 
     try {
       const response = await api.login({ usuario: userToLogin, password: passToLogin });
-      setAuth(response.user, response.token);
+      setAuth(response.user);
 
       // Redirección inteligente según el rol operativo
       if (response.user.rol === 'cocinero') {

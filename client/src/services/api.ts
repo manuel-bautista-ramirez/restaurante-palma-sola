@@ -13,6 +13,11 @@ const getApiUrl = () => {
 };
 const API_URL = getApiUrl();
 
+// Todas las llamadas a la API envían la cookie httpOnly de sesión.
+// 'include' es necesario cuando el frontend y la API están en puertos/orígenes distintos.
+const apiFetch = (input: RequestInfo | URL, init?: RequestInit) =>
+  fetch(input, { credentials: 'include', ...init });
+
 export interface LoginRequest {
   usuario: string;
   password: string;
@@ -28,7 +33,6 @@ export interface UserInfo {
 
 export interface LoginResponse {
   message: string;
-  token: string;
   user: UserInfo;
 }
 
@@ -319,7 +323,6 @@ function handleApiError(response: Response, data: any, fallback: string): never 
   // Sesión expirada o token inválido → limpiar y redirigir al login
   if (response.status === 401 || response.status === 403) {
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = '/login';
     }
@@ -340,42 +343,33 @@ function handleApiError(response: Response, data: any, fallback: string): never 
 }
 
 export const api = {
-  // Autenticación y Tokens
-  setToken(token: string) {
-    localStorage.setItem('token', token);
-  },
-
-  getToken(): string | null {
-    return localStorage.getItem('token');
-  },
-
-  removeToken() {
-    localStorage.removeItem('token');
-  },
-
-  isAuthenticated(): boolean {
-    const token = this.getToken();
-    return Boolean(token && token.trim().length > 0);
-  },
+  // Autenticación: la sesión vive en una cookie httpOnly gestionada por el servidor.
+  // El frontend no almacena ni envía tokens manualmente.
 
   getAuthHeaders(idempotencyKey?: string): HeadersInit {
-    const token = this.getToken();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
-    if (token) {
-
-      headers['Authorization'] = `Bearer ${token}`;
-    }
     if (idempotencyKey) {
       headers['Idempotency-Key'] = idempotencyKey;
     }
     return headers;
   },
 
+  async logout(): Promise<void> {
+    try {
+      await apiFetch(`${API_URL}/auth/logout`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+      });
+    } catch {
+      // La limpieza local continúa aunque el servidor no responda
+    }
+  },
+
   async checkServerHealth(): Promise<boolean> {
     try {
-      const response = await fetch(`${API_URL}/health`, {
+      const response = await apiFetch(`${API_URL}/health`, {
         method: 'GET',
         signal: AbortSignal.timeout(3000), // Timeout de 3 segundos
       });
@@ -386,7 +380,7 @@ export const api = {
   },
 
   async login(credentials: LoginRequest): Promise<LoginResponse> {
-    const response = await fetch(`${API_URL}/auth/login`, {
+    const response = await apiFetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials),
@@ -415,14 +409,14 @@ export const api = {
   },
 
   async getAdminUsers(): Promise<AdminUser[]> {
-    const response = await fetch(`${API_URL}/auth/users`, { headers: this.getAuthHeaders() });
+    const response = await apiFetch(`${API_URL}/auth/users`, { headers: this.getAuthHeaders() });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al cargar usuarios');
     return data;
   },
 
   async registerUser(user: LoginRequest & { nombre: string; rol: UserInfo['rol'] }): Promise<void> {
-    const response = await fetch(`${API_URL}/auth/register`, {
+    const response = await apiFetch(`${API_URL}/auth/register`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(user),
@@ -432,7 +426,7 @@ export const api = {
   },
 
   async updateAdminUser(id: number, changes: { nombre: string; rol: UserInfo['rol']; activo: boolean; password?: string }): Promise<void> {
-    const response = await fetch(`${API_URL}/auth/users/${id}`, {
+    const response = await apiFetch(`${API_URL}/auth/users/${id}`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(changes),
@@ -441,8 +435,8 @@ export const api = {
     if (!response.ok) handleApiError(response, data, 'Error al actualizar usuario');
   },
 
-  async updateProfile(nombre: string): Promise<{ message: string; token: string; user: UserInfo }> {
-    const response = await fetch(`${API_URL}/auth/me`, {
+  async updateProfile(nombre: string): Promise<{ message: string; user: UserInfo }> {
+    const response = await apiFetch(`${API_URL}/auth/me`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ nombre }),
@@ -453,7 +447,7 @@ export const api = {
   },
 
   async updateProfilePhoto(fotoUrl: string): Promise<{ message: string; user: UserInfo }> {
-    const response = await fetch(`${API_URL}/auth/me/photo`, {
+    const response = await apiFetch(`${API_URL}/auth/me/photo`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ foto_url: fotoUrl }),
@@ -464,7 +458,7 @@ export const api = {
   },
 
   async deleteAdminUser(id: number): Promise<{ message: string; softDeleted?: boolean }> {
-    const response = await fetch(`${API_URL}/auth/users/${id}`, {
+    const response = await apiFetch(`${API_URL}/auth/users/${id}`, {
       method: 'DELETE',
       headers: this.getAuthHeaders(),
     });
@@ -474,7 +468,7 @@ export const api = {
   },
 
   async getAdminHealth(): Promise<{ status: string; uptime: number; environment: string; database: string; websocket: string; timestamp: string }> {
-    const response = await fetch(`${API_URL}/admin/health`, { headers: this.getAuthHeaders() });
+    const response = await apiFetch(`${API_URL}/admin/health`, { headers: this.getAuthHeaders() });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al consultar el sistema');
     return data;
@@ -482,14 +476,14 @@ export const api = {
 
   // Respaldos (solo administrador)
   async listBackups(): Promise<BackupFileInfo[]> {
-    const response = await fetch(`${API_URL}/admin/backups`, { headers: this.getAuthHeaders() });
+    const response = await apiFetch(`${API_URL}/admin/backups`, { headers: this.getAuthHeaders() });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al cargar respaldos');
     return data;
   },
 
   async createBackup(label?: string): Promise<BackupFileInfo> {
-    const response = await fetch(`${API_URL}/admin/backups`, {
+    const response = await apiFetch(`${API_URL}/admin/backups`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ label }),
@@ -504,7 +498,7 @@ export const api = {
     const url = file
       ? `${API_URL}/admin/backups/${encodeURIComponent(file)}/download`
       : `${API_URL}/admin/backups/export`;
-    const response = await fetch(url, { headers: this.getAuthHeaders() });
+    const response = await apiFetch(url, { headers: this.getAuthHeaders() });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       handleApiError(response, data, 'Error al descargar respaldo');
@@ -524,7 +518,7 @@ export const api = {
   },
 
   async previewBackup(backup: unknown): Promise<BackupPreview> {
-    const response = await fetch(`${API_URL}/admin/backups/preview`, {
+    const response = await apiFetch(`${API_URL}/admin/backups/preview`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(backup),
@@ -535,7 +529,7 @@ export const api = {
   },
 
   async importBackup(backup: unknown): Promise<BackupRestoreResult> {
-    const response = await fetch(`${API_URL}/admin/backups/import`, {
+    const response = await apiFetch(`${API_URL}/admin/backups/import`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(backup),
@@ -546,7 +540,7 @@ export const api = {
   },
 
   async restoreStoredBackup(file: string): Promise<BackupRestoreResult> {
-    const response = await fetch(`${API_URL}/admin/backups/${encodeURIComponent(file)}/restore`, {
+    const response = await apiFetch(`${API_URL}/admin/backups/${encodeURIComponent(file)}/restore`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
     });
@@ -556,7 +550,7 @@ export const api = {
   },
 
   async deleteBackup(file: string): Promise<void> {
-    const response = await fetch(`${API_URL}/admin/backups/${encodeURIComponent(file)}`, {
+    const response = await apiFetch(`${API_URL}/admin/backups/${encodeURIComponent(file)}`, {
       method: 'DELETE',
       headers: this.getAuthHeaders(),
     });
@@ -566,7 +560,7 @@ export const api = {
 
   // Mesas
   async getMesas(): Promise<Mesa[]> {
-    const response = await fetch(`${API_URL}/mesas`, {
+    const response = await apiFetch(`${API_URL}/mesas`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -575,7 +569,7 @@ export const api = {
   },
 
   async updateEstadoMesa(id: number, estado: Mesa['estado'], clienteReserva?: string): Promise<void> {
-    const response = await fetch(`${API_URL}/mesas/${id}/estado`, {
+    const response = await apiFetch(`${API_URL}/mesas/${id}/estado`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ estado, cliente_reserva: clienteReserva }),
@@ -587,7 +581,7 @@ export const api = {
   },
 
   async createMesa(mesa: { numero: number; zona?: string }): Promise<{ message: string; mesa: Mesa }> {
-    const response = await fetch(`${API_URL}/mesas`, {
+    const response = await apiFetch(`${API_URL}/mesas`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(mesa),
@@ -598,7 +592,7 @@ export const api = {
   },
 
   async updateMesa(id: number, mesa: { numero?: number; zona?: string }): Promise<void> {
-    const response = await fetch(`${API_URL}/mesas/${id}`, {
+    const response = await apiFetch(`${API_URL}/mesas/${id}`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(mesa),
@@ -610,7 +604,7 @@ export const api = {
   },
 
   async deleteMesa(id: number): Promise<{ message: string }> {
-    const response = await fetch(`${API_URL}/mesas/${id}`, {
+    const response = await apiFetch(`${API_URL}/mesas/${id}`, {
       method: 'DELETE',
       headers: this.getAuthHeaders(),
     });
@@ -625,7 +619,7 @@ export const api = {
     if (categoria_id) params.append('categoria_id', categoria_id.toString());
     if (area) params.append('area', area);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const response = await fetch(`${API_URL}/productos${qs}`, {
+    const response = await apiFetch(`${API_URL}/productos${qs}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -634,7 +628,7 @@ export const api = {
   },
 
   async getProductoById(id: number): Promise<Producto> {
-    const response = await fetch(`${API_URL}/productos/${id}`, {
+    const response = await apiFetch(`${API_URL}/productos/${id}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -643,7 +637,7 @@ export const api = {
   },
 
   async createProducto(producto: CreateProductoInput): Promise<{ message: string; producto: Producto }> {
-    const response = await fetch(`${API_URL}/productos`, {
+    const response = await apiFetch(`${API_URL}/productos`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(producto),
@@ -654,7 +648,7 @@ export const api = {
   },
 
   async updateProducto(id: number, changes: Partial<CreateProductoInput>): Promise<{ message: string; producto?: Producto }> {
-    const response = await fetch(`${API_URL}/productos/${id}`, {
+    const response = await apiFetch(`${API_URL}/productos/${id}`, {
       method: 'PUT',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(changes),
@@ -665,7 +659,7 @@ export const api = {
   },
 
   async deleteProducto(id: number): Promise<{ deleted: boolean; deactivated: boolean; message: string }> {
-    const response = await fetch(`${API_URL}/productos/${id}`, {
+    const response = await apiFetch(`${API_URL}/productos/${id}`, {
       method: 'DELETE',
       headers: this.getAuthHeaders(),
     });
@@ -675,7 +669,7 @@ export const api = {
   },
 
   async getCategorias(): Promise<Categoria[]> {
-    const response = await fetch(`${API_URL}/productos/categorias`, {
+    const response = await apiFetch(`${API_URL}/productos/categorias`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -684,7 +678,7 @@ export const api = {
   },
 
   async createCategoria(nombre: string, descripcion?: string): Promise<{ message: string; categoria: Categoria }> {
-    const response = await fetch(`${API_URL}/productos/categorias`, {
+    const response = await apiFetch(`${API_URL}/productos/categorias`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ nombre, descripcion }),
@@ -702,7 +696,7 @@ export const api = {
     if (mesa_id) params.append('mesa_id', mesa_id.toString());
     if (mesero_id) params.append('mesero_id', mesero_id.toString());
 
-    const response = await fetch(`${API_URL}/pedidos?${params.toString()}`, {
+    const response = await apiFetch(`${API_URL}/pedidos?${params.toString()}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -711,7 +705,7 @@ export const api = {
   },
 
   async crearPedido(mesa_id: number, items: ItemComandaInput[], idempotencyKey?: string): Promise<Pedido> {
-    const response = await fetch(`${API_URL}/pedidos`, {
+    const response = await apiFetch(`${API_URL}/pedidos`, {
       method: 'POST',
       headers: this.getAuthHeaders(idempotencyKey),
       body: JSON.stringify({ mesa_id, items }),
@@ -722,7 +716,7 @@ export const api = {
   },
 
   async updateItemEstado(pedidoId: number, itemId: number, estado: DetallePedido['estado_item']): Promise<void> {
-    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/estado`, {
+    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/estado`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ estado }),
@@ -738,7 +732,7 @@ export const api = {
     const params = new URLSearchParams();
     if (mesero_id) params.append('mesero_id', mesero_id.toString());
     const query = params.toString() ? `?${params.toString()}` : '';
-    const response = await fetch(`${API_URL}/cuentas${query}`, {
+    const response = await apiFetch(`${API_URL}/cuentas${query}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -747,7 +741,7 @@ export const api = {
   },
 
   async getCuentaById(id: number): Promise<any> {
-    const response = await fetch(`${API_URL}/cuentas/${id}`, {
+    const response = await apiFetch(`${API_URL}/cuentas/${id}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -756,7 +750,7 @@ export const api = {
   },
 
   async getCuentaByMesaId(mesaId: number): Promise<any> {
-    const response = await fetch(`${API_URL}/cuentas/mesa/${mesaId}`, {
+    const response = await apiFetch(`${API_URL}/cuentas/mesa/${mesaId}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -765,7 +759,7 @@ export const api = {
   },
 
   async procesarPago(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
-    const response = await fetch(`${API_URL}/pagos/procesar`, {
+    const response = await apiFetch(`${API_URL}/pagos/procesar`, {
       method: 'POST',
       headers: this.getAuthHeaders(idempotencyKey),
       body: JSON.stringify({ cuenta_id, pagos }),
@@ -776,7 +770,7 @@ export const api = {
   },
 
   async procesarPagoPendiente(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
-    const response = await fetch(`${API_URL}/pagos/procesar-pendiente`, {
+    const response = await apiFetch(`${API_URL}/pagos/procesar-pendiente`, {
       method: 'POST',
       headers: this.getAuthHeaders(idempotencyKey),
       body: JSON.stringify({ cuenta_id, pagos }),
@@ -787,7 +781,7 @@ export const api = {
   },
 
   async confirmarPago(cuenta_id: number): Promise<any> {
-    const response = await fetch(`${API_URL}/pagos/confirmar`, {
+    const response = await apiFetch(`${API_URL}/pagos/confirmar`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ cuenta_id }),
@@ -798,7 +792,7 @@ export const api = {
   },
 
   async marcarEntregado(pedidoId: number, itemId: number): Promise<void> {
-    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/entregar`, {
+    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/entregar`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
     });
@@ -809,7 +803,7 @@ export const api = {
   },
 
   async eliminarItemPedido(pedidoId: number, itemId: number): Promise<any> {
-    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}`, {
+    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}`, {
       method: 'DELETE',
       headers: this.getAuthHeaders(),
     });
@@ -823,7 +817,7 @@ export const api = {
     itemId: number,
     body: { nuevo_producto_id: number; cantidad?: number; observaciones?: string }
   ): Promise<any> {
-    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/cambiar`, {
+    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/cambiar`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(body),
@@ -834,7 +828,7 @@ export const api = {
   },
 
   async cancelarPedido(pedidoId: number): Promise<any> {
-    const response = await fetch(`${API_URL}/pedidos/${pedidoId}/cancelar`, {
+    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/cancelar`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
     });
@@ -845,7 +839,7 @@ export const api = {
 
   // Inventario
   async getInventario(): Promise<InventarioItem[]> {
-    const response = await fetch(`${API_URL}/inventario`, {
+    const response = await apiFetch(`${API_URL}/inventario`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -854,7 +848,7 @@ export const api = {
   },
 
   async restockInventario(productoId: number, cantidad: number, motivo?: string): Promise<any> {
-    const response = await fetch(`${API_URL}/inventario/${productoId}/restock`, {
+    const response = await apiFetch(`${API_URL}/inventario/${productoId}/restock`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ cantidad, motivo }),
@@ -865,7 +859,7 @@ export const api = {
   },
 
   async ajusteInventario(productoId: number, tipo: 'salida_merma' | 'ajuste', cantidad: number, motivo: string): Promise<any> {
-    const response = await fetch(`${API_URL}/inventario/${productoId}/ajuste`, {
+    const response = await apiFetch(`${API_URL}/inventario/${productoId}/ajuste`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ tipo, cantidad, motivo }),
@@ -876,7 +870,7 @@ export const api = {
   },
 
   async getMovimientosInventario(): Promise<MovimientoInventario[]> {
-    const response = await fetch(`${API_URL}/inventario/movimientos`, {
+    const response = await apiFetch(`${API_URL}/inventario/movimientos`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -887,7 +881,7 @@ export const api = {
   // Almacén General (Fríos y Al Tiempo)
   async getInsumosAlmacen(categoria?: 'frio' | 'tiempo'): Promise<InsumoAlmacen[]> {
     const url = categoria ? `${API_URL}/inventario/almacen?categoria=${categoria}` : `${API_URL}/inventario/almacen`;
-    const response = await fetch(url, { headers: this.getAuthHeaders() });
+    const response = await apiFetch(url, { headers: this.getAuthHeaders() });
     const data = await response.json();
     if (!response.ok) handleApiError(response, data, 'Error al cargar insumos de almacén');
     return data;
@@ -903,7 +897,7 @@ export const api = {
     ubicacion?: string;
     notas?: string;
   }): Promise<InsumoAlmacen> {
-    const response = await fetch(`${API_URL}/inventario/almacen`, {
+    const response = await apiFetch(`${API_URL}/inventario/almacen`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(item),
@@ -923,7 +917,7 @@ export const api = {
     ubicacion?: string;
     notas?: string;
   }): Promise<InsumoAlmacen> {
-    const response = await fetch(`${API_URL}/inventario/almacen/${id}`, {
+    const response = await apiFetch(`${API_URL}/inventario/almacen/${id}`, {
       method: 'PUT',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(item),
@@ -934,7 +928,7 @@ export const api = {
   },
 
   async deleteInsumoAlmacen(id: number): Promise<{ message: string }> {
-    const response = await fetch(`${API_URL}/inventario/almacen/${id}`, {
+    const response = await apiFetch(`${API_URL}/inventario/almacen/${id}`, {
       method: 'DELETE',
       headers: this.getAuthHeaders(),
     });
@@ -944,7 +938,7 @@ export const api = {
   },
 
   async movimientoInsumoAlmacen(id: number, tipo: 'entrada' | 'salida' | 'merma' | 'ajuste', cantidad: number, motivo?: string): Promise<InsumoAlmacen> {
-    const response = await fetch(`${API_URL}/inventario/almacen/${id}/movimiento`, {
+    const response = await apiFetch(`${API_URL}/inventario/almacen/${id}/movimiento`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ tipo, cantidad, motivo }),
@@ -956,7 +950,7 @@ export const api = {
 
   // Reportes
   async getVentasDelDia(): Promise<any> {
-    const response = await fetch(`${API_URL}/reportes/ventas-dia`, {
+    const response = await apiFetch(`${API_URL}/reportes/ventas-dia`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -965,7 +959,7 @@ export const api = {
   },
 
   async getVentasPorPeriodo(periodo: 'dia' | 'semana' | 'quincena' | 'mes'): Promise<any> {
-    const response = await fetch(`${API_URL}/reportes/ventas-por-periodo?periodo=${periodo}`, {
+    const response = await apiFetch(`${API_URL}/reportes/ventas-por-periodo?periodo=${periodo}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -974,7 +968,7 @@ export const api = {
   },
 
   async getVentasPorMetodo(periodo: 'dia' | 'semana' | 'quincena' | 'mes' = 'dia'): Promise<any[]> {
-    const response = await fetch(`${API_URL}/reportes/ventas-por-metodo?periodo=${periodo}`, {
+    const response = await apiFetch(`${API_URL}/reportes/ventas-por-metodo?periodo=${periodo}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -984,7 +978,7 @@ export const api = {
 
   async getTopProductos(limit?: number): Promise<any[]> {
     const url = limit ? `${API_URL}/reportes/top-productos?limit=${limit}` : `${API_URL}/reportes/top-productos`;
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -993,7 +987,7 @@ export const api = {
   },
 
   async getCancelaciones(): Promise<any[]> {
-    const response = await fetch(`${API_URL}/reportes/cancelaciones`, {
+    const response = await apiFetch(`${API_URL}/reportes/cancelaciones`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -1015,7 +1009,7 @@ export const api = {
     if (filtros.offset) query.append('offset', filtros.offset.toString());
 
     const url = `${API_URL}/ventas${query.toString() ? `?${query.toString()}` : ''}`;
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -1024,7 +1018,7 @@ export const api = {
   },
 
   async getVentaById(id: number): Promise<VentaTicket> {
-    const response = await fetch(`${API_URL}/ventas/${id}`, {
+    const response = await apiFetch(`${API_URL}/ventas/${id}`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -1037,7 +1031,7 @@ export const api = {
   // ============================================================
 
   async getPrinters(): Promise<{ name: string; isDefault: boolean; status: string }[]> {
-    const response = await fetch(`${API_URL}/print/printers`, {
+    const response = await apiFetch(`${API_URL}/print/printers`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -1049,7 +1043,7 @@ export const api = {
     ticket: VentaTicket,
     opts?: { printerName?: string; paperWidth?: 80 | 58 }
   ): Promise<{ ok: boolean; message: string }> {
-    const response = await fetch(`${API_URL}/print/ticket`, {
+    const response = await apiFetch(`${API_URL}/print/ticket`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({
@@ -1065,7 +1059,7 @@ export const api = {
 
   // Configuración del Restaurante
   async getConfiguracion(): Promise<{ id: number; nombre_comercial: string; telefono: string | null; direccion: string | null; horario_atencion: string; actualizado_en: string }> {
-    const response = await fetch(`${API_URL}/configuracion`, {
+    const response = await apiFetch(`${API_URL}/configuracion`, {
       headers: this.getAuthHeaders(),
     });
     const data = await response.json();
@@ -1074,7 +1068,7 @@ export const api = {
   },
 
   async updateConfiguracion(config: { nombre_comercial?: string; telefono?: string; direccion?: string; horario_atencion?: string }): Promise<{ message: string; config: any }> {
-    const response = await fetch(`${API_URL}/configuracion`, {
+    const response = await apiFetch(`${API_URL}/configuracion`, {
       method: 'PUT',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(config),

@@ -5,7 +5,9 @@ const getSocketUrl = () => {
   if (typeof window !== 'undefined') {
     // Use the current hostname to support both localhost and network access
     const hostname = window.location.hostname;
-    const socketUrl = `http://${hostname}:3001`;
+    // socket.io-client convierte https→wss automáticamente
+    const protocol = window.location.protocol === 'https:' ? 'https' : 'http';
+    const socketUrl = `${protocol}://${hostname}:3001`;
     console.log('🔌 Socket URL dinámica:', socketUrl);
     return socketUrl;
   }
@@ -24,12 +26,8 @@ class SocketService {
       this.socket = io(SOCKET_URL, {
         path: '/ws',
         transports: ['websocket', 'polling'],
+        // La cookie httpOnly de sesión se envía automáticamente en el handshake
         withCredentials: true,
-        // El servidor exige JWT en el handshake; se lee en cada intento de conexión
-        auth: (cb) => {
-          const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-          cb({ token: token || undefined });
-        },
         autoConnect: true,
         reconnection: true,
         reconnectionAttempts: Infinity,
@@ -148,7 +146,6 @@ class SocketService {
   private forceLogout(motivo?: string) {
     if (typeof window !== 'undefined') {
       try {
-        localStorage.removeItem('token');
         localStorage.removeItem('user');
         sessionStorage.clear();
       } catch (e) {

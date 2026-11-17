@@ -4,70 +4,49 @@ import { socketService } from '@/services/socket';
 
 interface AuthState {
   user: UserInfo | null;
-  token: string | null;
   isAuthenticated: boolean;
   isInitialized: boolean;
-  setAuth: (user: UserInfo, token: string) => void;
+  setAuth: (user: UserInfo) => void;
   updateCurrentUser: (user: UserInfo) => void;
   updateUserPhoto: (fotoUrl: string) => void;
   logout: () => void;
   initAuth: () => void;
 }
 
-const isTokenExpired = (token: string): boolean => {
-  try {
-    const payloadBase64 = token.split('.')[1];
-    if (!payloadBase64) return true;
-    const decodedJson = atob(payloadBase64.replace(/-/g, '+').replace(/_/g, '/'));
-    const payload = JSON.parse(decodedJson);
-    if (!payload.exp) return false;
-    return payload.exp * 1000 <= Date.now();
-  } catch {
-    return true;
-  }
-};
-
+// La sesión vive en una cookie httpOnly del servidor; aquí solo se guarda
+// el perfil del usuario para la UI. La validez real la verifica el backend.
 const getStoredAuth = () => {
   try {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
     const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
 
-    if (token && userStr) {
-      if (isTokenExpired(token)) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        return { user: null, token: null, isAuthenticated: false, isInitialized: true };
-      }
+    if (userStr) {
       const user: UserInfo = JSON.parse(userStr);
-      // Conectar socket automáticamente si las credenciales existen
+      // Conectar socket automáticamente si hay un usuario almacenado
       socketService.connect(user.rol, user.id);
-      return { user, token, isAuthenticated: true, isInitialized: true };
+      return { user, isAuthenticated: true, isInitialized: true };
     }
   } catch (err) {
     console.error('Error al leer credenciales almacenadas:', err);
     try {
-      localStorage.removeItem('token');
       localStorage.removeItem('user');
     } catch (cleanupErr) {
       console.error('Error al limpiar credenciales corruptas:', cleanupErr);
     }
   }
-  return { user: null, token: null, isAuthenticated: false, isInitialized: true };
+  return { user: null, isAuthenticated: false, isInitialized: true };
 };
 
 const initial = getStoredAuth();
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: initial.user,
-  token: initial.token,
   isAuthenticated: initial.isAuthenticated,
   isInitialized: initial.isInitialized,
 
-  setAuth: (user, token) => {
-    api.setToken(token);
+  setAuth: (user) => {
     localStorage.setItem('user', JSON.stringify(user));
     socketService.connect(user.rol, user.id);
-    set({ user, token, isAuthenticated: true, isInitialized: true });
+    set({ user, isAuthenticated: true, isInitialized: true });
   },
 
   updateCurrentUser: (user) => {
@@ -87,19 +66,19 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logout: () => {
-    api.removeToken();
+    api.logout();
     localStorage.removeItem('user');
     socketService.disconnect();
-    set({ user: null, token: null, isAuthenticated: false, isInitialized: true });
+    set({ user: null, isAuthenticated: false, isInitialized: true });
   },
 
   initAuth: () => {
     try {
-      const { user, token, isAuthenticated } = getStoredAuth();
-      set({ user, token, isAuthenticated, isInitialized: true });
+      const { user, isAuthenticated } = getStoredAuth();
+      set({ user, isAuthenticated, isInitialized: true });
     } catch (err) {
       console.error('Error al inicializar autenticación:', err);
-      set({ user: null, token: null, isAuthenticated: false, isInitialized: true });
+      set({ user: null, isAuthenticated: false, isInitialized: true });
     }
   },
 }));

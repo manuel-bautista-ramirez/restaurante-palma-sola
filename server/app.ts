@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
 import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import cookieParser from 'cookie-parser';
 
 import authRoutes from './routes/auth';
 import mesasRoutes from './routes/mesas';
@@ -28,8 +30,10 @@ const app = express();
 app.use(helmet({
     // Permite cargar recursos desde la misma red local (tablets, etc.)
     crossOriginResourcePolicy: { policy: 'cross-origin' },
-    // No forzar HSTS en entorno local sin HTTPS
-    strictTransportSecurity: false,
+    // HSTS solo en producción (requiere HTTPS; en HTTP local rompería el sitio)
+    strictTransportSecurity: process.env.NODE_ENV === 'production'
+        ? { maxAge: 31536000, includeSubDomains: true }
+        : false,
 }));
 
 // ==========================================
@@ -39,6 +43,22 @@ app.use(helmet({
 app.use(requestIdMiddleware);
 
 // ==========================================
+// RATE LIMITING GLOBAL — Protección contra DoS
+// ==========================================
+const globalLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutos
+    max: 1000, // Máximo 1000 peticiones por IP en 15 minutos
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Demasiadas peticiones desde esta IP. Por favor, intente de nuevo más tarde.' },
+    skip: (req) => {
+        // No aplicar rate limiting a WebSockets
+        return req.path === '/ws' || req.path.startsWith('/socket.io/');
+    }
+});
+app.use(globalLimiter);
+
+// ==========================================
 // CORS — Solo orígenes locales permitidos
 // ==========================================
 const LOCAL_IP = process.env.LOCAL_IP || '';
@@ -46,32 +66,57 @@ const ALLOWED_ORIGINS: (string | RegExp)[] = [
     'http://localhost:3000',
     'http://localhost:5173',
     'http://localhost:5174',
-    // IPs de red local (tablets / teléfonos de la red del restaurante)
-    /^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/,
 ];
+
+// IPs de red local (tablets / teléfonos de la red del restaurante)
+// Solo permitir si no estamos en producción estricta
+if (process.env.NODE_ENV !== 'production') {
+    ALLOWED_ORIGINS.push(/^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/);
+}
+
 if (LOCAL_IP) ALLOWED_ORIGINS.push(`http://${LOCAL_IP}:3000`);
+
+// Permitir orígenes adicionales desde variable de entorno (lista separada por comas)
+if (process.env.ALLOWED_ORIGINS) {
+    const extraOrigins = process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim());
+    ALLOWED_ORIGINS.push(...extraOrigins);
+}
 
 app.use(cors({
     origin: (origin, callback) => {
-        // Permitir peticiones sin origen (apps móviles nativas, curl en desarrollo)
-        if (!origin) return callback(null, true);
+        // En desarrollo, permitir peticiones sin origen (apps móviles nativas, curl)
+        // En producción, requerir origen explícito
+        if (!origin) {
+            if (process.env.NODE_ENV === 'production') {
+                return callback(new Error('Origen no proporcionado. En producción se requiere un origen válido.'));
+            }
+            return callback(null, true);
+        }
+
         const allowed = ALLOWED_ORIGINS.some(o =>
             typeof o === 'string' ? o === origin : o.test(origin)
         );
+
         if (allowed) {
             callback(null, true);
         } else {
             callback(new Error(`Origen no permitido por CORS: ${origin}`));
         }
     },
-    credentials: true
+    credentials: true, // Habilitar cookies para httpOnly
 }));
 
 // Respaldos: se monta antes del parser global para admitir archivos grandes
 app.use('/api/admin/backups', backupRoutes);
 
-app.use(express.json({ limit: '30mb' }));
-app.use(express.urlencoded({ extended: true, limit: '30mb' }));
+// Límites de payload reducidos para prevenir DoS
+// Para endpoints normales: 1MB es suficiente
+// Para archivos grandes (backups): rutas específicas tienen sus propios límites
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// Cookie parser para httpOnly cookies
+app.use(cookieParser());
 
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 

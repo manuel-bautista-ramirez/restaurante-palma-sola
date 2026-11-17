@@ -21,7 +21,8 @@ import {
 const router = Router();
 
 router.use(verificarToken, autorizarRol('administrador'));
-router.use(express.json({ limit: process.env.BACKUP_MAX_SIZE || '200mb' }));
+// Límite específico para backups: 100MB (reducido de 200MB)
+router.use(express.json({ limit: process.env.BACKUP_MAX_SIZE || '100mb' }));
 
 const handle =
   (fn: (req: Request, res: Response) => Promise<unknown> | unknown) =>

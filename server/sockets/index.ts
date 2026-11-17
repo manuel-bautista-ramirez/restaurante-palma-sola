@@ -45,8 +45,13 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             const authToken = socket.handshake.auth?.token;
             const headerToken = socket.handshake.headers?.authorization;
             const queryToken = socket.handshake.query?.token;
+            // La cookie httpOnly 'token' es la vía principal de autenticación
+            const cookieHeader = socket.handshake.headers?.cookie || '';
+            const cookieMatch = cookieHeader.match(/(?:^|;\s*)token=([^;]+)/);
+            const cookieToken = cookieMatch ? decodeURIComponent(cookieMatch[1]) : null;
             const token = (typeof authToken === 'string' && authToken)
                 || (typeof headerToken === 'string' && headerToken.replace(/^Bearer\s+/i, ''))
+                || cookieToken
                 || (typeof queryToken === 'string' && queryToken)
                 || null;
 

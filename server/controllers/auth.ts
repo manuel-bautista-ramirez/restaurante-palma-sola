@@ -47,9 +47,17 @@ export const login = async (req: Request, res: Response) => {
       { expiresIn: JWT_EXPIRES_IN as any }
     );
 
+    // Enviar token como httpOnly cookie (protegido contra XSS)
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production', // Solo HTTPS en producción
+      sameSite: 'strict',
+      maxAge: 8 * 60 * 60 * 1000, // 8 horas en milisegundos
+      path: '/'
+    });
+
     res.json({
       message: 'Inicio de sesión exitoso',
-      token,
       user: {
         id: user.id,
         nombre: user.nombre,
@@ -130,9 +138,17 @@ export const updateMe = async (req: Request, res: Response) => {
       { expiresIn: JWT_EXPIRES_IN as any }
     );
 
+    // Actualizar cookie
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 8 * 60 * 60 * 1000,
+      path: '/'
+    });
+
     res.json({
       message: 'Perfil actualizado correctamente.',
-      token,
       user: {
         id: req.user!.id,
         nombre: nombre.trim(),
@@ -185,6 +201,24 @@ export const updateMyPhoto = async (req: Request, res: Response) => {
   } catch (err) {
     console.error('Error al actualizar foto de perfil:', err);
     res.status(500).json({ error: 'Error al actualizar foto de perfil.' });
+  }
+};
+
+export const logout = async (_req: Request, res: Response) => {
+  try {
+    // Limpiar cookie httpOnly
+    res.clearCookie('token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/'
+    });
+
+    // Para implementación futura: registrar logout en logs de auditoría
+    res.json({ message: 'Sesión cerrada exitosamente.' });
+  } catch (err) {
+    console.error('Error al cerrar sesión:', err);
+    res.status(500).json({ error: 'Error al cerrar sesión.' });
   }
 };
 
