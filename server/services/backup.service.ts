@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getBackupEngine } from './backup/engine.js';
+import { getEnv } from '@/config/env';
 import { BackupError, type BackupDocument, type BackupFileInfo } from './backup/types.js';
 
 // Re-exportar para compatibilidad con rutas que importan desde este módulo
@@ -23,7 +24,7 @@ export type { BackupDocument, BackupFileInfo };
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export const BACKUP_DIR = process.env.BACKUP_DIR || path.join(__dirname, '..', 'database', 'backups');
+export const BACKUP_DIR = getEnv('BACKUP_DIR') || path.join(__dirname, '..', 'database', 'backups');
 export const BACKUP_FORMAT = 'palma-sola-backup';
 export const BACKUP_VERSION = 1;
 const FILE_RE = /^[a-zA-Z0-9_.-]+\.json$/;

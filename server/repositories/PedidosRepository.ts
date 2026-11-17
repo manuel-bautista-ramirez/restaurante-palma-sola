@@ -4,11 +4,11 @@ import {
     PedidoEntity,
     ItemComandaInput,
     DetallePedidoEntity
-} from '../interfaces/IPedidosRepository';
+} from './interfaces/IPedidosRepository';
 import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
 import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, ITEM_STATES } from '@/constants/index';
 
-export class MySqlPedidosRepository implements IPedidosRepository {
+export class PedidosRepository implements IPedidosRepository {
     async findAll(mesa_id?: number, estado?: string, area?: string, mesero_id?: number): Promise<PedidoEntity[]> {
         let query = `
             SELECT p.*, m.numero AS mesa_numero, m.zona AS mesa_zona, u.nombre AS mesero_nombre,

@@ -6,14 +6,16 @@ import {
     VentaPagoEntity,
     FiltrosVentas,
     ResumenVentas
-} from '../interfaces/IVentasRepository';
+} from './interfaces/IVentasRepository';
+import { CUENTA_STATES, PAYMENT_METHODS } from '@/constants/index';
+import type { SqlDialect } from '@/config/sqlDialect';
 
-export class SqliteVentasRepository implements IVentasRepository {
+export class VentasRepository implements IVentasRepository {
+    constructor(private readonly dialect: SqlDialect) {}
     async findVentas(filtros: FiltrosVentas): Promise<{ ventas: VentaEntity[]; resumen: ResumenVentas }> {
         const params: any[] = [];
-        const whereClauses: string[] = ["c.estado = 'pagada'"];
+        const whereClauses: string[] = [`c.estado = '${CUENTA_STATES.PAID}'`];
 
-        // Filtro por Período / Fechas
         if (filtros.fechaInicio && filtros.fechaFin) {
             whereClauses.push("DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) BETWEEN DATE(?) AND DATE(?)");
             params.push(filtros.fechaInicio, filtros.fechaFin);
@@ -23,50 +25,44 @@ export class SqliteVentasRepository implements IVentasRepository {
         } else if (filtros.periodo) {
             switch (filtros.periodo) {
                 case 'hoy':
-                    whereClauses.push("DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) = DATE('now')");
+                    whereClauses.push(`DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) = ${this.dialect.today()}`);
                     break;
                 case 'ayer':
-                    whereClauses.push("DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) = DATE('now', '-1 day')");
+                    whereClauses.push(`DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) = ${this.dialect.daysAgo(1)}`);
                     break;
                 case 'semana':
-                    whereClauses.push("DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) >= DATE('now', '-7 days')");
+                    whereClauses.push(`DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) >= ${this.dialect.daysAgo(7)}`);
                     break;
                 case 'mes':
-                    whereClauses.push("DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) >= DATE('now', '-30 days')");
+                    whereClauses.push(`DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) >= ${this.dialect.daysAgo(30)}`);
                     break;
                 case 'todos':
-                    // Sin restricción de fecha
                     break;
             }
         } else {
-            // Por defecto, mostrar ventas de hoy si no se especifica nada
-            whereClauses.push("DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) = DATE('now')");
+            whereClauses.push(`DATE(COALESCE(c.fecha_cierre, c.fecha_apertura)) = ${this.dialect.today()}`);
         }
 
-        // Filtro por Mesa
         if (filtros.mesaId) {
             whereClauses.push("c.mesa_id = ?");
             params.push(filtros.mesaId);
         }
 
-        // Filtro por Cajero
         if (filtros.cajeroId) {
             whereClauses.push("c.cajero_id = ?");
             params.push(filtros.cajeroId);
         }
 
-        // Filtro por Mesero
         if (filtros.meseroId) {
             whereClauses.push("c.mesero_id = ?");
             params.push(filtros.meseroId);
         }
 
-        // Filtro por Búsqueda general (Folio, Mesa, Mesero, Cajero)
         if (filtros.search && filtros.search.trim().length > 0) {
             const searchTerm = `%${filtros.search.trim()}%`;
             whereClauses.push(`(
                 c.id LIKE ? OR
-                ('TKT-' || PRINTF('%05d', c.id)) LIKE ? OR
+                ${this.dialect.ticketNumber('c.id')} LIKE ? OR
                 m.numero LIKE ? OR
                 um.nombre LIKE ? OR
                 uc.nombre LIKE ?
@@ -76,7 +72,6 @@ export class SqliteVentasRepository implements IVentasRepository {
 
         const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-        // Consulta de Cuentas Pagadas
         const querySql = `
             SELECT 
                 c.id,
@@ -121,7 +116,6 @@ export class SqliteVentasRepository implements IVentasRepository {
 
         const cuentaIds = rows.map((r: any) => r.id);
 
-        // Obtener todos los pagos correspondientes
         const allPagos = await db.query(`
             SELECT 
                 p.id,
@@ -159,7 +153,6 @@ export class SqliteVentasRepository implements IVentasRepository {
             });
         }
 
-        // Obtener todos los items vendidos
         const allPedidoIds: number[] = [];
         for (const row of rows) {
             if (row.pedido_ids) {
@@ -212,7 +205,6 @@ export class SqliteVentasRepository implements IVentasRepository {
             }
         }
 
-        // Ensamblar ventas completas
         const ventas: VentaEntity[] = [];
         let totalMonto = 0;
         let totalEfectivo = 0;
@@ -222,7 +214,6 @@ export class SqliteVentasRepository implements IVentasRepository {
         for (const r of rows) {
             const cuentaPagos = pagosPorCuenta.get(r.id) || [];
             
-            // Si hay filtro por método de pago, descartar si no coincide
             if (filtros.metodoPago && filtros.metodoPago !== 'todos') {
                 const tieneMetodo = cuentaPagos.some(p => p.metodo_pago === filtros.metodoPago);
                 if (!tieneMetodo) continue;
@@ -245,7 +236,6 @@ export class SqliteVentasRepository implements IVentasRepository {
                 cuentaItems.push(...pItems);
             }
 
-            // Consolidar items duplicados para presentación de ticket limpio
             const itemsConsolidadosMap = new Map<number, VentaItemEntity>();
             for (const item of cuentaItems) {
                 if (itemsConsolidadosMap.has(item.producto_id)) {
@@ -263,9 +253,9 @@ export class SqliteVentasRepository implements IVentasRepository {
             totalMonto += total;
 
             for (const p of cuentaPagos) {
-                if (p.metodo_pago === 'efectivo') totalEfectivo += p.monto;
-                else if (p.metodo_pago === 'tarjeta' || p.metodo_pago === 'tarjeta_credito' || p.metodo_pago === 'tarjeta_debito') totalTarjeta += p.monto;
-                else if (p.metodo_pago === 'transferencia') totalTransferencia += p.monto;
+                if (p.metodo_pago === PAYMENT_METHODS.CASH) totalEfectivo += p.monto;
+                else if (p.metodo_pago === PAYMENT_METHODS.CARD || p.metodo_pago === 'tarjeta_credito' || p.metodo_pago === 'tarjeta_debito') totalTarjeta += p.monto;
+                else if (p.metodo_pago === PAYMENT_METHODS.TRANSFER) totalTransferencia += p.monto;
             }
 
             ventas.push({
@@ -384,7 +374,6 @@ export class SqliteVentasRepository implements IVentasRepository {
                 ORDER BY dp.id ASC
             `, [pIds]);
 
-            // Consolidar productos repetidos
             const map = new Map<number, VentaItemEntity>();
             for (const item of (rawItems || [])) {
                 if (map.has(item.producto_id)) {

@@ -3,18 +3,19 @@ import {
     IInventarioRepository,
     InventarioEntity,
     MovimientoInventarioEntity
-} from '../interfaces/IInventarioRepository';
+} from './interfaces/IInventarioRepository';
 import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
+import { STOCK_STATES, INVENTARIO_TIPOS, ALMACEN_CATEGORIAS, INVENTARIO_ORIGEN } from '@/constants/index';
 
-export class SqliteInventarioRepository implements IInventarioRepository {
+export class InventarioRepository implements IInventarioRepository {
     async findAll(): Promise<InventarioEntity[]> {
         const rows = await db.query(`
             SELECT i.*, p.nombre AS producto_nombre, p.codigo, p.precio, p.area,
                    c.nombre AS categoria_nombre,
                    CASE
-                       WHEN i.existencia_actual <= 0 THEN 'agotado'
-                       WHEN i.existencia_actual <= i.existencia_minima THEN 'bajo'
-                       ELSE 'disponible'
+                       WHEN i.existencia_actual <= 0 THEN '${STOCK_STATES.OUT}'
+                       WHEN i.existencia_actual <= i.existencia_minima THEN '${STOCK_STATES.LOW}'
+                       ELSE '${STOCK_STATES.AVAILABLE}'
                    END AS estado_stock
             FROM inventario i
             JOIN productos p ON i.producto_id = p.id
@@ -29,9 +30,9 @@ export class SqliteInventarioRepository implements IInventarioRepository {
             SELECT i.*, p.nombre AS producto_nombre, p.codigo, p.precio, p.area,
                    c.nombre AS categoria_nombre,
                    CASE
-                       WHEN i.existencia_actual <= 0 THEN 'agotado'
-                       WHEN i.existencia_actual <= i.existencia_minima THEN 'bajo'
-                       ELSE 'disponible'
+                       WHEN i.existencia_actual <= 0 THEN '${STOCK_STATES.OUT}'
+                       WHEN i.existencia_actual <= i.existencia_minima THEN '${STOCK_STATES.LOW}'
+                       ELSE '${STOCK_STATES.AVAILABLE}'
                    END AS estado_stock
             FROM inventario i
             JOIN productos p ON i.producto_id = p.id
@@ -39,8 +40,8 @@ export class SqliteInventarioRepository implements IInventarioRepository {
             WHERE i.producto_id = ?
         `, [productoId]);
 
-        if (rows.length === 0) return null;
-        return rows[0] as InventarioEntity;
+        if ((rows as any[]).length === 0) return null;
+        return (rows as any[])[0] as InventarioEntity;
     }
 
     async restock(productoId: number, cantidad: number, motivo?: string): Promise<void> {
@@ -49,28 +50,28 @@ export class SqliteInventarioRepository implements IInventarioRepository {
             await conn.beginTransaction();
 
             const result = await conn.query(
-                'UPDATE inventario SET existencia_actual = existencia_actual + ?, ultima_actualizacion = CURRENT_TIMESTAMP WHERE producto_id = ?',
+                'UPDATE inventario SET existencia_actual = existencia_actual + ?, ultima_actualizacion = NOW() WHERE producto_id = ?',
                 [cantidad, productoId]
-            );
+            ) as any;
 
-            if ((result.affectedRows ?? result.changes ?? 0) === 0) {
+            if (result.affectedRows === 0) {
                 throw new NotFoundError('Producto no encontrado en inventario.');
             }
 
             const inv = await conn.query(
                 'SELECT id FROM inventario WHERE producto_id = ?',
                 [productoId]
-            );
+            ) as any[];
 
             if (inv.length > 0) {
                 await conn.query(
                     `INSERT INTO movimientos_inventario (inventario_id, tipo_movimiento, cantidad, motivo)
-                     VALUES (?, 'entrada', ?, ?)`,
+                     VALUES (?, '${INVENTARIO_TIPOS.ENTRY}', ?, ?)`,
                     [inv[0].id, cantidad, motivo || 'Restock manual']
                 );
             }
 
-            await conn.query('UPDATE productos SET disponible = 1 WHERE id = ?', [productoId]);
+            await conn.query('UPDATE productos SET disponible = TRUE WHERE id = ?', [productoId]);
             await conn.commit();
         } catch (err) {
             await conn.rollback();
@@ -85,14 +86,14 @@ export class SqliteInventarioRepository implements IInventarioRepository {
         try {
             await conn.beginTransaction();
 
-            if (tipo === 'salida_merma') {
+            if (tipo === INVENTARIO_TIPOS.WASTE_EXIT) {
                 await conn.query(
-                    'UPDATE inventario SET existencia_actual = MAX(0, existencia_actual - ?), ultima_actualizacion = CURRENT_TIMESTAMP WHERE producto_id = ?',
+                    'UPDATE inventario SET existencia_actual = GREATEST(0, existencia_actual - ?), ultima_actualizacion = NOW() WHERE producto_id = ?',
                     [cantidad, productoId]
                 );
             } else {
                 await conn.query(
-                    'UPDATE inventario SET existencia_actual = ?, ultima_actualizacion = CURRENT_TIMESTAMP WHERE producto_id = ?',
+                    'UPDATE inventario SET existencia_actual = ?, ultima_actualizacion = NOW() WHERE producto_id = ?',
                     [cantidad, productoId]
                 );
             }
@@ -100,7 +101,7 @@ export class SqliteInventarioRepository implements IInventarioRepository {
             const inv = await conn.query(
                 'SELECT id FROM inventario WHERE producto_id = ?',
                 [productoId]
-            );
+            ) as any[];
 
             if (inv.length > 0) {
                 await conn.query(
@@ -119,19 +120,8 @@ export class SqliteInventarioRepository implements IInventarioRepository {
     }
 
     async getMovimientos(): Promise<MovimientoInventarioEntity[]> {
-        await db.query(`
-            CREATE TABLE IF NOT EXISTS movimientos_almacen (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                insumo_id INTEGER NOT NULL,
-                tipo_movimiento TEXT NOT NULL,
-                cantidad REAL NOT NULL,
-                motivo TEXT,
-                fecha DATETIME DEFAULT CURRENT_TIMESTAMP
-            )
-        `).catch(() => {});
-
         const rows = await db.query(`
-            SELECT mi.id, mi.inventario_id, NULL AS insumo_id, 'menu' AS origen,
+            SELECT mi.id, mi.inventario_id, NULL AS insumo_id, '${INVENTARIO_ORIGEN.MENU}' AS origen,
                    mi.tipo_movimiento, mi.cantidad, 'unidades' AS unidad_medida, mi.motivo, mi.fecha,
                    i.producto_id, p.nombre AS producto_nombre, p.codigo
             FROM movimientos_inventario mi
@@ -140,10 +130,10 @@ export class SqliteInventarioRepository implements IInventarioRepository {
 
             UNION ALL
 
-            SELECT ma.id, NULL AS inventario_id, ma.insumo_id, 'almacen' AS origen,
+            SELECT ma.id, NULL AS inventario_id, ma.insumo_id, '${INVENTARIO_ORIGEN.ALMACEN}' AS origen,
                    ma.tipo_movimiento, ma.cantidad, ia.unidad_medida, ma.motivo, ma.fecha,
                    NULL AS producto_id, ia.nombre AS producto_nombre,
-                   CASE WHEN ia.categoria = 'frio' THEN 'FRÍO' ELSE 'AL TIEMPO' END AS codigo
+                   CASE WHEN ia.categoria = '${ALMACEN_CATEGORIAS.COLD}' THEN 'FRÍO' ELSE 'AL TIEMPO' END AS codigo
             FROM movimientos_almacen ma
             JOIN insumos_almacen ia ON ma.insumo_id = ia.id
 
@@ -162,7 +152,7 @@ export class SqliteInventarioRepository implements IInventarioRepository {
             const prod = await conn.query(
                 'SELECT controla_inventario FROM productos WHERE id = ?',
                 [productoId]
-            );
+            ) as any[];
 
             if (prod.length === 0) {
                 throw new NotFoundError('Producto no encontrado.');
@@ -171,29 +161,29 @@ export class SqliteInventarioRepository implements IInventarioRepository {
             // Solo reducir inventario si controla_inventario = 1
             if (prod[0].controla_inventario === 1) {
                 const result = await conn.query(
-                    'UPDATE inventario SET existencia_actual = MAX(0, existencia_actual - ?), ultima_actualizacion = CURRENT_TIMESTAMP WHERE producto_id = ?',
+                    'UPDATE inventario SET existencia_actual = GREATEST(0, existencia_actual - ?), ultima_actualizacion = NOW() WHERE producto_id = ?',
                     [cantidad, productoId]
-                );
+                ) as any;
 
-                if ((result.affectedRows ?? result.changes ?? 0) === 0) {
+                if (result.affectedRows === 0) {
                     throw new NotFoundError('Producto no encontrado en inventario.');
                 }
 
                 const inv = await conn.query(
                     'SELECT id, existencia_actual FROM inventario WHERE producto_id = ?',
                     [productoId]
-                );
+                ) as any[];
 
                 if (inv.length > 0) {
                     await conn.query(
                         `INSERT INTO movimientos_inventario (inventario_id, tipo_movimiento, cantidad, motivo)
-                         VALUES (?, 'salida_venta', ?, 'Venta automática')`,
+                         VALUES (?, '${INVENTARIO_TIPOS.SALE_EXIT}', ?, 'Venta automática')`,
                         [inv[0].id, cantidad]
                     );
 
                     // Si el stock llega a 0, marcar producto como no disponible
                     if (inv[0].existencia_actual <= 0) {
-                        await conn.query('UPDATE productos SET disponible = 0 WHERE id = ?', [productoId]);
+                        await conn.query('UPDATE productos SET disponible = FALSE WHERE id = ?', [productoId]);
                     }
                 }
             }

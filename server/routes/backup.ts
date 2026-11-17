@@ -1,6 +1,7 @@
 import express, { Router, Request, Response } from 'express';
 import { verificarToken, autorizarRol } from '../middleware/auth';
 import { USER_ROLES, HTTP_STATUS } from '../constants/index.js';
+import { getEnv } from '@/config/env';
 import {
   BackupError,
   buildFileName,
@@ -37,7 +38,7 @@ router.use(verificarToken, autorizarRol(USER_ROLES.ADMIN));
 
 // Rutas de respaldo por archivo: el cuerpo llega crudo y el servidor lo parsea
 // una sola vez. Así el navegador no necesita cargar ni serializar el JSON completo.
-const rawBodyParser = express.raw({ limit: process.env.BACKUP_MAX_SIZE || '100mb', type: () => true });
+const rawBodyParser = express.raw({ limit: getEnv('BACKUP_MAX_SIZE', '100mb'), type: () => true });
 
 const parseRawBackup = (req: Request): unknown => {
   try {
@@ -71,7 +72,7 @@ router.post(
 );
 
 // Límite específico para backups: 100MB (reducido de 200MB)
-router.use(express.json({ limit: process.env.BACKUP_MAX_SIZE || '100mb' }));
+router.use(express.json({ limit: getEnv('BACKUP_MAX_SIZE', '100mb') }));
 
 // GET /api/admin/backups — lista de respaldos guardados en el servidor
 router.get('/', handle((_req, res) => res.json(listStoredBackups())));

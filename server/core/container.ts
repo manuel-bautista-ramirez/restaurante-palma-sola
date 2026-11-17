@@ -1,15 +1,10 @@
-import { MySqlMesasRepository } from '@/repositories/mysql/MySqlMesasRepository';
-import { MySqlPedidosRepository } from '@/repositories/mysql/MySqlPedidosRepository';
-import { MySqlPagosRepository } from '@/repositories/mysql/MySqlPagosRepository';
-import { MySqlInventarioRepository } from '@/repositories/mysql/MySqlInventarioRepository';
-import { MySqlVentasRepository } from '@/repositories/mysql/MySqlVentasRepository';
-import { MySqlReportesRepository } from '@/repositories/mysql/MySqlReportesRepository';
-import { SqliteMesasRepository } from '@/repositories/sqlite/SqliteMesasRepository';
-import { SqlitePedidosRepository } from '@/repositories/sqlite/SqlitePedidosRepository';
-import { SqlitePagosRepository } from '@/repositories/sqlite/SqlitePagosRepository';
-import { SqliteInventarioRepository } from '@/repositories/sqlite/SqliteInventarioRepository';
-import { SqliteVentasRepository } from '@/repositories/sqlite/SqliteVentasRepository';
-import { SqliteReportesRepository } from '@/repositories/sqlite/SqliteReportesRepository';
+import { MesasRepository } from '@/repositories/MesasRepository';
+import { PedidosRepository } from '@/repositories/PedidosRepository';
+import { PagosRepository } from '@/repositories/PagosRepository';
+import { InventarioRepository } from '@/repositories/InventarioRepository';
+import { VentasRepository } from '@/repositories/VentasRepository';
+import { ReportesRepository } from '@/repositories/ReportesRepository';
+import { getSqlDialect } from '@/config/sqlDialect';
 
 import { MesasService } from '@/services/mesas.service';
 import { PedidosService } from '@/services/pedidos.service';
@@ -38,24 +33,25 @@ import { CuentasController } from '@/controllers/cuentas';
 import { AuthRepository } from '@/repositories/AuthRepository';
 import { AuthService } from '@/services/auth.service';
 import { AuthController } from '@/controllers/auth';
-import { isSqlite } from '../config/db.js';
+import { PrintController } from '@/controllers/print';
+import { PrintTicketService } from '@/services/printTicket.service';
 
 /**
  * Contenedor de Inversión de Control (IoC) y Dependency Injection (DI)
  * Ensambla el grafo de dependencias de la aplicación (Repositorios -> Servicios -> Controladores).
  */
 export class DIContainer {
-    // Fuente única de verdad: el mismo flag que usa config/db.ts
-    readonly useSqlite = isSqlite();
-
     // 1. Repositorios de Infraestructura
-    readonly mesasRepository = this.useSqlite ? new SqliteMesasRepository() : new MySqlMesasRepository();
-    readonly pedidosRepository = this.useSqlite ? new SqlitePedidosRepository() : new MySqlPedidosRepository();
-    readonly pagosRepository = this.useSqlite ? new SqlitePagosRepository() : new MySqlPagosRepository();
-    readonly inventarioRepository = this.useSqlite ? new SqliteInventarioRepository() : new MySqlInventarioRepository();
-    readonly ventasRepository = this.useSqlite ? new SqliteVentasRepository() : new MySqlVentasRepository();
-    readonly reportesRepository = this.useSqlite ? new SqliteReportesRepository() : new MySqlReportesRepository();
-    // Repositorio portable: el SQL es compatible con ambos motores
+    // Todos son implementaciones portables: el adapter de BD normaliza
+    // placeholders, IN-lists, funciones de fecha y resultados.
+    // Solo Ventas/Reportes reciben un SqlDialect para fragmentos no portables.
+    readonly dialect = getSqlDialect();
+    readonly mesasRepository = new MesasRepository();
+    readonly pedidosRepository = new PedidosRepository();
+    readonly pagosRepository = new PagosRepository();
+    readonly inventarioRepository = new InventarioRepository();
+    readonly ventasRepository = new VentasRepository(this.dialect);
+    readonly reportesRepository = new ReportesRepository(this.dialect);
     readonly configuracionRepository = new ConfiguracionRepository();
     readonly almacenRepository = new AlmacenRepository();
     readonly productosRepository = new ProductosRepository();
@@ -73,6 +69,7 @@ export class DIContainer {
     readonly productosService = new ProductosService(this.productosRepository);
     readonly cuentasService = new CuentasService(this.cuentasRepository);
     readonly authService = new AuthService(this.authRepository);
+    readonly printTicketService = new PrintTicketService(this.configuracionRepository);
 
     // 3. Capa de Controladores (Inyección de Servicios)
     readonly mesasController = new MesasController(this.mesasService);
@@ -86,6 +83,7 @@ export class DIContainer {
     readonly productosController = new ProductosController(this.productosService);
     readonly cuentasController = new CuentasController(this.cuentasService);
     readonly authController = new AuthController(this.authService);
+    readonly printController = new PrintController(this.printTicketService);
 }
 
 export const container = new DIContainer();

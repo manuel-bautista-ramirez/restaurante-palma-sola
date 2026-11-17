@@ -160,6 +160,9 @@ export const INVENTARIO_TIPOS = {
 } as const;
 export type InventarioTipo = (typeof INVENTARIO_TIPOS)[keyof typeof INVENTARIO_TIPOS];
 
+// Subconjunto permitido para ajustes manuales de inventario
+export type AjusteInventarioTipo = typeof INVENTARIO_TIPOS.WASTE_EXIT | typeof INVENTARIO_TIPOS.ADJUSTMENT;
+
 // Estado de stock calculado (almacén e inventario de menú)
 export const STOCK_STATES = {
   AVAILABLE: 'disponible',
@@ -167,6 +170,13 @@ export const STOCK_STATES = {
   OUT: 'agotado',
 } as const;
 export type StockState = (typeof STOCK_STATES)[keyof typeof STOCK_STATES];
+
+// Origen de un movimiento de inventario en el reporte unificado
+export const INVENTARIO_ORIGEN = {
+  MENU: 'menu',
+  ALMACEN: 'almacen',
+} as const;
+export type InventarioOrigen = (typeof INVENTARIO_ORIGEN)[keyof typeof INVENTARIO_ORIGEN];
 
 // Tolerancias monetarias para validación de pagos (en pesos)
 export const PAYMENT_TOLERANCE = {
@@ -189,6 +199,15 @@ export const PORTS = {
   VITE_DEV: 5173,
   VITE_DEV_SECONDARY: 5174,
 } as const;
+
+// Zona horaria del negocio (tickets, reportes)
+export const BUSINESS_TIMEZONE = 'America/Mexico_City';
+
+// Nombre comercial por defecto cuando no hay configuración en BD
+export const DEFAULT_BUSINESS_NAME = 'RESTAURANTE LA PALMA SOLA';
+
+// Prefijo de sala personal en Socket.IO (user_<id>)
+export const SOCKET_USER_PREFIX = 'user_';
 
 // Orígenes locales permitidos por CORS en desarrollo
 export const LOCAL_CORS_ORIGINS = [

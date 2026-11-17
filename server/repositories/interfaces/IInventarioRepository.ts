@@ -1,4 +1,4 @@
-import type { StockState, InventarioTipo, AlmacenMovimiento } from '../../constants/index.js';
+import type { StockState, InventarioTipo, AlmacenMovimiento, InventarioOrigen, AjusteInventarioTipo } from '../../constants/index.js';
 
 export interface InventarioEntity {
     id: number;
@@ -18,7 +18,7 @@ export interface MovimientoInventarioEntity {
     id: number;
     inventario_id?: number | null;
     insumo_id?: number | null;
-    origen?: 'almacen' | 'menu';
+    origen?: InventarioOrigen;
     tipo_movimiento: InventarioTipo | AlmacenMovimiento;
     cantidad: number;
     unidad_medida?: string;
@@ -37,7 +37,7 @@ export interface RestockInput {
 
 export interface AjusteInput {
     producto_id: number;
-    tipo: Exclude<InventarioTipo, 'entrada'>;
+    tipo: AjusteInventarioTipo;
     cantidad: number;
     motivo: string;
 }

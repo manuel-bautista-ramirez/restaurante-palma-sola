@@ -2,7 +2,7 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import { eventBus } from '../core/events/eventBus.js';
 import { verificarTokenPayload, JwtUserPayload } from '../middleware/auth.js';
-import { SOCKET_ROOMS, PRODUCT_AREAS } from '../constants/index.js';
+import { SOCKET_ROOMS, PRODUCT_AREAS, ITEM_STATES, SOCKET_USER_PREFIX } from '../constants/index.js';
 import { buildAllowedOrigins, isOriginAllowed, corsRejectionError } from '../config/cors.js';
 
 export function setupSockets(httpServer: HttpServer): SocketIOServer {
@@ -124,7 +124,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         io.to(salaArea).emit('item_estado_cambiado_area', data);
         console.log(`Notificación enviada al área ${salaArea} para actualización local`);
 
-        if (data.estado === 'listo') {
+        if (data.estado === ITEM_STATES.READY) {
             // Notificación específica para cuando sale a barra
             io.to(salaArea).emit('item_listo_area', {
                 pedido_id: data.pedidoId,
@@ -143,7 +143,7 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
 
             for (const meseroId of destinatarios) {
                 const esResponsable = meseroId === meseroResponsableId;
-                io.to(`user_${meseroId}`).emit('item_listo', {
+                io.to(`${SOCKET_USER_PREFIX}${meseroId}`).emit('item_listo', {
                     pedido_id: data.pedidoId,
                     item_id: data.itemId,
                     nombre: data.productoNombre,
@@ -161,14 +161,14 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             // Notifica a administradores y meseros para actualizar la barra de pase
             console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: listo)');
             io.emit('item_estado_actualizado', data);
-        } else if (data.estado === 'entregado') {
+        } else if (data.estado === ITEM_STATES.DELIVERED) {
             console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: entregado)');
             io.emit('item_estado_actualizado', data);
-        } else if (data.estado === 'servido') {
+        } else if (data.estado === ITEM_STATES.SERVED) {
             // Notificar a todos cuando el platillo pasa a 'servido' (Sirviendo en cocina)
             console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: servido)');
             io.emit('item_estado_actualizado', data);
-        } else if (data.estado === 'en_preparacion') {
+        } else if (data.estado === ITEM_STATES.IN_PREPARATION) {
             // Notificar a todos cuando el platillo inicia preparación
             console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: en_preparacion)');
             io.emit('item_estado_actualizado', data);

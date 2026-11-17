@@ -1,7 +1,8 @@
 import db from '@/config/db';
-import { IMesasRepository, MesaEntity } from '../interfaces/IMesasRepository';
+import { IMesasRepository, MesaEntity } from './interfaces/IMesasRepository';
+import { MESA_STATES } from '@/constants/index';
 
-export class MySqlMesasRepository implements IMesasRepository {
+export class MesasRepository implements IMesasRepository {
     async findAll(): Promise<MesaEntity[]> {
         const rows = await db.query('SELECT * FROM mesas ORDER BY numero ASC');
         return rows as MesaEntity[];
@@ -20,7 +21,7 @@ export class MySqlMesasRepository implements IMesasRepository {
     async create(numero: number, capacidad: number, zona?: string): Promise<number> {
         const result = await db.query(
             'INSERT INTO mesas (numero, capacidad, zona, estado) VALUES (?, ?, ?, ?)',
-            [numero, capacidad, zona || null, 'disponible']
+            [numero, capacidad, zona || null, MESA_STATES.AVAILABLE]
         );
         return result.insertId;
     }

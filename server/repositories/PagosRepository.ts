@@ -3,11 +3,11 @@ import {
     IPagosRepository,
     CuentaEntity,
     PagoEntity
-} from '../interfaces/IPagosRepository';
+} from './interfaces/IPagosRepository';
 import { ItemPagoDTO } from '@/schemas/pagos.schema';
 import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, PAYMENT_METHODS, INVENTARIO_TIPOS } from '@/constants/index';
 
-export class MySqlPagosRepository implements IPagosRepository {
+export class PagosRepository implements IPagosRepository {
     async findAll(): Promise<any[]> {
         const rows = await db.query(`
             SELECT p.*, c.total AS cuenta_total, m.numero AS mesa_numero, m.zona AS mesa_zona, u.nombre AS cajero_nombre
