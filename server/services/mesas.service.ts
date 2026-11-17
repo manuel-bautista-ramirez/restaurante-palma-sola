@@ -31,7 +31,8 @@ export class MesasService {
             numero,
             capacidad,
             zona: zona || null,
-            estado: 'disponible'
+            estado: 'disponible',
+            cliente_reserva: null
         });
     }
 

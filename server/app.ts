@@ -21,6 +21,7 @@ import { verificarToken, autorizarRol } from './middleware/auth';
 
 import { requestIdMiddleware } from './core/middlewares/requestId';
 import { createErrorHandler } from './core/middlewares/errorHandler';
+import { LOCAL_CORS_ORIGINS, PORTS } from './constants/index.js';
 
 const app = express();
 
@@ -62,11 +63,7 @@ app.use(globalLimiter);
 // CORS — Solo orígenes locales permitidos
 // ==========================================
 const LOCAL_IP = process.env.LOCAL_IP || '';
-const ALLOWED_ORIGINS: (string | RegExp)[] = [
-    'http://localhost:3000',
-    'http://localhost:5173',
-    'http://localhost:5174',
-];
+const ALLOWED_ORIGINS: (string | RegExp)[] = [...LOCAL_CORS_ORIGINS];
 
 // IPs de red local (tablets / teléfonos de la red del restaurante)
 // Solo permitir si no estamos en producción estricta
@@ -74,7 +71,7 @@ if (process.env.NODE_ENV !== 'production') {
     ALLOWED_ORIGINS.push(/^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/);
 }
 
-if (LOCAL_IP) ALLOWED_ORIGINS.push(`http://${LOCAL_IP}:3000`);
+if (LOCAL_IP) ALLOWED_ORIGINS.push(`http://${LOCAL_IP}:${PORTS.CLIENT}`);
 
 // Permitir orígenes adicionales desde variable de entorno (lista separada por comas)
 if (process.env.ALLOWED_ORIGINS) {

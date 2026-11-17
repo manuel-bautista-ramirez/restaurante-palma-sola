@@ -1,6 +1,7 @@
 import db from '@/config/db';
+import type { IReportesRepository } from '../interfaces/IReportesRepository';
 
-export class SqliteReportesRepository {
+export class SqliteReportesRepository implements IReportesRepository {
     private getFechaCondicionForPedidos(periodo: 'dia' | 'semana' | 'quincena' | 'mes'): string {
         switch (periodo) {
             case 'dia':

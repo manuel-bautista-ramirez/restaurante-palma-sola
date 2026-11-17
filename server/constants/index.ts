@@ -69,3 +69,17 @@ export const USER_ROLES = {
   COOK: 'cocinero',
   BARTENDER: 'barman',
 } as const;
+
+export const PORTS = {
+  CLIENT: 3000,
+  API: 3001,
+  VITE_DEV: 5173,
+  VITE_DEV_SECONDARY: 5174,
+} as const;
+
+// Orígenes locales permitidos por CORS en desarrollo
+export const LOCAL_CORS_ORIGINS = [
+  `http://localhost:${PORTS.CLIENT}`,
+  `http://localhost:${PORTS.VITE_DEV}`,
+  `http://localhost:${PORTS.VITE_DEV_SECONDARY}`,
+] as const;

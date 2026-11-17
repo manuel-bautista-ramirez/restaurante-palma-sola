@@ -39,7 +39,7 @@ export type DomainEvents = {
     'pago:pendiente': { cuentaId: number; mesaId: number; total: number; pagos: any[]; meseroId?: number };
     'usuario:desactivado': { userId: number; motivo?: string };
     'usuario:foto_actualizada': { userId: number };
-    'producto:actualizado': { productoId: number; activo?: boolean; suspendido?: boolean };
+    'producto:actualizado': { productoId?: number; producto?: any; activo?: boolean; suspendido?: boolean };
 };
 
 class DomainEventBus extends EventEmitter {

@@ -1,9 +1,10 @@
 import db from '@/config/db';
+import type { IReportesRepository } from '../interfaces/IReportesRepository';
 
 // Equivalente MySQL de SqliteReportesRepository.
 // MysqlAdapter normaliza los resultados: SELECT devuelve el array de rows
 // y escrituras devuelven { insertId, affectedRows, changes } (igual que SqliteAdapter).
-export class MySqlReportesRepository {
+export class MySqlReportesRepository implements IReportesRepository {
     private getFechaCondicionForPedidos(periodo: 'dia' | 'semana' | 'quincena' | 'mes'): string {
         switch (periodo) {
             case 'semana':

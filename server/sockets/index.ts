@@ -2,6 +2,7 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import { eventBus } from '../core/events/eventBus.js';
 import { verificarTokenPayload, JwtUserPayload } from '../middleware/auth.js';
+import { LOCAL_CORS_ORIGINS, PORTS } from '../constants/index.js';
 
 export function setupSockets(httpServer: HttpServer): SocketIOServer {
     const localIP = process.env.LOCAL_IP || 'localhost';
@@ -14,10 +15,8 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             origin: function (origin, callback) {
                 // Permitir cualquier origen durante desarrollo
                 const allowedOrigins = [
-                    'http://localhost:5173',
-                    'http://localhost:5174',
-                    'http://localhost:3000',
-                    `http://${localIP}:3000`,
+                    ...LOCAL_CORS_ORIGINS,
+                    `http://${localIP}:${PORTS.CLIENT}`,
                     null // Permitir conexiones sin origen (apps móviles, etc.)
                 ];
 

@@ -3,11 +3,13 @@ import { MySqlPedidosRepository } from '@/repositories/mysql/MySqlPedidosReposit
 import { MySqlPagosRepository } from '@/repositories/mysql/MySqlPagosRepository';
 import { MySqlInventarioRepository } from '@/repositories/mysql/MySqlInventarioRepository';
 import { MySqlVentasRepository } from '@/repositories/mysql/MySqlVentasRepository';
+import { MySqlReportesRepository } from '@/repositories/mysql/MySqlReportesRepository';
 import { SqliteMesasRepository } from '@/repositories/sqlite/SqliteMesasRepository';
 import { SqlitePedidosRepository } from '@/repositories/sqlite/SqlitePedidosRepository';
 import { SqlitePagosRepository } from '@/repositories/sqlite/SqlitePagosRepository';
 import { SqliteInventarioRepository } from '@/repositories/sqlite/SqliteInventarioRepository';
 import { SqliteVentasRepository } from '@/repositories/sqlite/SqliteVentasRepository';
+import { SqliteReportesRepository } from '@/repositories/sqlite/SqliteReportesRepository';
 
 import { MesasService } from '@/services/mesas.service';
 import { PedidosService } from '@/services/pedidos.service';
@@ -20,6 +22,7 @@ import { PedidosController } from '@/controllers/pedidos';
 import { PagosController } from '@/controllers/pagos';
 import { InventarioController } from '@/controllers/inventario';
 import { VentasController } from '@/controllers/ventas';
+import { ReportesController } from '@/controllers/reportes';
 import { isSqlite } from '../config/db.js';
 
 /**
@@ -36,6 +39,7 @@ export class DIContainer {
     readonly pagosRepository = this.useSqlite ? new SqlitePagosRepository() : new MySqlPagosRepository();
     readonly inventarioRepository = this.useSqlite ? new SqliteInventarioRepository() : new MySqlInventarioRepository();
     readonly ventasRepository = this.useSqlite ? new SqliteVentasRepository() : new MySqlVentasRepository();
+    readonly reportesRepository = this.useSqlite ? new SqliteReportesRepository() : new MySqlReportesRepository();
 
     // 2. Capa de Servicios de Aplicación (Inyección de Repositorios)
     readonly mesasService = new MesasService(this.mesasRepository);
@@ -50,6 +54,7 @@ export class DIContainer {
     readonly pagosController = new PagosController(this.pagosService);
     readonly inventarioController = new InventarioController(this.inventarioService);
     readonly ventasController = new VentasController(this.ventasService);
+    readonly reportesController = new ReportesController(this.reportesRepository);
 }
 
 export const container = new DIContainer();

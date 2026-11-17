@@ -1,59 +1,59 @@
-import { Request, Response } from 'express';
-import { SqliteReportesRepository } from '../repositories/sqlite/SqliteReportesRepository';
-import { MySqlReportesRepository } from '../repositories/mysql/MySqlReportesRepository';
-import { isSqlite } from '../config/db';
+import { Request, Response, NextFunction } from 'express';
+import type { IReportesRepository, PeriodoReporte } from '../repositories/interfaces/IReportesRepository';
 
-const reportesRepo = isSqlite() ? new SqliteReportesRepository() : new MySqlReportesRepository();
+/**
+ * Controlador de reportes.
+ * Depende de la abstracción IReportesRepository (DIP):
+ * la implementación concreta la decide el DIContainer según el motor activo.
+ */
+export class ReportesController {
+    constructor(private readonly reportesRepo: IReportesRepository) {}
 
-export const ventasDelDia = async (req: Request, res: Response) => {
-    try {
-        const reporte = await reportesRepo.ventasDelDia();
-        res.json(reporte);
-    } catch (err) {
-        console.error('Error en reporte ventas del día:', err);
-        res.status(500).json({ error: 'Error al generar reporte.' });
-    }
-};
+    ventasDelDia = async (_req: Request, res: Response, next: NextFunction) => {
+        try {
+            const reporte = await this.reportesRepo.ventasDelDia();
+            res.json(reporte);
+        } catch (err) {
+            next(err);
+        }
+    };
 
-export const ventasPorPeriodo = async (req: Request, res: Response) => {
-    try {
-        const periodo = req.query.periodo as 'dia' | 'semana' | 'quincena' | 'mes';
-        const reporte = await reportesRepo.ventasPorPeriodo(periodo);
-        res.json(reporte);
-    } catch (err) {
-        console.error('Error en reporte ventas por período:', err);
-        res.status(500).json({ error: 'Error al generar reporte.' });
-    }
-};
+    ventasPorPeriodo = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const periodo = req.query.periodo as PeriodoReporte;
+            const reporte = await this.reportesRepo.ventasPorPeriodo(periodo);
+            res.json(reporte);
+        } catch (err) {
+            next(err);
+        }
+    };
 
-export const ventasPorMetodo = async (req: Request, res: Response) => {
-    try {
-        const periodo = req.query.periodo as 'dia' | 'semana' | 'quincena' | 'mes';
-        const reporte = await reportesRepo.ventasPorMetodo(periodo);
-        res.json(reporte);
-    } catch (err) {
-        console.error('Error en reporte por método:', err);
-        res.status(500).json({ error: 'Error al generar reporte.' });
-    }
-};
+    ventasPorMetodo = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const periodo = req.query.periodo as PeriodoReporte | undefined;
+            const reporte = await this.reportesRepo.ventasPorMetodo(periodo);
+            res.json(reporte);
+        } catch (err) {
+            next(err);
+        }
+    };
 
-export const topProductos = async (req: Request, res: Response) => {
-    try {
-        const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
-        const reporte = await reportesRepo.topProductos(limit);
-        res.json(reporte);
-    } catch (err) {
-        console.error('Error en reporte top productos:', err);
-        res.status(500).json({ error: 'Error al generar reporte.' });
-    }
-};
+    topProductos = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+            const reporte = await this.reportesRepo.topProductos(limit);
+            res.json(reporte);
+        } catch (err) {
+            next(err);
+        }
+    };
 
-export const cancelaciones = async (req: Request, res: Response) => {
-    try {
-        const reporte = await reportesRepo.cancelaciones();
-        res.json(reporte);
-    } catch (err) {
-        console.error('Error en reporte cancelaciones:', err);
-        res.status(500).json({ error: 'Error al generar reporte.' });
-    }
-};
+    cancelaciones = async (_req: Request, res: Response, next: NextFunction) => {
+        try {
+            const reporte = await this.reportesRepo.cancelaciones();
+            res.json(reporte);
+        } catch (err) {
+            next(err);
+        }
+    };
+}

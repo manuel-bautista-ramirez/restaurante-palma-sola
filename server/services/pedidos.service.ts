@@ -183,6 +183,7 @@ export class PedidosService {
             return ok({
                 pedidoId,
                 itemId,
+                estado: 'entregado',
                 productoNombre: item.producto_nombre,
                 mesaNumero: pedido.mesa_numero
             });
