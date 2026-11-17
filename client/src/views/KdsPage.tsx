@@ -9,6 +9,8 @@ import { socketService } from "@/services/socket";
 import { useToastStore } from "@/stores/toastStore";
 import Icon from "@/components/ui/Icon";
 import EmptyState from "@/components/ui/EmptyState";
+import { KdsSkeleton } from "@/components/ui/Skeleton";
+import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 
 interface KdsPageProps {
   areaOverride?: "cocina" | "bar";
@@ -20,6 +22,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
 
   const [pedidos, setPedidos] = useState<Pedido[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading || pedidos === null);
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [tabKds, setTabKds] = useState<"preparacion" | "pase">("preparacion");
 
@@ -309,11 +312,12 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden kds-text-normalize">
       <Navbar />
 
-      <main className="flex-1 w-full min-w-0 mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto relative">
+      <main className="flex-1 w-full min-w-0 mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 pb-24 sm:pb-28 lg:pb-32 overflow-y-auto relative animate-page-enter">
         {/* Cabecera del KDS */}
-        {!loading &&
-        comandasEnPreparacion.length === 0 &&
-        tabKds === "preparacion" ? null : (
+        {((loading || pedidos === null) && !showSkeleton) ||
+        (!loading &&
+          comandasEnPreparacion.length === 0 &&
+          tabKds === "preparacion") ? null : (
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-4 mb-3 sm:mb-6">
             <div className="flex items-center gap-2 sm:gap-3">
               <div
@@ -392,12 +396,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
 
         {/* CONTENIDO SEGÚN PESTAÑA */}
         {loading || pedidos === null ? (
-          <div className="text-center py-28">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
-            <p className="mt-4 text-sm font-semibold text-slate-400">
-              Conectando a la línea de cocina...
-            </p>
-          </div>
+          showSkeleton ? <KdsSkeleton /> : null
         ) : tabKds === "preparacion" ? (
           /* PESTAÑA 1: EN PREPARACIÓN */
           comandasEnPreparacion.length === 0 ? (
@@ -409,7 +408,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
               actionIcon="solar:bell-bing-bold"
             />
           ) : (
-            <div className="flex w-full min-w-0 flex-col gap-4 pb-3">
+            <div className="flex w-full min-w-0 flex-col gap-4 pb-3 animate-fade-slide-up">
               {comandasEnPreparacion.map((pedido) => {
                 const tiempo = getTiempoTranscurrido(pedido.fecha_creacion);
                 const responsableId = pedido.mesa_mesero_id ?? pedido.mesero_id;

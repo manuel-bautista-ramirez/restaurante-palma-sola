@@ -11,6 +11,8 @@ import { useCartStore } from '@/stores/cartStore';
 import { useToastStore } from '@/stores/toastStore';
 import Icon from '@/components/ui/Icon';
 import ObservacionesTags from '@/components/ui/ObservacionesTags';
+import { ComanderoSkeleton } from '@/components/ui/Skeleton';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 export const getCategoriaIcon = (nombre: string): string => {
   if (!nombre) return 'solar:tag-bold';
@@ -221,6 +223,7 @@ export default function ComanderoPage() {
   const [busqueda, setBusqueda] = useState<string>('');
   const [filtroArea, setFiltroArea] = useState<'todas' | 'cocina' | 'bar'>('todas');
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
 
@@ -934,7 +937,7 @@ export default function ComanderoPage() {
     <div className="h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <div className="flex-1 max-w-[1650px] w-full mx-auto p-2.5 sm:p-4 flex flex-col lg:flex-row gap-3 sm:gap-4 min-h-0 overflow-hidden">
+      <div className="flex-1 max-w-[1650px] w-full mx-auto p-2.5 sm:p-4 flex flex-col lg:flex-row gap-3 sm:gap-4 min-h-0 overflow-hidden animate-page-enter">
         {/* Catálogo de Productos (Columna Izquierda con Scroll Independiente) */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           {otraAtencion && (
@@ -1163,9 +1166,13 @@ export default function ComanderoPage() {
 
           {/* Grid de Productos Táctiles Organizados por Categorías con Scroll Suave */}
           {loading ? (
-            <div className="flex-1 flex items-center justify-center py-20">
-              <div className="inline-block animate-spin rounded-full h-10 w-10 border-b-2 border-emerald-500"></div>
-            </div>
+            showSkeleton ? (
+              <div className="flex-1 overflow-y-auto">
+                <ComanderoSkeleton />
+              </div>
+            ) : (
+              <div className="flex-1" />
+            )
           ) : productosFiltrados.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center py-16 text-center text-slate-500 overflow-y-auto">
               <div className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 mb-3 shadow-inner">

@@ -12,6 +12,8 @@ import EmptyState from "@/components/ui/EmptyState";
 import SelectSearchCreate from "@/components/ui/SelectSearchCreate";
 import { usePagination } from "@/components/providers/PaginationProvider";
 import PaginationControls from "@/components/ui/PaginationControls";
+import { VentasSkeleton } from "@/components/ui/Skeleton";
+import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 
 export default function VentasPage() {
   const [ventas, setVentas] = useState<VentaTicket[]>([]);
@@ -24,6 +26,7 @@ export default function VentasPage() {
     totalTransferencia: 0,
   });
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [ticketSeleccionado, setTicketSeleccionado] =
     useState<VentaTicket | null>(null);
 
@@ -114,14 +117,14 @@ export default function VentasPage() {
       <Navbar />
 
   <main
-  className={`mx-auto flex w-full flex-1 flex-col space-y-3 p-3 sm:p-4 lg:space-y-1.5 lg:px-6 lg:pt-2 overflow-y-auto relative ${
+  className={`mx-auto flex w-full flex-1 flex-col space-y-3 p-3 sm:p-4 lg:space-y-1.5 lg:px-6 lg:pt-2 overflow-y-auto relative animate-page-enter ${
     !loading && ventas.length === 0
       ? "pb-14"
       : "max-w-7xl pb-32 sm:pb-36 lg:pb-28"
   }`}
 >
         {/* Cabecera y Título */}
-        {!loading && ventas.length === 0 ? null : (
+        {(loading && !showSkeleton) || (!loading && ventas.length === 0) ? null : (
           <div className="flex shrink-0 flex-col justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-900/60 p-3 backdrop-blur-xl sm:flex-row sm:items-center lg:gap-2 lg:px-3 lg:py-1.5">
             <div className="flex min-w-0 items-center gap-2">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 lg:h-7 lg:w-7">
@@ -377,19 +380,14 @@ export default function VentasPage() {
 
         {/* Listado de Ventas / Tickets */}
         {loading ? (
-          <div className="flex items-center justify-center rounded-xl border border-slate-800 bg-slate-900/60 p-8 text-center shadow-xl lg:min-h-0 lg:flex-1">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-3 border-emerald-500 border-t-transparent mb-3" />
-            <p className="text-sm font-bold text-slate-300">
-              Cargando tickets de venta...
-            </p>
-          </div>
+          showSkeleton ? <VentasSkeleton /> : null
         ) : ventas.length === 0 ? (
           <EmptyState
             title="No se encontraron ventas"
             description="No hay tickets registrados con los filtros seleccionados. Cambia el período o realiza nuevos cobros en la sección de Caja."
           />
         ) : (
-          <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-800/90 bg-slate-900/70 shadow-2xl lg:flex-1">
+          <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-800/90 bg-slate-900/70 shadow-2xl lg:flex-1 animate-fade-slide-up">
             <div className="min-h-24 max-h-[45vh] overflow-auto overscroll-contain lg:min-h-0 lg:max-h-none lg:flex-1">
               <table className="w-full text-left border-collapse">
                 <thead className="sticky top-0 z-10 bg-slate-950">

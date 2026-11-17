@@ -10,13 +10,17 @@ interface ProtectedRouteProps {
   allowedRoles?: string[];
 }
 
+// Evita el parpadeo de pantalla completa al cambiar de pestaña una vez hidratado el cliente
+let hasMountedOnce = false;
+
 export default function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
-  const [mounted, setMounted] = useState(false);
+  const [mounted, setMounted] = useState(hasMountedOnce);
   const { isAuthenticated, user, isInitialized, initAuth, logout } = useAuthStore();
   const router = useRouter();
 
   useEffect(() => {
     initAuth();
+    hasMountedOnce = true;
     setMounted(true);
   }, [initAuth]);
 

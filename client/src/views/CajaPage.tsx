@@ -11,6 +11,8 @@ import { useAuthStore } from "@/stores/authStore";
 import { useSocketCaja } from "@/services/useSocketCaja";
 import Icon from "@/components/ui/Icon";
 import EmptyState from "@/components/ui/EmptyState";
+import { CajaSkeleton } from "@/components/ui/Skeleton";
+import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 
 interface Cuenta {
   cuenta_id: number;
@@ -62,6 +64,7 @@ export default function CajaPage() {
 
   const [cuentas, setCuentas] = useState<Cuenta[]>([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [cuentaSeleccionada, setCuentaSeleccionada] = useState<Cuenta | null>(
     null,
   );
@@ -621,14 +624,14 @@ export default function CajaPage() {
       <Navbar />
 
    <main
-  className={`mx-auto flex w-full flex-1 overflow-y-auto relative p-3 sm:p-4 lg:px-6 lg:pt-2 ${
+  className={`mx-auto flex w-full flex-1 overflow-y-auto relative p-3 sm:p-4 lg:px-6 lg:pt-2 animate-page-enter ${
     !loading && cuentasMostradas.length === 0
       ? "pb-14"
       : "max-w-7xl flex-col space-y-3 pb-32 sm:pb-36 lg:space-y-1.5 lg:pb-28"
   }`}
 >
         {/* Cabecera de Caja */}
-        {!loading && cuentasMostradas.length === 0 ? null : (
+        {(loading && !showSkeleton) || (!loading && cuentasMostradas.length === 0) ? null : (
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-3 md:gap-4 mb-2 sm:mb-3 md:mb-6">
             <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3">
               <div className="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -694,12 +697,7 @@ export default function CajaPage() {
 
         {/* Grid de Cuentas Abiertas */}
         {loading ? (
-          <div className="text-center py-16 sm:py-24">
-            <div className="inline-block animate-spin rounded-full h-10 w-10 sm:h-12 sm:w-12 border-b-2 border-emerald-500"></div>
-            <p className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-slate-400">
-              Consultando terminal de cuentas...
-            </p>
-          </div>
+          showSkeleton ? <CajaSkeleton /> : null
         ) : cuentasMostradas.length === 0 ? (
           <EmptyState
             title={
@@ -714,7 +712,7 @@ export default function CajaPage() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-5 animate-fade-slide-up">
             {cuentasMostradas.map((c) => {
               const esPendienteConfirmacion =
                 c.estado === "pendiente_confirmacion";

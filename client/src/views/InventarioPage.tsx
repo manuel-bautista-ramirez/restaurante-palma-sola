@@ -9,6 +9,8 @@ import Icon from '@/components/ui/Icon';
 import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
+import { InventarioSkeleton } from '@/components/ui/Skeleton';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 const ESTADO_STOCK_CONFIG: Record<
   'agotado' | 'bajo' | 'disponible',
@@ -90,6 +92,7 @@ export default function InventarioPage() {
   const [filtroCategoriaAlmacen, setFiltroCategoriaAlmacen] = useState<'todos' | 'frio' | 'tiempo'>('todos');
   const [busquedaAlmacen, setBusquedaAlmacen] = useState('');
   const [loadingAlmacen, setLoadingAlmacen] = useState(true);
+  const showSkeletonAlmacen = useDelayedLoading(loadingAlmacen);
 
   // Modal Crear / Editar Insumo
   const [modalInsumoAbierto, setModalInsumoAbierto] = useState(false);
@@ -115,6 +118,7 @@ export default function InventarioPage() {
   const [movimientos, setMovimientos] = useState<MovimientoInventario[]>([]);
   const [filtroMovimientos, setFiltroMovimientos] = useState<'todos' | 'almacen' | 'menu'>('todos');
   const [loadingMenu, setLoadingMenu] = useState(true);
+  const showSkeletonMenu = useDelayedLoading(loadingMenu);
   const [modalRestock, setModalRestock] = useState<InventarioItem | null>(null);
   const [modalAjuste, setModalAjuste] = useState<InventarioItem | null>(null);
   const [cantidad, setCantidad] = useState('');
@@ -620,7 +624,7 @@ export default function InventarioPage() {
     <div className="flex h-screen flex-col bg-slate-950 text-slate-100 overflow-hidden">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-2 pb-2 sm:p-3 sm:pb-3 lg:px-5 lg:pb-20 lg:pt-2 overflow-y-auto">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-2 pb-2 sm:p-3 sm:pb-3 lg:px-5 lg:pb-20 lg:pt-2 overflow-y-auto animate-page-enter">
         {/* Header Principal — compacto */}
         <div className="mb-1.5 shrink-0 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
@@ -784,9 +788,7 @@ export default function InventarioPage() {
             {/* Listado de Insumos */}
             <div className="flex-1 min-h-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90 flex flex-col">
               {loadingAlmacen ? (
-                <div className="flex items-center justify-center py-10">
-                  <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-emerald-500"></div>
-                </div>
+                showSkeletonAlmacen ? <InventarioSkeleton /> : null
               ) : insumosFiltrados.length === 0 ? (
                 <div className="text-center py-10 text-slate-500 m-auto">
                   <Icon icon="solar:box-minimalistic-bold-duotone" className="w-8 h-8 mx-auto mb-1.5 opacity-30 text-slate-400" />
@@ -1081,9 +1083,7 @@ export default function InventarioPage() {
             {/* Listado Menú */}
             <div className="flex flex-col flex-1 min-h-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 p-2 sm:p-3">
               {loadingMenu ? (
-                <div className="flex items-center justify-center py-12">
-                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
-                </div>
+                showSkeletonMenu ? <InventarioSkeleton /> : null
               ) : inventario.length === 0 ? (
                 <div className="text-center py-12 text-slate-500 m-auto">
                   <Icon icon="solar:box-bold" className="w-12 h-12 mx-auto mb-2 opacity-30" />

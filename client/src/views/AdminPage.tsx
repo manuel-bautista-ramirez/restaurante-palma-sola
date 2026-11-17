@@ -201,7 +201,7 @@ function AdminPageContent() {
   return (
     <div className="flex h-screen flex-col bg-slate-950 text-white overflow-hidden">
       <Navbar />
-      <main className="flex-1 px-4 pt-3 pb-12 sm:px-6 sm:pb-14 lg:px-8 lg:pb-16 overflow-y-auto">
+      <main className="flex-1 px-4 pt-3 pb-12 sm:px-6 sm:pb-14 lg:px-8 lg:pb-16 overflow-y-auto animate-page-enter">
         <div className="mx-auto max-w-7xl flex flex-col">
           <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between shrink-0">
             <div>

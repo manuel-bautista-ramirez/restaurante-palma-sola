@@ -9,6 +9,8 @@ import { useToastStore } from '@/stores/toastStore';
 import Icon from '@/components/ui/Icon';
 import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
+import { ReportesSkeleton } from '@/components/ui/Skeleton';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 type Periodo = 'dia' | 'semana' | 'quincena' | 'mes';
 
@@ -28,6 +30,7 @@ export default function ReportesPage() {
   const [ventasPorMetodo, setVentasPorMetodo] = useState<any[]>([]);
   const [topProductos, setTopProductos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
 
   const topProductosPagination = usePagination({
     data: topProductos,
@@ -91,7 +94,7 @@ export default function ReportesPage() {
     <div className="flex h-screen flex-col bg-slate-950 text-slate-100 overflow-hidden">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 pb-32 sm:p-4 sm:pb-36 lg:px-6 lg:pb-24 lg:pt-3 overflow-y-auto">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 pb-32 sm:p-4 sm:pb-36 lg:px-6 lg:pb-24 lg:pt-3 overflow-y-auto animate-page-enter">
         {/* Header */}
         <div className="mb-2 shrink-0 lg:mb-2">
           <h1 className="mb-0.5 text-base font-black text-white font-display lg:text-lg">Reportes de Ventas</h1>
@@ -124,11 +127,9 @@ export default function ReportesPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-20 lg:min-h-0 lg:flex-1">
-            <div className="inline-block animate-spin rounded-full h-10 w-10 border-b-2 border-emerald-500"></div>
-          </div>
+          showSkeleton ? <ReportesSkeleton /> : null
         ) : ventasData ? (
-                  <div className="space-y-2 lg:grid lg:h-full lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:gap-2 lg:space-y-0">
+                  <div className="space-y-2 lg:grid lg:h-full lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:gap-2 lg:space-y-0 animate-fade-slide-up">
             {/* Resumen General */}
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:col-span-2">
               <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-1.5">

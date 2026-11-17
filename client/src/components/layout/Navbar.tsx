@@ -12,9 +12,10 @@ import ModalPortal from '@/components/ui/ModalPortal';
 type ConnectionStatus = 'connected' | 'unstable' | 'disconnected';
 
 const CROP_BOX_SIZE = 240;
+let hasNavbarMountedOnce = false;
 
 export default function Navbar() {
-  const [mounted, setMounted] = useState(false);
+  const [mounted, setMounted] = useState(hasNavbarMountedOnce);
   const { user, logout, updateCurrentUser } = useAuthStore();
   const pathname = usePathname();
   const router = useRouter();
@@ -41,6 +42,7 @@ export default function Navbar() {
   const dragStartRef = useRef({ startX: 0, startY: 0, boxX: 0, boxY: 0, boxW: 0, boxH: 0 });
 
   useEffect(() => {
+    hasNavbarMountedOnce = true;
     setMounted(true);
   }, []);
 

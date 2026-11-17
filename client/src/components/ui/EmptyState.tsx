@@ -23,7 +23,7 @@ export default function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
-      className={`absolute left-4 right-4 top-4 bottom-14 flex flex-col items-center justify-center text-center p-8 sm:p-12 bg-slate-900/60 border border-slate-800/80 rounded-3xl backdrop-blur-md min-h-0 shadow-2xl z-20 ${className}`}
+      className={`absolute left-4 right-4 top-4 bottom-14 flex flex-col items-center justify-center text-center p-8 sm:p-12 bg-slate-900/60 border border-slate-800/80 rounded-3xl backdrop-blur-md min-h-0 shadow-2xl z-20 animate-fade-slide-up ${className}`}
     >
       {/* Botón superior para cerrar la ventana emergente */}
       {onClose && (
