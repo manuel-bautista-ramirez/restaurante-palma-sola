@@ -537,7 +537,7 @@ export default function CajaPage() {
         cargarCuentas();
         setCuentaSeleccionada(null);
       } else {
-        alert(err.message || "Error al procesar cobro");
+        addToast({ title: 'Error', description: err.message || "Error al procesar cobro", type: 'warning', duration: 6000 });
       }
     } finally {
       setProcesando(false);
@@ -610,7 +610,7 @@ export default function CajaPage() {
       });
       cargarCuentas();
     } catch (err: any) {
-      alert(err.message || "Error al confirmar pago");
+      addToast({ title: 'Error', description: err.message || "Error al confirmar pago", type: 'warning', duration: 6000 });
     } finally {
       setProcesando(false);
     }

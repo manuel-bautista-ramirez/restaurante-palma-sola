@@ -6,12 +6,13 @@ import Navbar from '@/components/layout/Navbar';
 import { api, type Producto, type Pedido, type Categoria, type Mesa } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { useAuthStore } from '@/stores/authStore';
-import { useTableStore } from '@/stores/tableStore';
+import { type MesaAtendida,  useTableStore } from '@/stores/tableStore';
 import { useCartStore } from '@/stores/cartStore';
 import { useToastStore } from '@/stores/toastStore';
 import Icon from '@/components/ui/Icon';
 import ObservacionesTags from '@/components/ui/ObservacionesTags';
 import { ITEM_STATES, MESA_STATES, PEDIDO_STATES, PRODUCT_AREAS, SOCKET_EVENTS, USER_ROLES, CUENTA_STATES, type ProductArea } from '@/constants/domain';
+import { confirmDialog } from '@/stores/confirmStore';
 
 export const getCategoriaIcon = (nombre: string): string => {
   if (!nombre) return 'solar:tag-bold';
@@ -354,11 +355,11 @@ export default function ComanderoPage() {
       if (data?.mesaId === numMesa) setPedidoActivo(null);
     };
 
-    const handleMesasAtendidas = (list: any[]) => {
+    const handleMesasAtendidas = (list: MesaAtendida[]) => {
       if (Array.isArray(list)) setMesasAtendidas(list);
     };
 
-    const handleMesasEnCaptura = (list: any[]) => {
+    const handleMesasEnCaptura = (list: MesaAtendida[]) => {
       if (Array.isArray(list)) setMesasEnCaptura(list);
     };
 
@@ -775,7 +776,7 @@ export default function ComanderoPage() {
   };
 
   const handleEliminarItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
-    if (!confirm(`¿Deseas eliminar "${nombreProducto || 'este producto'}" de la comanda? Esta acción solo es posible antes de que empiece a prepararse.`)) {
+    if (!(await confirmDialog(`¿Deseas eliminar "${nombreProducto || 'este producto'}" de la comanda? Esta acción solo es posible antes de que empiece a prepararse.`))) {
       return;
     }
 
@@ -799,7 +800,7 @@ export default function ComanderoPage() {
   };
 
   const handleCancelarPedido = async (pedidoId: number) => {
-    if (!confirm('¿Estás seguro de cancelar este pedido completo? Esta acción no se puede deshacer.')) {
+    if (!(await confirmDialog('¿Estás seguro de cancelar este pedido completo? Esta acción no se puede deshacer.'))) {
       return;
     }
 

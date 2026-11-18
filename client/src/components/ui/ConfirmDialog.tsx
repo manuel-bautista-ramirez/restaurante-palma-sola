@@ -1,4 +1,4 @@
-<|open|>argument key="new_string" type="string"<|sep|>'use client';
+'use client';
 
 import { useConfirmStore } from '@/stores/confirmStore';
 import ModalPortal from '@/components/ui/ModalPortal';

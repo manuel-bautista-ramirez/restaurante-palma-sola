@@ -89,7 +89,8 @@ export interface SocketProductoPayload {
 export interface SocketMesaListaItem {
   mesaId: number;
   meseroId: number;
-  [key: string]: unknown;
+  meseroNombre: string;
+  iniciadoEn: string;
 }
 
 // Eventos cliente → servidor (emit con payload de petición)

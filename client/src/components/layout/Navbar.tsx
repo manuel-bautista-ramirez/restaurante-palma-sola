@@ -9,6 +9,7 @@ import Icon from '@/components/ui/Icon';
 import { api } from '@/services/api';
 import ModalPortal from '@/components/ui/ModalPortal';
 import { USER_ROLES, type UserRole } from '@/constants/domain';
+import { useToastStore } from '@/stores/toastStore';
 
 type ConnectionStatus = 'connected' | 'unstable' | 'disconnected';
 
@@ -17,6 +18,7 @@ const CROP_BOX_SIZE = 240;
 export default function Navbar() {
   const [mounted, setMounted] = useState(false);
   const { user, logout, updateCurrentUser } = useAuthStore();
+  const { addToast } = useToastStore();
   const pathname = usePathname();
   const router = useRouter();
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connected');
@@ -112,7 +114,7 @@ export default function Navbar() {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 20 * 1024 * 1024) {
-        alert('La imagen es muy grande. Por favor usa una imagen menor a 20MB.');
+        addToast({ title: 'Imagen muy grande', description: 'Por favor usa una imagen menor a 20MB.', type: 'warning', duration: 5000 });
         return;
       }
 
@@ -155,7 +157,7 @@ export default function Navbar() {
         img.src = base64;
       };
       reader.onerror = () => {
-        alert('Error al cargar la imagen. Por favor intenta con otra.');
+        addToast({ title: 'Error', description: 'No se pudo cargar la imagen. Intenta con otra.', type: 'warning', duration: 5000 });
       };
       reader.readAsDataURL(file);
     }
@@ -364,7 +366,7 @@ export default function Navbar() {
       setShowProfileModal(false);
     } catch (error) {
       console.error('Error al guardar perfil:', error);
-      alert('Error al guardar el perfil. Por favor intenta nuevamente.');
+      addToast({ title: 'Error', description: 'No se pudo guardar el perfil. Intenta nuevamente.', type: 'warning', duration: 5000 });
     }
   };
 

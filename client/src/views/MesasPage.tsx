@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import { useTableStore } from '@/stores/tableStore';
+import { type MesaAtendida,  useTableStore } from '@/stores/tableStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
 import { socketService } from '@/services/socket';
@@ -185,13 +185,13 @@ export default function MesasPage() {
       loadMesas();
     };
 
-    const handleMesasAtendidas = (list: any[]) => {
+    const handleMesasAtendidas = (list: MesaAtendida[]) => {
       if (Array.isArray(list)) {
         setMesasAtendidas(list);
       }
     };
 
-    const handleMesasEnCaptura = (list: any[]) => {
+    const handleMesasEnCaptura = (list: MesaAtendida[]) => {
       if (Array.isArray(list)) {
         setMesasEnCaptura(list);
       }
@@ -277,7 +277,12 @@ export default function MesasPage() {
       });
       setModalMesa(null);
     } catch (err: any) {
-      alert(err.message || 'Error al cambiar estado');
+      addToast({
+        title: 'Error',
+        description: err.message || 'Error al cambiar estado',
+        type: 'warning',
+        duration: 5000,
+      });
     }
   };
 

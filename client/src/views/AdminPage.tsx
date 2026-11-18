@@ -16,6 +16,7 @@ import BackupsAdminTab from '@/components/admin/BackupsAdminTab';
 import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
 import { SOCKET_EVENTS, USER_ROLES } from '@/constants/domain';;
+import { confirmDialog } from '@/stores/confirmStore';
 
 type Tab = 'menu' | 'usuarios' | 'mesas' | 'permisos' | 'sistema' | 'respaldos' | 'restaurante';
 type Health = Awaited<ReturnType<typeof api.getAdminHealth>>;
@@ -155,7 +156,7 @@ function AdminPageContent() {
       return;
     }
 
-    if (!confirm(`¿Estás seguro de que deseas eliminar permanentemente la cuenta de "${userToDelete.nombre}" (@${userToDelete.usuario})?`)) {
+    if (!(await confirmDialog(`¿Estás seguro de que deseas eliminar permanentemente la cuenta de "${userToDelete.nombre}" (@${userToDelete.usuario})?`))) {
       return;
     }
 

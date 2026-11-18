@@ -7,6 +7,8 @@ import Footer from "@/components/layout/Footer";
 import { api, type Pedido } from "@/services/api";
 import { socketService } from "@/services/socket";
 import { useToastStore } from "@/stores/toastStore";
+import { PRODUCT_AREAS, SOCKET_EVENTS } from "@/constants/domain";
+import type { SocketItemEstadoPayload } from "@/services/socketTypes";
 import Icon from "@/components/ui/Icon";
 import EmptyState from "@/components/ui/EmptyState";
 
@@ -88,30 +90,30 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
     cargarComandas();
 
     const timerInterval = setInterval(() => setCurrentTime(Date.now()), 1000);
-    const eventName = area === "cocina" ? "comanda_cocina" : "comanda_bar";
+    const eventName = area === PRODUCT_AREAS.KITCHEN ? SOCKET_EVENTS.COMANDA_COCINA : SOCKET_EVENTS.COMANDA_BAR;
 
     const handleNuevaComanda = () => {
       reproducirAlertaSonora();
       cargarComandas();
     };
 
-    const handleItemActualizado = (data: any) => {
+    const handleItemActualizado = (data: SocketItemEstadoPayload) => {
       console.log("📡 Cliente cocina recibió item_estado_cambiado_area:", data);
       // Cocina siempre recibe notificaciones para mantener su vista actualizada
       cargarComandas();
     };
 
     socketService.on(eventName, handleNuevaComanda);
-    socketService.on("comanda_creada", handleNuevaComanda);
-    socketService.on("item_estado_cambiado_area", handleItemActualizado);
-    socketService.on("item_eliminado", handleItemActualizado);
+    socketService.on(SOCKET_EVENTS.COMANDA_CREADA, handleNuevaComanda);
+    socketService.on(SOCKET_EVENTS.ITEM_ESTADO_CAMBIADO_AREA, handleItemActualizado);
+    socketService.on(SOCKET_EVENTS.ITEM_ELIMINADO, handleItemActualizado);
 
     return () => {
       clearInterval(timerInterval);
       socketService.off(eventName, handleNuevaComanda);
-      socketService.off("comanda_creada", handleNuevaComanda);
-      socketService.off("item_estado_cambiado_area", handleItemActualizado);
-      socketService.off("item_eliminado", handleItemActualizado);
+      socketService.off(SOCKET_EVENTS.COMANDA_CREADA, handleNuevaComanda);
+      socketService.off(SOCKET_EVENTS.ITEM_ESTADO_CAMBIADO_AREA, handleItemActualizado);
+      socketService.off(SOCKET_EVENTS.ITEM_ELIMINADO, handleItemActualizado);
     };
   }, [area, cargarComandas, reproducirAlertaSonora]);
 
@@ -123,7 +125,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       await cargarComandas();
       resetScrollPedido(pedidoId);
     } catch (err: any) {
-      alert(err.message || "Error al iniciar preparación");
+      addToast({ title: 'Error', description: err.message || "Error al iniciar preparación", type: 'warning', duration: 6000 });
     }
   };
 
@@ -141,7 +143,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       await cargarComandas();
       resetScrollPedido(pedidoId);
     } catch (err: any) {
-      alert(err.message || "Error al marcar como servido");
+      addToast({ title: 'Error', description: err.message || "Error al marcar como servido", type: 'warning', duration: 6000 });
     }
   };
 
@@ -159,7 +161,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       await cargarComandas();
       resetScrollPedido(pedidoId);
     } catch (err: any) {
-      alert(err.message || "Error al notificar al mesero");
+      addToast({ title: 'Error', description: err.message || "Error al notificar al mesero", type: 'warning', duration: 6000 });
     }
   };
 
@@ -184,7 +186,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
       await cargarComandas();
       resetScrollPedido(pedidoId);
     } catch (err: any) {
-      alert(err.message || "Error al revertir estado");
+      addToast({ title: 'Error', description: err.message || "Error al revertir estado", type: 'warning', duration: 6000 });
     }
   };
 

@@ -11,6 +11,7 @@ import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
 import { ALMACEN_CATEGORIAS, ALMACEN_MOVIMIENTOS, STOCK_STATES, INVENTARIO_TIPOS, INVENTARIO_ORIGEN, PRODUCT_AREAS } from '@/constants/domain';
 import type { StockState, AlmacenCategoria, AlmacenMovimiento, AjusteInventarioTipo, InventarioOrigen } from '@/constants/domain';
+import { confirmDialog } from '@/stores/confirmStore';
 
 const ESTADO_STOCK_CONFIG: Record<
   StockState,
@@ -297,7 +298,7 @@ export default function InventarioPage() {
   };
 
   const handleEliminarInsumo = async (item: InsumoAlmacen) => {
-    if (!confirm(`¿Eliminar permanentemente "${item.nombre}" del almacén?`)) return;
+    if (!(await confirmDialog(`¿Eliminar permanentemente "${item.nombre}" del almacén?`))) return;
 
     try {
       await api.deleteInsumoAlmacen(item.id);
@@ -535,7 +536,7 @@ export default function InventarioPage() {
       return;
     }
 
-    if (!confirm(`¿Eliminar permanentemente "${item.producto_nombre}" del menú?`)) return;
+    if (!(await confirmDialog(`¿Eliminar permanentemente "${item.producto_nombre}" del menú?`))) return;
 
     try {
       await api.deleteProducto(item.producto_id);

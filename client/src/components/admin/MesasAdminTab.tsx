@@ -6,6 +6,7 @@ import { api, isNetworkOrServerError, type Mesa } from '@/services/api';
 import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
 import { MESA_STATES } from '@/constants/domain';;
+import { confirmDialog } from '@/stores/confirmStore';
 
 export default function MesasAdminTab() {
   const [mesas, setMesas] = useState<Mesa[]>([]);
@@ -122,7 +123,7 @@ export default function MesasAdminTab() {
       return;
     }
 
-    if (!confirm(`¿Eliminar la mesa "${mesa.numero}"?`)) return;
+    if (!(await confirmDialog(`¿Eliminar la mesa "${mesa.numero}"?`))) return;
 
     try {
       await api.deleteMesa(mesa.id);
