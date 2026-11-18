@@ -1,4 +1,10 @@
 import { io, Socket } from 'socket.io-client';
+import { SOCKET_EVENTS } from '@/constants/domain';
+import type { SocketPayloads } from './socketTypes';
+
+type SocketEventName = keyof SocketPayloads;
+type SocketEventPayload<E extends SocketEventName> = SocketPayloads[E];
+type SocketEventCallback<E extends SocketEventName> = (payload: SocketEventPayload<E>) => void;
 
 // Detectar la IP actual de forma dinámica
 const getSocketUrl = () => {
@@ -46,7 +52,7 @@ class SocketService {
       this.socket.on('connect', () => {
         console.log('🔌 Conectado a WebSockets:', this.socket?.id);
         if (this.currentRole) {
-          this.socket?.emit('unirse_sala', { rol: this.currentRole, userId: this.currentUserId });
+          this.socket?.emit(SOCKET_EVENTS.UNIRSE_SALA, { rol: this.currentRole, userId: this.currentUserId });
           console.log(`🔌 Unido a sala: ${this.currentRole} (user_${this.currentUserId})`);
         }
       });
@@ -60,19 +66,19 @@ class SocketService {
       });
 
       // Escuchar confirmación de unión a sala
-      this.socket.on('welcome', (data: any) => {
+      this.socket.on(SOCKET_EVENTS.WELCOME, (data) => {
         console.log('🔌 Mensaje de bienvenida recibido:', data);
       });
 
       // Escuchar cierre de sesión forzosa (usuario desactivado o eliminado por el administrador)
-      this.socket.on('sesion_cerrada', (data: any) => {
+      this.socket.on(SOCKET_EVENTS.SESION_CERRADA, (data) => {
         console.warn('🔒 Sesión cerrada forzosamente por WebSocket:', data);
         console.warn('🔒 Usuario actual:', this.currentUserId);
         console.warn('🔒 Datos del evento:', JSON.stringify(data));
         this.forceLogout(data?.motivo);
       });
 
-      this.socket.on('usuario_inactivo', (data: any) => {
+      this.socket.on(SOCKET_EVENTS.USUARIO_INACTIVO, (data) => {
         console.warn('🔒 Evento usuario_inactivo recibido:', data);
         if (typeof window !== 'undefined') {
           try {
@@ -100,7 +106,7 @@ class SocketService {
 
     // Unirse a sala si está conectado y hay cambios
     if (this.socket.connected && (rol !== undefined || userId !== undefined)) {
-      this.socket.emit('unirse_sala', { rol: this.currentRole, userId: this.currentUserId });
+      this.socket.emit(SOCKET_EVENTS.UNIRSE_SALA, { rol: this.currentRole, userId: this.currentUserId });
       console.log(`🔌 Unido a sala: ${this.currentRole} (user_${this.currentUserId})`);
       console.log(`🔌 Socket connected: ${this.socket.connected}`);
       console.log(`🔌 Socket ID: ${this.socket.id}`);
@@ -115,28 +121,28 @@ class SocketService {
       this.currentUserId = userId;
     }
     if (this.socket?.connected) {
-      this.socket.emit('unirse_sala', { rol: this.currentRole, userId: this.currentUserId });
+      this.socket.emit(SOCKET_EVENTS.UNIRSE_SALA, { rol: this.currentRole, userId: this.currentUserId });
       console.log(`🔌 Unido a sala: ${this.currentRole} (user_${this.currentUserId})`);
     }
   }
 
-  on(event: string, callback: (...args: any[]) => void) {
-    this.socket?.on(event, callback);
+  on<E extends SocketEventName>(event: E, callback: SocketEventCallback<E>) {
+    this.socket?.on(event, callback as any);
   }
 
-  off(event: string, callback?: (...args: any[]) => void) {
+  off<E extends SocketEventName>(event: E, callback?: SocketEventCallback<E>) {
     if (callback) {
-      this.socket?.off(event, callback);
+      this.socket?.off(event, callback as any);
     } else {
       this.socket?.off(event);
     }
   }
 
-  emit(event: string, data?: any) {
+  emit<E extends SocketEventName>(event: E, data?: SocketEventPayload<E>) {
     this.socket?.emit(event, data);
   }
 
-  emitWithAck<T>(event: string, data?: any): Promise<T> {
+  emitWithAck<T>(event: SocketEventName, data?: SocketPayloads[SocketEventName]): Promise<T> {
     if (!this.socket?.connected) {
       return Promise.reject(new Error('No hay conexión con el servidor en tiempo real.'));
     }

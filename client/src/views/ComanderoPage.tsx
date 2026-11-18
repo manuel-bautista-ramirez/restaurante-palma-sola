@@ -11,6 +11,7 @@ import { useCartStore } from '@/stores/cartStore';
 import { useToastStore } from '@/stores/toastStore';
 import Icon from '@/components/ui/Icon';
 import ObservacionesTags from '@/components/ui/ObservacionesTags';
+import { ITEM_STATES, MESA_STATES, PEDIDO_STATES, PRODUCT_AREAS, SOCKET_EVENTS, USER_ROLES, CUENTA_STATES, type ProductArea } from '@/constants/domain';
 
 export const getCategoriaIcon = (nombre: string): string => {
   if (!nombre) return 'solar:tag-bold';
@@ -219,7 +220,7 @@ export default function ComanderoPage() {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [categoriaActiva, setCategoriaActiva] = useState<string>('todos');
   const [busqueda, setBusqueda] = useState<string>('');
-  const [filtroArea, setFiltroArea] = useState<'todas' | 'cocina' | 'bar'>('todas');
+  const [filtroArea, setFiltroArea] = useState<'todas' | ProductArea>('todas');
   const [loading, setLoading] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
@@ -292,8 +293,8 @@ export default function ComanderoPage() {
       const mesaActual = mesas.find((m) => m.id === Number(mesaId));
 
       // Verificar si la mesa está fuera de servicio o reservada (solo para meseros)
-      if (mesaActual && user?.rol !== 'administrador') {
-        if (mesaActual.estado === 'fuera_de_servicio') {
+      if (mesaActual && user?.rol !== USER_ROLES.ADMIN) {
+        if (mesaActual.estado === MESA_STATES.OUT_OF_SERVICE) {
           addToast({
             title: `Mesa #${mesaActual.numero} Fuera de Servicio`,
             description: 'Esta mesa no está disponible para atender comandas. Contacte al administrador.',
@@ -303,7 +304,7 @@ export default function ComanderoPage() {
           router.push('/mesas');
           return;
         }
-        if (mesaActual.estado === 'reservada') {
+        if (mesaActual.estado === MESA_STATES.RESERVED) {
           addToast({
             title: `Mesa #${mesaActual.numero} Reservada`,
             description: 'Esta mesa está reservada. Espere a que el administrador libere la reserva.',
@@ -317,13 +318,13 @@ export default function ComanderoPage() {
 
       setMesaActual(mesaActual || null);
 
-      if (mesaActual && mesaActual.estado === 'disponible') {
+      if (mesaActual && mesaActual.estado === MESA_STATES.AVAILABLE) {
         setPedidoActivo(null);
         return;
       }
 
       const data = await api.getPedidos(undefined, undefined, Number(mesaId));
-      const activo = data.find((p: any) => p.mesa_id === Number(mesaId) && p.estado !== 'cancelado' && p.cuenta_estado !== 'pagada');
+      const activo = data.find((p: any) => p.mesa_id === Number(mesaId) && p.estado !== PEDIDO_STATES.CANCELLED && p.cuenta_estado !== CUENTA_STATES.PAID);
       setPedidoActivo(activo || null);
     } catch (err) {
       console.error('Error al cargar comanda activa de mesa:', err);
@@ -344,7 +345,7 @@ export default function ComanderoPage() {
     const numMesa = Number(mesaId);
 
     const handleUpdate = (data?: any) => {
-      if (!data || data.estado === 'listo' || data.estado === 'entregado') {
+      if (!data || data.estado === ITEM_STATES.READY || data.estado === ITEM_STATES.DELIVERED) {
         cargarPedidoActivo();
       }
     };
@@ -374,21 +375,21 @@ export default function ComanderoPage() {
       }
     };
 
-    socketService.on('item_estado_actualizado', handleUpdate);
-    socketService.on('comanda_creada', handleUpdate);
-    socketService.on('estado_mesa_actualizado', handleUpdate);
-    socketService.on('pago_procesado', handlePago);
-    socketService.on('mesas_atendidas_actualizadas', handleMesasAtendidas);
-    socketService.on('mesas_en_captura_actualizadas', handleMesasEnCaptura);
-    socketService.on('producto_actualizado', handleProductoActualizado);
+    socketService.on(SOCKET_EVENTS.ITEM_ESTADO_ACTUALIZADO, handleUpdate);
+    socketService.on(SOCKET_EVENTS.COMANDA_CREADA, handleUpdate);
+    socketService.on(SOCKET_EVENTS.ESTADO_MESA_ACTUALIZADO, handleUpdate);
+    socketService.on(SOCKET_EVENTS.PAGO_PROCESADO, handlePago);
+    socketService.on(SOCKET_EVENTS.MESAS_ATENDIDAS_ACTUALIZADAS, handleMesasAtendidas);
+    socketService.on(SOCKET_EVENTS.MESAS_EN_CAPTURA_ACTUALIZADAS, handleMesasEnCaptura);
+    socketService.on(SOCKET_EVENTS.PRODUCTO_ACTUALIZADO, handleProductoActualizado);
 
     const iniciarCaptura = async () => {
       try {
         const mesas = await api.getMesas();
         const mesaActual = mesas.find((m) => m.id === numMesa);
 
-        if (mesaActual && user?.rol !== 'administrador') {
-          if (mesaActual.estado === 'fuera_de_servicio') {
+        if (mesaActual && user?.rol !== USER_ROLES.ADMIN) {
+          if (mesaActual.estado === MESA_STATES.OUT_OF_SERVICE) {
             addToast({
               title: `Mesa #${mesaActual.numero} Fuera de Servicio`,
               description: 'Esta mesa no está disponible para atender comandas. Contacte al administrador.',
@@ -398,7 +399,7 @@ export default function ComanderoPage() {
             router.push('/mesas');
             return;
           }
-          if (mesaActual.estado === 'reservada') {
+          if (mesaActual.estado === MESA_STATES.RESERVED) {
             addToast({
               title: `Mesa #${mesaActual.numero} Reservada`,
               description: 'Esta mesa está reservada. Espere a que el administrador libere la reserva.',
@@ -424,7 +425,7 @@ export default function ComanderoPage() {
         }
 
         const resultado = await socketService.emitWithAck<{ ok: boolean; meseroNombre?: string }>(
-          'mesa:iniciar_captura',
+          SOCKET_EVENTS.MESA_INICIAR_CAPTURA,
           {
             mesaId: numMesa,
             meseroId: user?.id,
@@ -447,7 +448,7 @@ export default function ComanderoPage() {
 
         capturaAdquirida = true;
         if (cancelado) {
-          socketService.emit('mesa:terminar_captura', { mesaId: numMesa });
+          socketService.emit(SOCKET_EVENTS.MESA_TERMINAR_CAPTURA, { mesaId: numMesa });
           return;
         }
 
@@ -477,15 +478,15 @@ export default function ComanderoPage() {
 
     return () => {
       cancelado = true;
-      socketService.off('item_estado_actualizado', handleUpdate);
-      socketService.off('comanda_creada', handleUpdate);
-      socketService.off('estado_mesa_actualizado', handleUpdate);
-      socketService.off('pago_procesado', handlePago);
-      socketService.off('mesas_atendidas_actualizadas', handleMesasAtendidas);
-      socketService.off('mesas_en_captura_actualizadas', handleMesasEnCaptura);
-      socketService.off('producto_actualizado', handleProductoActualizado);
+      socketService.off(SOCKET_EVENTS.ITEM_ESTADO_ACTUALIZADO, handleUpdate);
+      socketService.off(SOCKET_EVENTS.COMANDA_CREADA, handleUpdate);
+      socketService.off(SOCKET_EVENTS.ESTADO_MESA_ACTUALIZADO, handleUpdate);
+      socketService.off(SOCKET_EVENTS.PAGO_PROCESADO, handlePago);
+      socketService.off(SOCKET_EVENTS.MESAS_ATENDIDAS_ACTUALIZADAS, handleMesasAtendidas);
+      socketService.off(SOCKET_EVENTS.MESAS_EN_CAPTURA_ACTUALIZADAS, handleMesasEnCaptura);
+      socketService.off(SOCKET_EVENTS.PRODUCTO_ACTUALIZADO, handleProductoActualizado);
       if (capturaAdquirida) {
-        socketService.emit('mesa:terminar_captura', { mesaId: numMesa });
+        socketService.emit(SOCKET_EVENTS.MESA_TERMINAR_CAPTURA, { mesaId: numMesa });
       }
     };
   }, [mesaId, user, setMesaId, cargarPedidoActivo, addToast, setMesasAtendidas, setMesasEnCaptura, router]);
@@ -506,11 +507,11 @@ export default function ComanderoPage() {
 
   // Contadores por área
   const conteoCocina = useMemo(
-    () => productos.filter((p) => p.disponible && p.area === 'cocina').length,
+    () => productos.filter((p) => p.disponible && p.area === PRODUCT_AREAS.KITCHEN).length,
     [productos]
   );
   const conteoBar = useMemo(
-    () => productos.filter((p) => p.disponible && p.area === 'bar').length,
+    () => productos.filter((p) => p.disponible && p.area === PRODUCT_AREAS.BAR).length,
     [productos]
   );
 
@@ -735,7 +736,7 @@ export default function ComanderoPage() {
 
   const handleLlevarItem = async (pedidoId: number, itemId: number, nombreProducto?: string) => {
     try {
-      await api.updateItemEstado(pedidoId, itemId, 'en_entrega');
+      await api.updateItemEstado(pedidoId, itemId, ITEM_STATES.IN_DELIVERY);
       addToast({
         title: `Llevando a mesa`,
         description: `${nombreProducto || 'Platillo'} retirado. En camino a comensales`,
@@ -822,8 +823,8 @@ export default function ComanderoPage() {
   };
 
   const itemsActivos = pedidoActivo?.items || [];
-  const itemsListosCount = itemsActivos.filter((i) => i.estado_item === 'listo').length;
-  const itemsEnEntregaCount = itemsActivos.filter((i) => i.estado_item === 'en_entrega').length;
+  const itemsListosCount = itemsActivos.filter((i) => i.estado_item === ITEM_STATES.READY).length;
+  const itemsEnEntregaCount = itemsActivos.filter((i) => i.estado_item === ITEM_STATES.IN_DELIVERY).length;
   const totalActivo = itemsActivos.reduce((sum, i) => sum + i.precio_unitario * i.cantidad, 0);
 
   const handleEnviarComanda = async () => {
@@ -834,8 +835,8 @@ export default function ComanderoPage() {
       const mesas = await api.getMesas();
       const mesaActual = mesas.find((m) => m.id === Number(mesaId));
 
-      if (mesaActual && user?.rol !== 'administrador') {
-        if (mesaActual.estado === 'fuera_de_servicio') {
+      if (mesaActual && user?.rol !== USER_ROLES.ADMIN) {
+        if (mesaActual.estado === MESA_STATES.OUT_OF_SERVICE) {
           addToast({
             title: `Mesa #${mesaActual.numero} Fuera de Servicio`,
             description: 'No se puede enviar comanda a una mesa fuera de servicio. Contacte al administrador.',
@@ -844,7 +845,7 @@ export default function ComanderoPage() {
           });
           return;
         }
-        if (mesaActual.estado === 'reservada') {
+        if (mesaActual.estado === MESA_STATES.RESERVED) {
           addToast({
             title: `Mesa #${mesaActual.numero} Reservada`,
             description: 'No se puede enviar comanda a una mesa reservada. Espere a que el administrador libere la reserva.',
@@ -885,7 +886,7 @@ export default function ComanderoPage() {
       if (!meseroResponsable) {
         const pedidosMesa = await api.getPedidos(undefined, undefined, Number(mesaId));
         const pedidoInicial = pedidosMesa
-          .filter((pedido) => pedido.estado !== 'cancelado' && pedido.cuenta_estado !== 'pagada')
+          .filter((pedido) => pedido.estado !== PEDIDO_STATES.CANCELLED && pedido.cuenta_estado !== CUENTA_STATES.PAID)
           .sort((a, b) => new Date(a.fecha_creacion).getTime() - new Date(b.fecha_creacion).getTime())[0];
         if (pedidoInicial) {
           meseroResponsable = {
@@ -901,7 +902,7 @@ export default function ComanderoPage() {
         ? { id: user.id, nombre: user.nombre || 'Mesero' }
         : null);
       if (responsableParaMesa) {
-        socketService.emit('mesa:iniciar_atencion', {
+        socketService.emit(SOCKET_EVENTS.MESA_INICIAR_ATENCION, {
           mesaId: Number(mesaId),
           meseroId: responsableParaMesa.id,
           meseroNombre: responsableParaMesa.nombre,
@@ -927,7 +928,7 @@ export default function ComanderoPage() {
 
   const numMesa = Number(mesaId);
   const otraAtencion = mesasAtendidas.find(
-    (a) => a.mesaId === numMesa && a.meseroId !== user?.id && user?.rol === 'mesero'
+    (a) => a.mesaId === numMesa && a.meseroId !== user?.id && user?.rol === USER_ROLES.WAITER
   );
 
   return (
@@ -1052,9 +1053,9 @@ export default function ComanderoPage() {
 
               <button
                 type="button"
-                onClick={() => setFiltroArea('cocina')}
+                onClick={() => setFiltroArea(PRODUCT_AREAS.KITCHEN)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
-                  filtroArea === 'cocina'
+                  filtroArea === PRODUCT_AREAS.KITCHEN
                     ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
                     : 'text-slate-400 hover:text-amber-300'
                 }`}
@@ -1068,9 +1069,9 @@ export default function ComanderoPage() {
 
               <button
                 type="button"
-                onClick={() => setFiltroArea('bar')}
+                onClick={() => setFiltroArea(PRODUCT_AREAS.BAR)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
-                  filtroArea === 'bar'
+                  filtroArea === PRODUCT_AREAS.BAR
                     ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/30'
                     : 'text-slate-400 hover:text-cyan-300'
                 }`}
@@ -1241,14 +1242,14 @@ export default function ComanderoPage() {
                               <div className="flex justify-between items-start mb-1">
                                 <span
                                   className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md border flex items-center gap-1 ${
-                                    prod.area === 'cocina'
+                                    prod.area === PRODUCT_AREAS.KITCHEN
                                       ? 'bg-amber-950/40 text-amber-300 border-amber-800/60'
                                       : 'bg-cyan-950/40 text-cyan-300 border-cyan-800/60'
                                   }`}
                                 >
                                   <Icon
                                     icon={
-                                      prod.area === 'cocina'
+                                      prod.area === PRODUCT_AREAS.KITCHEN
                                         ? 'solar:chef-hat-bold'
                                         : 'solar:wineglass-triangle-bold'
                                     }
@@ -1370,14 +1371,14 @@ export default function ComanderoPage() {
                           <div className="flex justify-between items-start mb-1">
                             <span
                               className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md border flex items-center gap-1 ${
-                                prod.area === 'cocina'
+                                prod.area === PRODUCT_AREAS.KITCHEN
                                   ? 'bg-amber-950/40 text-amber-300 border-amber-800/60'
                                   : 'bg-cyan-950/40 text-cyan-300 border-cyan-800/60'
                               }`}
                             >
                               <Icon
                                 icon={
-                                  prod.area === 'cocina'
+                                  prod.area === PRODUCT_AREAS.KITCHEN
                                     ? 'solar:chef-hat-bold'
                                     : 'solar:wineglass-triangle-bold'
                                 }
@@ -1708,7 +1709,7 @@ export default function ComanderoPage() {
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {user?.rol === 'administrador' && pedidoActivo && (
+                  {user?.rol === USER_ROLES.ADMIN && pedidoActivo && (
                     <button
                       onClick={() => handleCancelarPedido(pedidoActivo.id)}
                       className="py-1.5 px-3 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs rounded-xl shadow-lg shadow-rose-600/30 flex items-center gap-1.5 transition cursor-pointer"
@@ -1750,11 +1751,11 @@ export default function ComanderoPage() {
                     <div
                       key={item.id}
                       className={`p-3 rounded-2xl border transition-all ${
-                        item.estado_item === 'listo'
-                          ? item.area === 'bar'
+                        item.estado_item === ITEM_STATES.READY
+                          ? item.area === PRODUCT_AREAS.BAR
                             ? 'bg-cyan-950/40 border-cyan-500/60 shadow-md shadow-cyan-950/50 ring-1 ring-cyan-500/50'
                             : 'bg-purple-950/40 border-purple-500/60 shadow-md shadow-purple-950/50 ring-1 ring-purple-500/50'
-                          : item.estado_item === 'servido'
+                          : item.estado_item === ITEM_STATES.SERVED
                           ? 'bg-slate-950/40 border-slate-800/80 opacity-80'
                           : 'bg-slate-950/80 border-slate-800'
                       }`}
@@ -1779,7 +1780,7 @@ export default function ComanderoPage() {
                           <div className="flex items-center gap-2 mt-1 pl-8">
                             <span className="text-[10px] text-slate-500 uppercase font-bold flex items-center gap-1">
                               <Icon
-                                icon={item.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:wineglass-triangle-bold'}
+                                icon={item.area === PRODUCT_AREAS.KITCHEN ? 'solar:chef-hat-bold' : 'solar:wineglass-triangle-bold'}
                                 className="w-3 h-3"
                               />
                               {item.area}
@@ -1792,20 +1793,20 @@ export default function ComanderoPage() {
 
                         {/* Estado y Acción de Entregar */}
                         <div className="shrink-0 flex flex-col items-end gap-1">
-                          {item.estado_item === 'listo' ? (
+                          {item.estado_item === ITEM_STATES.READY ? (
                             <div className="flex flex-col items-end gap-1">
                               <span
                                 className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md animate-pulse flex items-center gap-1 ${
-                                  item.area === 'bar'
+                                  item.area === PRODUCT_AREAS.BAR
                                     ? 'text-cyan-300 bg-cyan-950/80 border border-cyan-500/50'
                                     : 'text-purple-300 bg-purple-950/80 border border-purple-500/50'
                                 }`}
                               >
                                 <Icon
-                                  icon={item.area === 'bar' ? 'solar:wineglass-triangle-bold' : 'solar:bell-bing-bold'}
-                                  className={`w-3 h-3 ${item.area === 'bar' ? 'text-cyan-400' : 'text-purple-400'}`}
+                                  icon={item.area === PRODUCT_AREAS.BAR ? 'solar:wineglass-triangle-bold' : 'solar:bell-bing-bold'}
+                                  className={`w-3 h-3 ${item.area === PRODUCT_AREAS.BAR ? 'text-cyan-400' : 'text-purple-400'}`}
                                 />
-                                {item.area === 'bar' ? 'Bebida en barra' : 'Listo en barra'}
+                                {item.area === PRODUCT_AREAS.BAR ? 'Bebida en barra' : 'Listo en barra'}
                               </span>
                               <button
                                 onClick={() => pedidoActivo && handleLlevarItem(pedidoActivo.id, item.id, item.producto_nombre)}
@@ -1815,7 +1816,7 @@ export default function ComanderoPage() {
                                 <span>Llevar a Mesa</span>
                               </button>
                             </div>
-                          ) : item.estado_item === 'en_entrega' ? (
+                          ) : item.estado_item === ITEM_STATES.IN_DELIVERY ? (
                             <div className="flex flex-col items-end gap-1">
                               <span className="text-[9px] font-black text-cyan-300 uppercase bg-cyan-950/80 border border-cyan-500/50 px-2 py-0.5 rounded-md flex items-center gap-1 animate-pulse">
                                 <Icon icon="solar:walking-round-bold" className="w-3 h-3 text-cyan-400" />
@@ -1829,12 +1830,12 @@ export default function ComanderoPage() {
                                 <span>Marcar Entregado</span>
                               </button>
                             </div>
-                          ) : item.estado_item === 'entregado' ? (
+                          ) : item.estado_item === ITEM_STATES.DELIVERED ? (
                             <span className="px-2 py-0.5 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 text-[10px] font-extrabold flex items-center gap-1">
                               <Icon icon="solar:check-read-bold" className="w-3 h-3" />
                               Entregado
                             </span>
-                          ) : item.estado_item === 'en_preparacion' ? (
+                          ) : item.estado_item === ITEM_STATES.IN_PREPARATION ? (
                             <div className="flex flex-col items-end gap-1">
                               <span className="px-2 py-0.5 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-800/60 text-[10px] font-extrabold flex items-center gap-1">
                                 <Icon icon="solar:fire-bold" className="w-3 h-3" />
@@ -1919,7 +1920,7 @@ export default function ComanderoPage() {
             ? JSON.parse(productoNota.modificadores || '{}')
             : {};
 
-        const esCocina = productoNota.area === 'cocina';
+        const esCocina = productoNota.area === PRODUCT_AREAS.KITCHEN;
 
         return (
           <div

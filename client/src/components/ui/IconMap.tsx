@@ -281,9 +281,6 @@ export const iconMap: Record<string, string> = {
   'solar:card-recive-bold': 'CreditCard',
   'solar:card-send-bold': 'CreditCard',
   'solar:transfer-horizontal-bold': 'ArrowLeftRight',
-  'solar:document-text-bold': 'FileText',
-  'solar:tag-price-bold': 'Tag',
-  'solar:history-bold': 'History',
 };
 
 export function getLucideIcon(iconName: string): string | null {

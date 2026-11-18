@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useSocketToasts } from '@/services/useSocketToasts';
 import ToastContainer from '@/components/ui/ToastContainer';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 export default function AppProviders({ children }: { children: ReactNode }) {
   useSocketToasts();
@@ -10,6 +11,7 @@ export default function AppProviders({ children }: { children: ReactNode }) {
   return (
     <>
       <ToastContainer />
+      <ConfirmDialog />
       {children}
     </>
   );

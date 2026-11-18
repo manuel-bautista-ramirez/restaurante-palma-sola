@@ -1,3 +1,17 @@
+import type {
+  AlmacenCategoria,
+  AlmacenMovimiento,
+  AjusteInventarioTipo,
+  InventarioOrigen,
+  InventarioTipo,
+  ItemState,
+  MesaState,
+  PaymentMethod,
+  ProductArea,
+  StockState,
+  UserRole,
+} from '@/constants/domain';
+
 const getApiUrl = () => {
   if (typeof window !== 'undefined') {
     // Detectar si estamos accediendo desde la red (no localhost)
@@ -10,7 +24,7 @@ const getApiUrl = () => {
     return '/api';
   }
   return (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || '/api';
-};
+}
 const API_URL = getApiUrl();
 
 // Todas las llamadas a la API envían la cookie httpOnly de sesión.
@@ -55,7 +69,7 @@ export interface UserInfo {
   id: number;
   nombre: string;
   usuario: string;
-  rol: 'administrador' | 'mesero' | 'cajero' | 'cocinero' | 'barman';
+  rol: UserRole;
   foto_url?: string | null;
 }
 
@@ -75,7 +89,7 @@ export interface Mesa {
   numero: number;
   capacidad: number;
   zona: string | null;
-  estado: 'disponible' | 'ocupada' | 'en_proceso' | 'servido' | 'esperando_pago' | 'pagada' | 'reservada' | 'fuera_de_servicio';
+  estado: MesaState;
   cliente_reserva: string | null;
 }
 
@@ -102,7 +116,7 @@ export interface Producto {
   nombre: string;
   descripcion?: string;
   precio: number;
-  area: 'cocina' | 'bar';
+  area: ProductArea;
   disponible: boolean | number;
   controla_inventario?: boolean | number;
   stock?: number;
@@ -119,7 +133,7 @@ export interface CreateProductoInput {
   nombre: string;
   descripcion?: string;
   precio: number;
-  area: 'cocina' | 'bar';
+  area: ProductArea;
   disponible?: boolean;
   controla_inventario?: boolean;
   stock?: number;
@@ -141,11 +155,11 @@ export interface DetallePedido {
   producto_id: number;
   producto_nombre: string;
   codigo: string;
-  area: 'cocina' | 'bar';
+  area: ProductArea;
   cantidad: number;
   precio_unitario: number;
   observaciones?: string | null;
-  estado_item: 'pendiente' | 'en_preparacion' | 'listo' | 'en_entrega' | 'servido' | 'entregado';
+  estado_item: ItemState;
   fecha_inicio_preparacion?: string | null;
   fecha_servido?: string | null;
   fecha_listo?: string | null;
@@ -167,7 +181,7 @@ export interface Pedido {
 }
 
 export interface ItemPagoInput {
-  metodo_pago: 'efectivo' | 'tarjeta' | 'transferencia';
+  metodo_pago: PaymentMethod;
   monto: number;
   efectivo_recibido?: number;
   referencia?: string;
@@ -182,22 +196,22 @@ export interface InventarioItem {
   producto_nombre: string;
   codigo: string;
   precio: number;
-  area: 'cocina' | 'bar';
+  area: ProductArea;
   categoria_nombre: string;
-  estado_stock: 'agotado' | 'bajo' | 'disponible';
+  estado_stock: StockState;
 }
 
 export interface InsumoAlmacen {
   id: number;
   nombre: string;
-  categoria: 'frio' | 'tiempo';
+  categoria: AlmacenCategoria;
   unidad_medida: string;
   stock_actual: number;
   stock_minimo: number;
   costo_unitario: number;
   ubicacion?: string;
   notas?: string;
-  estado_stock: 'agotado' | 'bajo' | 'disponible';
+  estado_stock: StockState;
   fecha_actualizacion: string;
   fecha_creacion: string;
 }
@@ -206,8 +220,8 @@ export interface MovimientoInventario {
   id: number;
   inventario_id?: number | null;
   insumo_id?: number | null;
-  origen?: 'almacen' | 'menu';
-  tipo_movimiento: 'entrada' | 'salida_venta' | 'salida_merma' | 'ajuste' | 'salida' | 'merma';
+  origen?: InventarioOrigen;
+  tipo_movimiento: InventarioTipo | AlmacenMovimiento;
   cantidad: number;
   unidad_medida?: string;
   motivo?: string;
@@ -235,7 +249,8 @@ export interface VentaPago {
   cuenta_id: number;
   cajero_id: number;
   cajero_nombre?: string;
-  metodo_pago: 'efectivo' | 'tarjeta' | 'tarjeta_credito' | 'tarjeta_debito' | 'transferencia';
+  // Incluye valores legacy persistidos en BD además de los métodos actuales
+  metodo_pago: PaymentMethod | 'tarjeta_credito' | 'tarjeta_debito';
   monto: number;
   efectivo_recibido: number;
   cambio: number;
@@ -277,6 +292,8 @@ export interface VentasResponse {
   ventas: VentaTicket[];
   resumen: VentasResumen;
 }
+
+export type PeriodoReporte = 'dia' | 'semana' | 'quincena' | 'mes';
 
 export interface FiltrosVentas {
   periodo?: 'hoy' | 'ayer' | 'semana' | 'mes' | 'todos';
@@ -365,7 +382,7 @@ function handleApiError(response: Response, data: any, fallback: string): never 
   } else if (response.status === 404) {
     throw new Error(`${message}. Recurso no encontrado.`);
   } else if (response.status === 409) {
-    // Conflicto -通常用于race conditions
+    // Conflicto - usualmente por race conditions
     throw new Error(`${message}. La operación entró en conflicto con el estado actual.`);
   } else if (response.status === 400) {
     // Bad request - validation error
@@ -374,6 +391,37 @@ function handleApiError(response: Response, data: any, fallback: string): never 
 
   throw new Error(message);
 }
+
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+interface RequestOptions {
+  method?: HttpMethod;
+  body?: unknown;
+  idempotencyKey?: string;
+  fallback?: string;
+}
+
+/**
+ * Request JSON centralizado: único punto donde se repite el patrón
+ * fetch → parse → handleApiError. Cada método del api solo declara
+ * ruta, método, body y mensaje de fallback.
+ */
+const requestJson = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (options.idempotencyKey) {
+    headers['Idempotency-Key'] = options.idempotencyKey;
+  }
+  const response = await apiFetch(`${API_URL}${path}`, {
+    method: options.method ?? 'GET',
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    handleApiError(response, data, options.fallback ?? 'Error en la solicitud');
+  }
+  return data as T;
+};
 
 export const api = {
   // Autenticación: la sesión vive en una cookie httpOnly gestionada por el servidor.
@@ -388,6 +436,9 @@ export const api = {
     }
     return headers;
   },
+
+  /** Request JSON genérico para consumidores externos del api */
+  request: requestJson,
 
   async logout(): Promise<void> {
     try {
@@ -442,12 +493,7 @@ export const api = {
   },
 
   async getMe(): Promise<{ user: UserInfo }> {
-    const response = await apiFetch(`${API_URL}/auth/me`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar perfil');
-    return data;
+    return requestJson('/auth/me', { fallback: 'Error al cargar perfil' });
   },
 
   /** URL bajo demanda para la foto de perfil (el blob no viaja en las listas de usuarios) */
@@ -456,88 +502,40 @@ export const api = {
   },
 
   async getAdminUsers(): Promise<AdminUser[]> {
-    const response = await apiFetch(`${API_URL}/auth/users`, { headers: this.getAuthHeaders() });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar usuarios');
-    return data;
+    return requestJson('/auth/users', { fallback: 'Error al cargar usuarios' });
   },
 
   async registerUser(user: LoginRequest & { nombre: string; rol: UserInfo['rol'] }): Promise<void> {
-    const response = await apiFetch(`${API_URL}/auth/register`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(user),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al registrar usuario');
+    await requestJson('/auth/register', { method: 'POST', body: user, fallback: 'Error al registrar usuario' });
   },
 
   async updateAdminUser(id: number, changes: { nombre: string; rol: UserInfo['rol']; activo: boolean; password?: string }): Promise<void> {
-    const response = await apiFetch(`${API_URL}/auth/users/${id}`, {
-      method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(changes),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al actualizar usuario');
+    await requestJson(`/auth/users/${id}`, { method: 'PATCH', body: changes, fallback: 'Error al actualizar usuario' });
   },
 
   async updateProfile(nombre: string): Promise<{ message: string; user: UserInfo }> {
-    const response = await apiFetch(`${API_URL}/auth/me`, {
-      method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ nombre }),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al actualizar perfil');
-    return data;
+    return requestJson('/auth/me', { method: 'PATCH', body: { nombre }, fallback: 'Error al actualizar perfil' });
   },
 
   async updateProfilePhoto(fotoUrl: string): Promise<{ message: string; user: UserInfo }> {
-    const response = await apiFetch(`${API_URL}/auth/me/photo`, {
-      method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ foto_url: fotoUrl }),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al actualizar foto de perfil');
-    return data;
+    return requestJson('/auth/me/photo', { method: 'PATCH', body: { foto_url: fotoUrl }, fallback: 'Error al actualizar foto de perfil' });
   },
 
   async deleteAdminUser(id: number): Promise<{ message: string; softDeleted?: boolean }> {
-    const response = await apiFetch(`${API_URL}/auth/users/${id}`, {
-      method: 'DELETE',
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al eliminar usuario');
-    return data;
+    return requestJson(`/auth/users/${id}`, { method: 'DELETE', fallback: 'Error al eliminar usuario' });
   },
 
   async getAdminHealth(): Promise<{ status: string; uptime: number; environment: string; database: string; websocket: string; timestamp: string }> {
-    const response = await apiFetch(`${API_URL}/admin/health`, { headers: this.getAuthHeaders() });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al consultar el sistema');
-    return data;
+    return requestJson('/admin/health', { fallback: 'Error al consultar el sistema' });
   },
 
   // Respaldos (solo administrador)
   async listBackups(): Promise<BackupFileInfo[]> {
-    const response = await apiFetch(`${API_URL}/admin/backups`, { headers: this.getAuthHeaders() });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar respaldos');
-    return data;
+    return requestJson('/admin/backups', { fallback: 'Error al cargar respaldos' });
   },
 
   async createBackup(label?: string): Promise<BackupFileInfo> {
-    const response = await apiFetch(`${API_URL}/admin/backups`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ label }),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al crear respaldo');
-    return data;
+    return requestJson('/admin/backups', { method: 'POST', body: { label }, fallback: 'Error al crear respaldo' });
   },
 
   /** Descarga un archivo de respaldo (nuevo si no se indica `file`). */
@@ -588,191 +586,98 @@ export const api = {
   },
 
   async restoreStoredBackup(file: string): Promise<BackupRestoreResult> {
-    const response = await apiFetch(`${API_URL}/admin/backups/${encodeURIComponent(file)}/restore`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al restaurar respaldo');
-    return data;
+    return requestJson(`/admin/backups/${encodeURIComponent(file)}/restore`, { method: 'POST', fallback: 'Error al restaurar respaldo' });
   },
 
   async deleteBackup(file: string): Promise<void> {
-    const response = await apiFetch(`${API_URL}/admin/backups/${encodeURIComponent(file)}`, {
-      method: 'DELETE',
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al eliminar respaldo');
+    await requestJson(`/admin/backups/${encodeURIComponent(file)}`, { method: 'DELETE', fallback: 'Error al eliminar respaldo' });
   },
 
   // Mesas
   async getMesas(): Promise<Mesa[]> {
-    const response = await apiFetch(`${API_URL}/mesas`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar mesas');
-    return data;
+    return requestJson('/mesas', { fallback: 'Error al cargar mesas' });
   },
 
-  async updateEstadoMesa(id: number, estado: Mesa['estado'], clienteReserva?: string): Promise<void> {
-    const response = await apiFetch(`${API_URL}/mesas/${id}/estado`, {
+  async updateEstadoMesa(id: number, estado: MesaState, clienteReserva?: string): Promise<void> {
+    await requestJson(`/mesas/${id}/estado`, {
       method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ estado, cliente_reserva: clienteReserva }),
+      body: { estado, cliente_reserva: clienteReserva },
+      fallback: 'Error al actualizar estado de la mesa',
     });
-    if (!response.ok) {
-      const data = await response.json();
-      handleApiError(response, data, 'Error al actualizar estado de la mesa');
-    }
   },
 
   async createMesa(mesa: { numero: number; zona?: string }): Promise<{ message: string; mesa: Mesa }> {
-    const response = await apiFetch(`${API_URL}/mesas`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(mesa),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al crear mesa');
-    return data;
+    return requestJson('/mesas', { method: 'POST', body: mesa, fallback: 'Error al crear mesa' });
   },
 
   async updateMesa(id: number, mesa: { numero?: number; zona?: string }): Promise<void> {
-    const response = await apiFetch(`${API_URL}/mesas/${id}`, {
-      method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(mesa),
-    });
-    if (!response.ok) {
-      const data = await response.json();
-      handleApiError(response, data, 'Error al actualizar mesa');
-    }
+    await requestJson(`/mesas/${id}`, { method: 'PATCH', body: mesa, fallback: 'Error al actualizar mesa' });
   },
 
   async deleteMesa(id: number): Promise<{ message: string }> {
-    const response = await apiFetch(`${API_URL}/mesas/${id}`, {
-      method: 'DELETE',
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al eliminar mesa');
-    return data;
+    return requestJson(`/mesas/${id}`, { method: 'DELETE', fallback: 'Error al eliminar mesa' });
   },
 
   // Productos
-  async getProductos(categoria_id?: number, area?: string): Promise<Producto[]> {
+  async getProductos(categoria_id?: number, area?: ProductArea): Promise<Producto[]> {
     const params = new URLSearchParams();
     if (categoria_id) params.append('categoria_id', categoria_id.toString());
     if (area) params.append('area', area);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const response = await apiFetch(`${API_URL}/productos${qs}`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar productos');
-    return data;
+    return requestJson(`/productos${qs}`, { fallback: 'Error al cargar productos' });
   },
 
   async getProductoById(id: number): Promise<Producto> {
-    const response = await apiFetch(`${API_URL}/productos/${id}`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al consultar producto');
-    return data;
+    return requestJson(`/productos/${id}`, { fallback: 'Error al consultar producto' });
   },
 
   async createProducto(producto: CreateProductoInput): Promise<{ message: string; producto: Producto }> {
-    const response = await apiFetch(`${API_URL}/productos`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(producto),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al crear producto');
-    return data;
+    return requestJson('/productos', { method: 'POST', body: producto, fallback: 'Error al crear producto' });
   },
 
   async updateProducto(id: number, changes: Partial<CreateProductoInput>): Promise<{ message: string; producto?: Producto }> {
-    const response = await apiFetch(`${API_URL}/productos/${id}`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(changes),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al actualizar producto');
-    return data;
+    return requestJson(`/productos/${id}`, { method: 'PUT', body: changes, fallback: 'Error al actualizar producto' });
   },
 
   async deleteProducto(id: number): Promise<{ deleted: boolean; deactivated: boolean; message: string }> {
-    const response = await apiFetch(`${API_URL}/productos/${id}`, {
-      method: 'DELETE',
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al eliminar producto');
-    return data;
+    return requestJson(`/productos/${id}`, { method: 'DELETE', fallback: 'Error al eliminar producto' });
   },
 
   async getCategorias(): Promise<Categoria[]> {
-    const response = await apiFetch(`${API_URL}/productos/categorias`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al obtener categorías');
-    return data;
+    return requestJson('/productos/categorias', { fallback: 'Error al obtener categorías' });
   },
 
   async createCategoria(nombre: string, descripcion?: string): Promise<{ message: string; categoria: Categoria }> {
-    const response = await apiFetch(`${API_URL}/productos/categorias`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ nombre, descripcion }),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al crear categoría');
-    return data;
+    return requestJson('/productos/categorias', { method: 'POST', body: { nombre, descripcion }, fallback: 'Error al crear categoría' });
   },
 
   // Pedidos
-  async getPedidos(area?: 'cocina' | 'bar', estado?: string, mesa_id?: number, mesero_id?: number): Promise<Pedido[]> {
+  async getPedidos(area?: ProductArea, estado?: string, mesa_id?: number, mesero_id?: number): Promise<Pedido[]> {
     const params = new URLSearchParams();
     if (area) params.append('area', area);
     if (estado) params.append('estado', estado);
     if (mesa_id) params.append('mesa_id', mesa_id.toString());
     if (mesero_id) params.append('mesero_id', mesero_id.toString());
 
-    const response = await apiFetch(`${API_URL}/pedidos?${params.toString()}`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar comandas');
-    return data;
+    return requestJson(`/pedidos?${params.toString()}`, { fallback: 'Error al cargar comandas' });
   },
 
   async crearPedido(mesa_id: number, items: ItemComandaInput[], idempotencyKey?: string): Promise<Pedido> {
-    const response = await apiFetch(`${API_URL}/pedidos`, {
+    const data = await requestJson<{ pedido: Pedido }>('/pedidos', {
       method: 'POST',
-      headers: this.getAuthHeaders(idempotencyKey),
-      body: JSON.stringify({ mesa_id, items }),
+      body: { mesa_id, items },
+      idempotencyKey,
+      fallback: 'Error al registrar comanda',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al registrar comanda');
     return data.pedido;
   },
 
-  async updateItemEstado(pedidoId: number, itemId: number, estado: DetallePedido['estado_item']): Promise<void> {
-    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/estado`, {
+  async updateItemEstado(pedidoId: number, itemId: number, estado: ItemState): Promise<void> {
+    await requestJson(`/pedidos/${pedidoId}/items/${itemId}/estado`, {
       method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ estado }),
+      body: { estado },
+      fallback: 'Error al actualizar ítem',
     });
-    if (!response.ok) {
-      const data = await response.json();
-      handleApiError(response, data, 'Error al actualizar ítem');
-    }
   },
 
   // Cuentas y Pagos
@@ -780,84 +685,55 @@ export const api = {
     const params = new URLSearchParams();
     if (mesero_id) params.append('mesero_id', mesero_id.toString());
     const query = params.toString() ? `?${params.toString()}` : '';
-    const response = await apiFetch(`${API_URL}/cuentas${query}`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar cuentas');
-    return data;
+    return requestJson(`/cuentas${query}`, { fallback: 'Error al cargar cuentas' });
   },
 
   async getCuentaById(id: number): Promise<any> {
-    const response = await apiFetch(`${API_URL}/cuentas/${id}`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar cuenta');
-    return data;
+    return requestJson(`/cuentas/${id}`, { fallback: 'Error al cargar cuenta' });
   },
 
   async getCuentaByMesaId(mesaId: number): Promise<any> {
-    const response = await apiFetch(`${API_URL}/cuentas/mesa/${mesaId}`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar cuenta de la mesa');
-    return data;
+    return requestJson(`/cuentas/mesa/${mesaId}`, { fallback: 'Error al cargar cuenta de la mesa' });
   },
 
   async procesarPago(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
-    const response = await apiFetch(`${API_URL}/pagos/procesar`, {
+    return requestJson('/pagos/procesar', {
       method: 'POST',
-      headers: this.getAuthHeaders(idempotencyKey),
-      body: JSON.stringify({ cuenta_id, pagos }),
+      body: { cuenta_id, pagos },
+      idempotencyKey,
+      fallback: 'Error al procesar el pago',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al procesar el pago');
-    return data;
   },
 
   async procesarPagoPendiente(cuenta_id: number, pagos: ItemPagoInput[], idempotencyKey?: string): Promise<any> {
-    const response = await apiFetch(`${API_URL}/pagos/procesar-pendiente`, {
+    return requestJson('/pagos/procesar-pendiente', {
       method: 'POST',
-      headers: this.getAuthHeaders(idempotencyKey),
-      body: JSON.stringify({ cuenta_id, pagos }),
+      body: { cuenta_id, pagos },
+      idempotencyKey,
+      fallback: 'Error al procesar el pago pendiente',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al procesar el pago pendiente');
-    return data;
   },
 
   async confirmarPago(cuenta_id: number): Promise<any> {
-    const response = await apiFetch(`${API_URL}/pagos/confirmar`, {
+    return requestJson('/pagos/confirmar', {
       method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ cuenta_id }),
+      body: { cuenta_id },
+      fallback: 'Error al confirmar el pago',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al confirmar el pago');
-    return data;
   },
 
   async marcarEntregado(pedidoId: number, itemId: number): Promise<void> {
-    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/entregar`, {
+    await requestJson(`/pedidos/${pedidoId}/items/${itemId}/entregar`, {
       method: 'PATCH',
-      headers: this.getAuthHeaders(),
+      fallback: 'Error al marcar el ítem como entregado',
     });
-    if (!response.ok) {
-      const data = await response.json();
-      handleApiError(response, data, 'Error al marcar el ítem como entregado');
-    }
   },
 
   async eliminarItemPedido(pedidoId: number, itemId: number): Promise<any> {
-    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}`, {
+    return requestJson(`/pedidos/${pedidoId}/items/${itemId}`, {
       method: 'DELETE',
-      headers: this.getAuthHeaders(),
+      fallback: 'Error al eliminar el producto del pedido',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al eliminar el producto del pedido');
-    return data;
   },
 
   async cambiarItemPedido(
@@ -865,79 +741,54 @@ export const api = {
     itemId: number,
     body: { nuevo_producto_id: number; cantidad?: number; observaciones?: string }
   ): Promise<any> {
-    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/items/${itemId}/cambiar`, {
+    return requestJson(`/pedidos/${pedidoId}/items/${itemId}/cambiar`, {
       method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(body),
+      body,
+      fallback: 'Error al cambiar el platillo del pedido',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cambiar el platillo del pedido');
-    return data;
   },
 
   async cancelarPedido(pedidoId: number): Promise<any> {
-    const response = await apiFetch(`${API_URL}/pedidos/${pedidoId}/cancelar`, {
+    return requestJson(`/pedidos/${pedidoId}/cancelar`, {
       method: 'PATCH',
-      headers: this.getAuthHeaders(),
+      fallback: 'Error al cancelar el pedido',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cancelar el pedido');
-    return data;
   },
 
   // Inventario
   async getInventario(): Promise<InventarioItem[]> {
-    const response = await apiFetch(`${API_URL}/inventario`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar inventario');
-    return data;
+    return requestJson('/inventario', { fallback: 'Error al cargar inventario' });
   },
 
   async restockInventario(productoId: number, cantidad: number, motivo?: string): Promise<any> {
-    const response = await apiFetch(`${API_URL}/inventario/${productoId}/restock`, {
+    return requestJson(`/inventario/${productoId}/restock`, {
       method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ cantidad, motivo }),
+      body: { cantidad, motivo },
+      fallback: 'Error al actualizar stock',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al actualizar stock');
-    return data;
   },
 
-  async ajusteInventario(productoId: number, tipo: 'salida_merma' | 'ajuste', cantidad: number, motivo: string): Promise<any> {
-    const response = await apiFetch(`${API_URL}/inventario/${productoId}/ajuste`, {
+  async ajusteInventario(productoId: number, tipo: AjusteInventarioTipo, cantidad: number, motivo: string): Promise<any> {
+    return requestJson(`/inventario/${productoId}/ajuste`, {
       method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ tipo, cantidad, motivo }),
+      body: { tipo, cantidad, motivo },
+      fallback: 'Error al registrar ajuste',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al registrar ajuste');
-    return data;
   },
 
   async getMovimientosInventario(): Promise<MovimientoInventario[]> {
-    const response = await apiFetch(`${API_URL}/inventario/movimientos`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar movimientos');
-    return data;
+    return requestJson('/inventario/movimientos', { fallback: 'Error al cargar movimientos' });
   },
 
   // Almacén General (Fríos y Al Tiempo)
-  async getInsumosAlmacen(categoria?: 'frio' | 'tiempo'): Promise<InsumoAlmacen[]> {
-    const url = categoria ? `${API_URL}/inventario/almacen?categoria=${categoria}` : `${API_URL}/inventario/almacen`;
-    const response = await apiFetch(url, { headers: this.getAuthHeaders() });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar insumos de almacén');
-    return data;
+  async getInsumosAlmacen(categoria?: AlmacenCategoria): Promise<InsumoAlmacen[]> {
+    const url = categoria ? `/inventario/almacen?categoria=${categoria}` : '/inventario/almacen';
+    return requestJson(url, { fallback: 'Error al cargar insumos de almacén' });
   },
 
   async createInsumoAlmacen(item: {
     nombre: string;
-    categoria: 'frio' | 'tiempo';
+    categoria: AlmacenCategoria;
     unidad_medida: string;
     stock_actual: number;
     stock_minimo: number;
@@ -945,19 +796,12 @@ export const api = {
     ubicacion?: string;
     notas?: string;
   }): Promise<InsumoAlmacen> {
-    const response = await apiFetch(`${API_URL}/inventario/almacen`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(item),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al agregar insumo');
-    return data;
+    return requestJson('/inventario/almacen', { method: 'POST', body: item, fallback: 'Error al agregar insumo' });
   },
 
   async updateInsumoAlmacen(id: number, item: {
     nombre: string;
-    categoria: 'frio' | 'tiempo';
+    categoria: AlmacenCategoria;
     unidad_medida: string;
     stock_actual: number;
     stock_minimo: number;
@@ -965,82 +809,41 @@ export const api = {
     ubicacion?: string;
     notas?: string;
   }): Promise<InsumoAlmacen> {
-    const response = await apiFetch(`${API_URL}/inventario/almacen/${id}`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(item),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al actualizar insumo');
-    return data;
+    return requestJson(`/inventario/almacen/${id}`, { method: 'PUT', body: item, fallback: 'Error al actualizar insumo' });
   },
 
   async deleteInsumoAlmacen(id: number): Promise<{ message: string }> {
-    const response = await apiFetch(`${API_URL}/inventario/almacen/${id}`, {
-      method: 'DELETE',
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al eliminar insumo');
-    return data;
+    return requestJson(`/inventario/almacen/${id}`, { method: 'DELETE', fallback: 'Error al eliminar insumo' });
   },
 
-  async movimientoInsumoAlmacen(id: number, tipo: 'entrada' | 'salida' | 'merma' | 'ajuste', cantidad: number, motivo?: string): Promise<InsumoAlmacen> {
-    const response = await apiFetch(`${API_URL}/inventario/almacen/${id}/movimiento`, {
+  async movimientoInsumoAlmacen(id: number, tipo: AlmacenMovimiento, cantidad: number, motivo?: string): Promise<InsumoAlmacen> {
+    return requestJson(`/inventario/almacen/${id}/movimiento`, {
       method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ tipo, cantidad, motivo }),
+      body: { tipo, cantidad, motivo },
+      fallback: 'Error al registrar movimiento en almacén',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al registrar movimiento en almacén');
-    return data;
   },
 
   // Reportes
   async getVentasDelDia(): Promise<any> {
-    const response = await apiFetch(`${API_URL}/reportes/ventas-dia`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar ventas del día');
-    return data;
+    return requestJson('/reportes/ventas-dia', { fallback: 'Error al cargar ventas del día' });
   },
 
-  async getVentasPorPeriodo(periodo: 'dia' | 'semana' | 'quincena' | 'mes'): Promise<any> {
-    const response = await apiFetch(`${API_URL}/reportes/ventas-por-periodo?periodo=${periodo}`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar ventas por período');
-    return data;
+  async getVentasPorPeriodo(periodo: PeriodoReporte): Promise<any> {
+    return requestJson(`/reportes/ventas-por-periodo?periodo=${periodo}`, { fallback: 'Error al cargar ventas por período' });
   },
 
-  async getVentasPorMetodo(periodo: 'dia' | 'semana' | 'quincena' | 'mes' = 'dia'): Promise<any[]> {
-    const response = await apiFetch(`${API_URL}/reportes/ventas-por-metodo?periodo=${periodo}`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar ventas por método');
-    return data;
+  async getVentasPorMetodo(periodo: PeriodoReporte = 'dia'): Promise<any[]> {
+    return requestJson(`/reportes/ventas-por-metodo?periodo=${periodo}`, { fallback: 'Error al cargar ventas por método' });
   },
 
   async getTopProductos(limit?: number): Promise<any[]> {
-    const url = limit ? `${API_URL}/reportes/top-productos?limit=${limit}` : `${API_URL}/reportes/top-productos`;
-    const response = await apiFetch(url, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar top productos');
-    return data;
+    const url = limit ? `/reportes/top-productos?limit=${limit}` : '/reportes/top-productos';
+    return requestJson(url, { fallback: 'Error al cargar top productos' });
   },
 
   async getCancelaciones(): Promise<any[]> {
-    const response = await apiFetch(`${API_URL}/reportes/cancelaciones`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar cancelaciones');
-    return data;
+    return requestJson('/reportes/cancelaciones', { fallback: 'Error al cargar cancelaciones' });
   },
 
   // Ventas y Tickets
@@ -1056,22 +859,11 @@ export const api = {
     if (filtros.limit) query.append('limit', filtros.limit.toString());
     if (filtros.offset) query.append('offset', filtros.offset.toString());
 
-    const url = `${API_URL}/ventas${query.toString() ? `?${query.toString()}` : ''}`;
-    const response = await apiFetch(url, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar historial de ventas');
-    return data;
+    return requestJson(`/ventas${query.toString() ? `?${query.toString()}` : ''}`, { fallback: 'Error al cargar historial de ventas' });
   },
 
   async getVentaById(id: number): Promise<VentaTicket> {
-    const response = await apiFetch(`${API_URL}/ventas/${id}`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, `Error al cargar venta #${id}`);
-    return data;
+    return requestJson(`/ventas/${id}`, { fallback: `Error al cargar venta #${id}` });
   },
 
   // ============================================================
@@ -1079,11 +871,10 @@ export const api = {
   // ============================================================
 
   async getPrinters(): Promise<{ name: string; isDefault: boolean; status: string }[]> {
-    const response = await apiFetch(`${API_URL}/print/printers`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al obtener impresoras');
+    const data = await requestJson<{ data?: { name: string; isDefault: boolean; status: string }[] }>(
+      '/print/printers',
+      { fallback: 'Error al obtener impresoras' }
+    );
     return data.data ?? [];
   },
 
@@ -1091,38 +882,23 @@ export const api = {
     ticket: VentaTicket,
     opts?: { printerName?: string; paperWidth?: 80 | 58 }
   ): Promise<{ ok: boolean; message: string }> {
-    const response = await apiFetch(`${API_URL}/print/ticket`, {
+    return requestJson('/print/ticket', {
       method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({
+      body: {
         ticket,
         printerName: opts?.printerName,
         paperWidth:  opts?.paperWidth,
-      }),
+      },
+      fallback: 'Error al imprimir ticket',
     });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al imprimir ticket');
-    return data;
   },
 
   // Configuración del Restaurante
   async getConfiguracion(): Promise<{ id: number; nombre_comercial: string; telefono: string | null; direccion: string | null; horario_atencion: string; actualizado_en: string }> {
-    const response = await apiFetch(`${API_URL}/configuracion`, {
-      headers: this.getAuthHeaders(),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al cargar configuración');
-    return data;
+    return requestJson('/configuracion', { fallback: 'Error al cargar configuración' });
   },
 
   async updateConfiguracion(config: { nombre_comercial?: string; telefono?: string; direccion?: string; horario_atencion?: string }): Promise<{ message: string; config: any }> {
-    const response = await apiFetch(`${API_URL}/configuracion`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(config),
-    });
-    const data = await response.json();
-    if (!response.ok) handleApiError(response, data, 'Error al actualizar configuración');
-    return data;
+    return requestJson('/configuracion', { method: 'PUT', body: config, fallback: 'Error al actualizar configuración' });
   },
 };

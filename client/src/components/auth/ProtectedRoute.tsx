@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { socketService } from '@/services/socket';
+import { SOCKET_EVENTS, USER_ROLES } from '@/constants/domain';;
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -30,12 +31,12 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
       }
     };
 
-    socketService.on('sesion_cerrada', handleLogoutEvent);
-    socketService.on('usuario_inactivo', handleLogoutEvent);
+    socketService.on(SOCKET_EVENTS.SESION_CERRADA, handleLogoutEvent);
+    socketService.on(SOCKET_EVENTS.USUARIO_INACTIVO, handleLogoutEvent);
 
     return () => {
-      socketService.off('sesion_cerrada', handleLogoutEvent);
-      socketService.off('usuario_inactivo', handleLogoutEvent);
+      socketService.off(SOCKET_EVENTS.SESION_CERRADA, handleLogoutEvent);
+      socketService.off(SOCKET_EVENTS.USUARIO_INACTIVO, handleLogoutEvent);
     };
   }, [user, logout, router]);
 
@@ -48,9 +49,9 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
     }
 
     if (allowedRoles && user && !allowedRoles.includes(user.rol)) {
-      if (user.rol === 'cocinero') router.replace('/cocina');
-      else if (user.rol === 'barman') router.replace('/bar');
-      else if (user.rol === 'cajero') router.replace('/caja');
+      if (user.rol === USER_ROLES.COOK) router.replace('/cocina');
+      else if (user.rol === USER_ROLES.BARTENDER) router.replace('/bar');
+      else if (user.rol === USER_ROLES.CASHIER) router.replace('/caja');
       else router.replace('/mesas');
     }
   }, [mounted, isInitialized, isAuthenticated, user, allowedRoles, router]);

@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { socketService } from './socket';
 import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
+import { ITEM_STATES, PRODUCT_AREAS, SOCKET_EVENTS, USER_ROLES } from '@/constants/domain';
+import type { SocketComandaPayload, SocketItemEstadoPayload, SocketItemListoAreaPayload, SocketItemListoPayload, SocketPagoPayload } from './socketTypes';
 
 export function useSocketToasts() {
   const { addToast } = useToastStore();
@@ -14,8 +16,8 @@ export function useSocketToasts() {
     socketService.connect(user.rol, user.id);
 
     // 1. Notificación para Cocineros cuando entra una nueva comanda
-    const handleComandaCocina = (data: any) => {
-      if (user.rol !== 'cocinero') return;
+    const handleComandaCocina = (data: SocketComandaPayload) => {
+      if (user.rol !== USER_ROLES.COOK) return;
       addToast({
         title: `Nueva Comanda para Cocina`,
         description: `Mesa #${data.mesa_numero} • ${data.items?.length || 1} platillo(s) por marchar`,
@@ -25,8 +27,8 @@ export function useSocketToasts() {
     };
 
     // 2. Notificación para Barman cuando entra una nueva bebida
-    const handleComandaBar = (data: any) => {
-      if (user.rol !== 'barman') return;
+    const handleComandaBar = (data: SocketComandaPayload) => {
+      if (user.rol !== USER_ROLES.BARTENDER) return;
       addToast({
         title: `Nueva Comanda para Bar`,
         description: `Mesa #${data.mesa_numero} • ${data.items?.length || 1} bebida(s) por preparar`,
@@ -36,9 +38,9 @@ export function useSocketToasts() {
     };
 
     // 3. Notificación para el área de cocina/bar cuando un item pasa a listo
-    const handleItemListoArea = (data: any) => {
+    const handleItemListoArea = (data: SocketItemListoAreaPayload) => {
       // Solo mostrar a cocineros y barmans del área correspondiente
-      if (user.rol !== 'cocinero' && user.rol !== 'barman') return;
+      if (user.rol !== USER_ROLES.COOK && user.rol !== USER_ROLES.BARTENDER) return;
       addToast({
         title: `¡Mesero Notificado!`,
         description: `El mesero fue avisado para recoger: ${data.nombre || 'el platillo'} (Mesa #${data.mesa_numero})`,
@@ -48,14 +50,14 @@ export function useSocketToasts() {
     };
 
     // 4. Notificación para el Mesero específico asignado al pedido
-    const handleItemListo = (data: any) => {
+    const handleItemListo = (data: SocketItemListoPayload) => {
       // Solo para meseros (los administradores reciben item_estado_actualizado)
-      if (user.rol !== 'mesero') return;
+      if (user.rol !== USER_ROLES.WAITER) return;
       if (data.destinatario_id !== undefined && Number(data.destinatario_id) !== Number(user.id)) return;
 
       const esResponsable = data.es_responsable === true
         || Number(data.mesero_responsable_id) === Number(user.id);
-      const isBar = data.area === 'bar';
+      const isBar = data.area === PRODUCT_AREAS.BAR;
       addToast({
         title: esResponsable
           ? (isBar ? 'Bebida lista en barra' : 'Pendiente a entregar')
@@ -67,9 +69,9 @@ export function useSocketToasts() {
     };
 
     // 5. Notificación cuando una cuenta se paga en caja (para meseros y administradores)
-    const handlePagoProcesado = (data: any) => {
+    const handlePagoProcesado = (data: SocketPagoPayload) => {
       // Los cajeros ya tienen su confirmación visual directa en pantalla
-      if (user.rol === 'cajero') return;
+      if (user.rol === USER_ROLES.CASHIER) return;
       addToast({
         title: `Pago Registrado en Caja`,
         description: `Cuenta #${data.cuentaId || data.cuenta_id} liquidada exitosamente`,
@@ -79,24 +81,24 @@ export function useSocketToasts() {
     };
 
     // 6. Notificación para cambios de estado de items (exclusivo para cocineros/barman)
-    const handleItemEstadoCambiadoArea = (data: any) => {
-      if (user.rol !== 'cocinero' && user.rol !== 'barman') return;
+    const handleItemEstadoCambiadoArea = (data: SocketItemEstadoPayload) => {
+      if (user.rol !== USER_ROLES.COOK && user.rol !== USER_ROLES.BARTENDER) return;
 
       // 'listo' ya es notificado por handleItemListoArea
-      if (data.estado === 'listo') return;
+      if (data.estado === ITEM_STATES.READY) return;
 
       const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
-        'en_preparacion': {
+        [ITEM_STATES.IN_PREPARATION]: {
           title: 'Iniciando Preparación',
           description: `${data.productoNombre} de Mesa #${data.mesaNumero} está en preparación`,
           type: 'info'
         },
-        'servido': {
+        [ITEM_STATES.SERVED]: {
           title: 'Orden Servida',
           description: `${data.productoNombre} de Mesa #${data.mesaNumero} servido`,
           type: 'info'
         },
-        'entregado': {
+        [ITEM_STATES.DELIVERED]: {
           title: 'Orden Entregada',
           description: `${data.productoNombre} de Mesa #${data.mesaNumero} entregado al cliente`,
           type: 'success'
@@ -115,23 +117,23 @@ export function useSocketToasts() {
     };
 
     // 7. Notificación para meseros y administradores sobre cambios clave en preparación/servido/entrega
-    const handleItemEstadoActualizado = (data: any) => {
+    const handleItemEstadoActualizado = (data: SocketItemEstadoPayload) => {
       // Meseros reciben notificación cuando su orden se está sirviendo
       // Administradores reciben notificaciones generales
-      if (user.rol !== 'administrador' && user.rol !== 'mesero') return;
+      if (user.rol !== USER_ROLES.ADMIN && user.rol !== USER_ROLES.WAITER) return;
 
       const estadoMessages: Record<string, { title: string; description: string; type: string }> = {
-        'servido': {
+        [ITEM_STATES.SERVED]: {
           title: 'Sirviendo Pedido',
           description: `${data.productoNombre || 'Platillo'} de Mesa #${data.mesaNumero} se está sirviendo en cocina`,
           type: 'info'
         },
-        'listo': {
-          title: data.area === 'bar' ? 'Bebida Lista en Barra' : 'Platillo Listo en Barra',
-          description: `${data.productoNombre || (data.area === 'bar' ? 'Bebida' : 'Platillo')} de Mesa #${data.mesaNumero} listo para recoger`,
+        [ITEM_STATES.READY]: {
+          title: data.area === PRODUCT_AREAS.BAR ? 'Bebida Lista en Barra' : 'Platillo Listo en Barra',
+          description: `${data.productoNombre || (data.area === PRODUCT_AREAS.BAR ? 'Bebida' : 'Platillo')} de Mesa #${data.mesaNumero} listo para recoger`,
           type: 'success'
         },
-        'entregado': {
+        [ITEM_STATES.DELIVERED]: {
           title: 'Orden Entregada',
           description: `${data.productoNombre || 'Platillo'} de Mesa #${data.mesaNumero} entregado al cliente`,
           type: 'success'
@@ -139,7 +141,7 @@ export function useSocketToasts() {
       };
 
       // Si es mesero, solo mostrar 'servido' aquí (porque 'listo' ya tiene handleItemListo)
-      if (user.rol === 'mesero' && data.estado !== 'servido') return;
+      if (user.rol === USER_ROLES.WAITER && data.estado !== ITEM_STATES.SERVED) return;
 
       const message = estadoMessages[data.estado];
       if (message) {
@@ -152,22 +154,22 @@ export function useSocketToasts() {
       }
     };
 
-    socketService.on('comanda_cocina', handleComandaCocina);
-    socketService.on('comanda_bar', handleComandaBar);
-    socketService.on('item_listo_area', handleItemListoArea);
-    socketService.on('item_listo', handleItemListo);
-    socketService.on('pago_procesado', handlePagoProcesado);
-    socketService.on('item_estado_cambiado_area', handleItemEstadoCambiadoArea);
-    socketService.on('item_estado_actualizado', handleItemEstadoActualizado);
+    socketService.on(SOCKET_EVENTS.COMANDA_COCINA, handleComandaCocina);
+    socketService.on(SOCKET_EVENTS.COMANDA_BAR, handleComandaBar);
+    socketService.on(SOCKET_EVENTS.ITEM_LISTO_AREA, handleItemListoArea);
+    socketService.on(SOCKET_EVENTS.ITEM_LISTO, handleItemListo);
+    socketService.on(SOCKET_EVENTS.PAGO_PROCESADO, handlePagoProcesado);
+    socketService.on(SOCKET_EVENTS.ITEM_ESTADO_CAMBIADO_AREA, handleItemEstadoCambiadoArea);
+    socketService.on(SOCKET_EVENTS.ITEM_ESTADO_ACTUALIZADO, handleItemEstadoActualizado);
 
     return () => {
-      socketService.off('comanda_cocina', handleComandaCocina);
-      socketService.off('comanda_bar', handleComandaBar);
-      socketService.off('item_listo_area', handleItemListoArea);
-      socketService.off('item_listo', handleItemListo);
-      socketService.off('pago_procesado', handlePagoProcesado);
-      socketService.off('item_estado_cambiado_area', handleItemEstadoCambiadoArea);
-      socketService.off('item_estado_actualizado', handleItemEstadoActualizado);
+      socketService.off(SOCKET_EVENTS.COMANDA_COCINA, handleComandaCocina);
+      socketService.off(SOCKET_EVENTS.COMANDA_BAR, handleComandaBar);
+      socketService.off(SOCKET_EVENTS.ITEM_LISTO_AREA, handleItemListoArea);
+      socketService.off(SOCKET_EVENTS.ITEM_LISTO, handleItemListo);
+      socketService.off(SOCKET_EVENTS.PAGO_PROCESADO, handlePagoProcesado);
+      socketService.off(SOCKET_EVENTS.ITEM_ESTADO_CAMBIADO_AREA, handleItemEstadoCambiadoArea);
+      socketService.off(SOCKET_EVENTS.ITEM_ESTADO_ACTUALIZADO, handleItemEstadoActualizado);
     };
   }, [user, addToast]);
 }

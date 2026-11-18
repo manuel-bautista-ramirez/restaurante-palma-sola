@@ -14,6 +14,7 @@ import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 import { getCategoriaIcon } from '@/views/ComanderoPage';
 import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
+import { PRODUCT_AREAS, type ProductArea } from '@/constants/domain';
 
 const INGREDIENTES_COCINA_COMUNES = [
   'Cebolla',
@@ -62,7 +63,7 @@ export default function MenuAdminTab() {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filtroArea, setFiltroArea] = useState<'todos' | 'cocina' | 'bar'>('todos');
+  const [filtroArea, setFiltroArea] = useState<'todos' | ProductArea>('todos');
   const [filtroCategoria, setFiltroCategoria] = useState<number | 'todas'>('todas');
   const [busqueda, setBusqueda] = useState('');
 
@@ -90,7 +91,7 @@ export default function MenuAdminTab() {
     nombre: '',
     descripcion: '',
     precio: '',
-    area: 'cocina' as 'cocina' | 'bar',
+    area: PRODUCT_AREAS.KITCHEN as ProductArea,
     disponible: true,
     controla_inventario: false,
     stock: 0,
@@ -108,7 +109,7 @@ export default function MenuAdminTab() {
   // Opciones combinadas: Sugerencias base + ingredientes de productos existentes
   const todasOpcionesIngredientes = useMemo(() => {
     const set = new Set<string>(
-      formData.area === 'cocina' ? INGREDIENTES_COCINA_COMUNES : INGREDIENTES_BAR_COMUNES
+      formData.area === PRODUCT_AREAS.KITCHEN ? INGREDIENTES_COCINA_COMUNES : INGREDIENTES_BAR_COMUNES
     );
     productos.forEach((p) => {
       const ingrs = Array.isArray(p.ingredientes)
@@ -175,16 +176,16 @@ export default function MenuAdminTab() {
     void cargarDatos();
   }, []);
 
-  const abrirModalNuevo = (areaDefault: 'cocina' | 'bar' = 'cocina') => {
+  const abrirModalNuevo = (areaDefault: ProductArea = PRODUCT_AREAS.KITCHEN) => {
     setProductoEditando(null);
     const catDefault = categorias.find((c) =>
-      areaDefault === 'bar'
+      areaDefault === PRODUCT_AREAS.BAR
         ? c.nombre.toLowerCase().includes('bebida') || c.nombre.toLowerCase().includes('bar')
         : !c.nombre.toLowerCase().includes('bebida') && !c.nombre.toLowerCase().includes('bar')
     )?.id || categorias[0]?.id || 1;
 
     // Generar sugerencia de código
-    const prefijo = areaDefault === 'cocina' ? 'PLA' : 'BEB';
+    const prefijo = areaDefault === PRODUCT_AREAS.KITCHEN ? 'PLA' : 'BEB';
     const numRandom = Math.floor(10 + Math.random() * 89);
     const codigoSugerido = `${prefijo}-${numRandom}`;
 
@@ -196,22 +197,22 @@ export default function MenuAdminTab() {
       precio: '',
       area: areaDefault,
       disponible: true,
-      controla_inventario: areaDefault === 'bar',
-      stock: areaDefault === 'bar' ? 24 : 0,
+      controla_inventario: areaDefault === PRODUCT_AREAS.BAR,
+      stock: areaDefault === PRODUCT_AREAS.BAR ? 24 : 0,
       stock_minimo: 5,
-      permite_doble_guarnicion: areaDefault === 'cocina',
-      precio_doble_guarnicion: areaDefault === 'cocina' ? 30 : 0,
+      permite_doble_guarnicion: areaDefault === PRODUCT_AREAS.KITCHEN,
+      precio_doble_guarnicion: areaDefault === PRODUCT_AREAS.KITCHEN ? 30 : 0,
       permite_quitar_ingredientes: true,
       permite_cambios: true,
     });
 
     setIngredientesList([]);
     setGuarnicionesList(
-      areaDefault === 'cocina'
+      areaDefault === PRODUCT_AREAS.KITCHEN
         ? ['Papas a la francesa', 'Arroz blanco', 'Ensalada fresca']
         : []
     );
-    setTieneGuarniciones(areaDefault === 'cocina');
+    setTieneGuarniciones(areaDefault === PRODUCT_AREAS.KITCHEN);
     setPasoActual(1);
     setModalAbierto(true);
     setError('');
@@ -391,8 +392,8 @@ export default function MenuAdminTab() {
   const productosFiltrados = useMemo(() => {
     return productos.filter((prod) => {
       // Filtro área
-      if (filtroArea === 'cocina' && prod.area !== 'cocina') return false;
-      if (filtroArea === 'bar' && prod.area !== 'bar') return false;
+      if (filtroArea === PRODUCT_AREAS.KITCHEN && prod.area !== PRODUCT_AREAS.KITCHEN) return false;
+      if (filtroArea === PRODUCT_AREAS.BAR && prod.area !== PRODUCT_AREAS.BAR) return false;
 
       // Filtro categoría
       if (filtroCategoria !== 'todas' && prod.categoria_id !== filtroCategoria) return false;
@@ -418,8 +419,8 @@ export default function MenuAdminTab() {
     });
   }, [productos, filtroArea, filtroCategoria, busqueda]);
 
-  const totalCocina = productos.filter((p) => p.area === 'cocina').length;
-  const totalBar = productos.filter((p) => p.area === 'bar').length;
+  const totalCocina = productos.filter((p) => p.area === PRODUCT_AREAS.KITCHEN).length;
+  const totalBar = productos.filter((p) => p.area === PRODUCT_AREAS.BAR).length;
 
   const pagination = usePagination<Producto>({
     data: productosFiltrados,
@@ -472,7 +473,7 @@ export default function MenuAdminTab() {
           </button>
 
           <button
-            onClick={() => abrirModalNuevo('cocina')}
+            onClick={() => abrirModalNuevo(PRODUCT_AREAS.KITCHEN)}
             className="flex items-center gap-0.5 rounded-md bg-amber-600 hover:bg-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white shadow-lg shadow-amber-950/40 transition cursor-pointer"
           >
             <Icon icon="solar:chef-hat-bold" className="text-[9px]" />
@@ -480,7 +481,7 @@ export default function MenuAdminTab() {
           </button>
 
           <button
-            onClick={() => abrirModalNuevo('bar')}
+            onClick={() => abrirModalNuevo(PRODUCT_AREAS.BAR)}
             className="flex items-center gap-0.5 rounded-md bg-cyan-600 hover:bg-cyan-500 px-1.5 py-0.5 text-[9px] font-black text-white shadow-lg shadow-cyan-950/40 transition cursor-pointer"
           >
             <Icon icon="solar:cup-hot-bold" className="text-[9px]" />
@@ -502,9 +503,9 @@ export default function MenuAdminTab() {
             <span>Todos ({productos.length})</span>
           </button>
           <button
-            onClick={() => setFiltroArea('cocina')}
+            onClick={() => setFiltroArea(PRODUCT_AREAS.KITCHEN)}
             className={`px-1.5 py-0.5 rounded text-[9px] font-bold transition cursor-pointer flex items-center gap-0.5 ${
-              filtroArea === 'cocina' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-200'
+              filtroArea === PRODUCT_AREAS.KITCHEN ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             <Icon icon="solar:chef-hat-bold" className="text-[9px]" />
@@ -513,9 +514,9 @@ export default function MenuAdminTab() {
             <span className="text-[8px] opacity-70">({totalCocina})</span>
           </button>
           <button
-            onClick={() => setFiltroArea('bar')}
+            onClick={() => setFiltroArea(PRODUCT_AREAS.BAR)}
             className={`px-1.5 py-0.5 rounded text-[9px] font-bold transition cursor-pointer flex items-center gap-0.5 ${
-              filtroArea === 'bar' ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-200'
+              filtroArea === PRODUCT_AREAS.BAR ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             <Icon icon="solar:cup-hot-bold" className="text-[9px]" />
@@ -608,7 +609,7 @@ export default function MenuAdminTab() {
                 ? JSON.parse(prod.modificadores || '{}')
                 : {};
 
-            const esCocina = prod.area === 'cocina';
+            const esCocina = prod.area === PRODUCT_AREAS.KITCHEN;
 
             return (
               <div
@@ -801,7 +802,7 @@ export default function MenuAdminTab() {
               </thead>
               <tbody>
                 {pagination.paginatedData.map((prod) => {
-                  const esCocina = prod.area === 'cocina';
+                  const esCocina = prod.area === PRODUCT_AREAS.KITCHEN;
 
                   return (
                     <tr key={prod.id} className="border-t border-slate-800 hover:bg-slate-800/30 transition">
@@ -882,12 +883,12 @@ export default function MenuAdminTab() {
                 <div className="flex items-center gap-2.5">
                   <div
                     className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
-                      formData.area === 'cocina'
+                      formData.area === PRODUCT_AREAS.KITCHEN
                         ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                         : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
                     }`}
                   >
-                    <Icon icon={formData.area === 'cocina' ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} />
+                    <Icon icon={formData.area === PRODUCT_AREAS.KITCHEN ? 'solar:chef-hat-bold' : 'solar:cup-hot-bold'} />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
@@ -992,11 +993,11 @@ export default function MenuAdminTab() {
                         <button
                           type="button"
                           onClick={() => {
-                            setFormData({ ...formData, area: 'cocina' });
+                            setFormData({ ...formData, area: PRODUCT_AREAS.KITCHEN });
                             setTieneGuarniciones(true);
                           }}
                           className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-black transition cursor-pointer ${
-                            formData.area === 'cocina'
+                            formData.area === PRODUCT_AREAS.KITCHEN
                               ? 'border-amber-500 bg-amber-950/60 text-amber-300 shadow-xs'
                               : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200'
                           }`}
@@ -1008,11 +1009,11 @@ export default function MenuAdminTab() {
                         <button
                           type="button"
                           onClick={() => {
-                            setFormData({ ...formData, area: 'bar' });
+                            setFormData({ ...formData, area: PRODUCT_AREAS.BAR });
                             setTieneGuarniciones(false);
                           }}
                           className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-black transition cursor-pointer ${
-                            formData.area === 'bar'
+                            formData.area === PRODUCT_AREAS.BAR
                               ? 'border-cyan-500 bg-cyan-950/60 text-cyan-300 shadow-xs'
                               : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200'
                           }`}
@@ -1026,7 +1027,7 @@ export default function MenuAdminTab() {
                     {/* Nombre del Producto */}
                     <div>
                       <label className="block text-xs font-bold text-slate-300 mb-1">
-                        Nombre del {formData.area === 'cocina' ? 'Platillo' : 'Bebida'} *
+                        Nombre del {formData.area === PRODUCT_AREAS.KITCHEN ? 'Platillo' : 'Bebida'} *
                       </label>
                       <input
                         type="text"
@@ -1034,7 +1035,7 @@ export default function MenuAdminTab() {
                         value={formData.nombre}
                         onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
                         placeholder={
-                          formData.area === 'cocina'
+                          formData.area === PRODUCT_AREAS.KITCHEN
                             ? 'Ej. Tacos Gobernador, Ceviche de Camarón, Hamburguesa Palma Sola'
                             : 'Ej. Mojito Cubano, Margarita Clásica, Limonada Mineral'
                         }
@@ -1338,12 +1339,12 @@ export default function MenuAdminTab() {
                           <div className="flex items-center gap-2 flex-wrap">
                             <span
                               className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md border ${
-                                formData.area === 'cocina'
+                                formData.area === PRODUCT_AREAS.KITCHEN
                                   ? 'bg-amber-950/80 text-amber-300 border-amber-700/60'
                                   : 'bg-cyan-950/80 text-cyan-300 border-cyan-700/60'
                               }`}
                             >
-                              {formData.area === 'cocina' ? 'Cocina' : 'Bar'}
+                              {formData.area === PRODUCT_AREAS.KITCHEN ? 'Cocina' : 'Bar'}
                             </span>
                             <span className="text-[10px] font-mono text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
                               #{formData.codigo || 'PLA-01'}

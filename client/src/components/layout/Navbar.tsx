@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/authStore';
 import Icon from '@/components/ui/Icon';
 import { api } from '@/services/api';
 import ModalPortal from '@/components/ui/ModalPortal';
+import { USER_ROLES, type UserRole } from '@/constants/domain';
 
 type ConnectionStatus = 'connected' | 'unstable' | 'disconnected';
 
@@ -400,62 +401,62 @@ export default function Navbar() {
     }
   };
 
-  const navItems = [
+  const navItems: { label: string; shortLabel: string; path: string; icon: string; roles: UserRole[] }[] = [
     {
       label: 'Plano de Mesas',
       shortLabel: 'Mesas',
       path: '/mesas',
       icon: 'solar:server-square-bold',
-      roles: ['mesero', 'administrador'],
+      roles: [USER_ROLES.WAITER, USER_ROLES.ADMIN],
     },
     {
       label: 'Cocina KDS',
       shortLabel: 'Cocina',
       path: '/cocina',
       icon: 'solar:chef-hat-bold',
-      roles: ['cocinero', 'administrador'],
+      roles: [USER_ROLES.COOK, USER_ROLES.ADMIN],
     },
     {
       label: 'Bar BDS',
       shortLabel: 'Bar',
       path: '/bar',
       icon: 'solar:cup-hot-bold',
-      roles: ['barman', 'administrador'],
+      roles: [USER_ROLES.BARTENDER, USER_ROLES.ADMIN],
     },
     {
       label: 'Caja y Cobro',
       shortLabel: 'Caja',
       path: '/caja',
       icon: 'solar:cash-out-bold',
-      roles: ['cajero', 'administrador', 'mesero'],
+      roles: [USER_ROLES.CASHIER, USER_ROLES.ADMIN, USER_ROLES.WAITER],
     },
     {
       label: 'Ventas y Tickets',
       shortLabel: 'Ventas',
       path: '/ventas',
       icon: 'solar:bill-check-bold',
-      roles: ['cajero', 'administrador', 'mesero'],
+      roles: [USER_ROLES.CASHIER, USER_ROLES.ADMIN, USER_ROLES.WAITER],
     },
     {
       label: 'Inventario',
       shortLabel: 'Inv',
       path: '/inventario',
       icon: 'solar:box-bold',
-      roles: ['administrador'],
+      roles: [USER_ROLES.ADMIN],
     },
     {
       label: 'Reportes',
       shortLabel: 'Rep',
       path: '/reportes',
       icon: 'solar:chart-bold',
-      roles: ['administrador'],
+      roles: [USER_ROLES.ADMIN],
     },
     {
       label: 'Administración',
       shortLabel: 'Admin',
       path: '/admin',
       icon: 'solar:settings-bold',
-      roles: ['administrador'],
+      roles: [USER_ROLES.ADMIN],
     },
   ];
 

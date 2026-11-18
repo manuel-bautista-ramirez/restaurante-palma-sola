@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/authStore';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Icon from '@/components/ui/Icon';
+import { USER_ROLES } from '@/constants/domain';
 
 interface QuickUser {
   nombre: string;
@@ -36,11 +37,11 @@ export default function Login() {
 
   useEffect(() => {
     if (isAuthenticated && user) {
-      if (user.rol === 'cocinero') {
+      if (user.rol === USER_ROLES.COOK) {
         router.replace('/cocina');
-      } else if (user.rol === 'barman') {
+      } else if (user.rol === USER_ROLES.BARTENDER) {
         router.replace('/bar');
-      } else if (user.rol === 'cajero') {
+      } else if (user.rol === USER_ROLES.CASHIER) {
         router.replace('/caja');
       } else {
         router.replace('/mesas');
@@ -75,11 +76,11 @@ export default function Login() {
       setAuth(response.user);
 
       // Redirección inteligente según el rol operativo
-      if (response.user.rol === 'cocinero') {
+      if (response.user.rol === USER_ROLES.COOK) {
         router.replace('/cocina');
-      } else if (response.user.rol === 'barman') {
+      } else if (response.user.rol === USER_ROLES.BARTENDER) {
         router.replace('/bar');
-      } else if (response.user.rol === 'cajero') {
+      } else if (response.user.rol === USER_ROLES.CASHIER) {
         router.replace('/caja');
       } else {
         router.replace('/mesas');
@@ -231,7 +232,7 @@ export default function Login() {
               type="submit"
               isLoading={isLoading}
               disabled={serverStatus === 'offline'}
-              className="w-full py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-md shadow-lg shadow-emerald-600/30 text-xs transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-2 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-md shadow-lg shadow-emerald-600/30 text-xs transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Icon icon="solar:login-2-bold" className="w-3.5 h-3.5" />
               Iniciar Sesión

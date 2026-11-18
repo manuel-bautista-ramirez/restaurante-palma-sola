@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Icon from '@/components/ui/Icon';
 import { VentaTicket, api } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
+import { PAYMENT_METHODS } from '@/constants/domain';
 
 interface ConfiguracionRestaurante {
   nombre_comercial: string;
@@ -105,7 +106,7 @@ function TicketPreviewText({
   L('FORMA(S) DE PAGO:');
   for (const p of ticket.pagos) {
     L(pad(`* ${norm(p.metodo_pago).toUpperCase()}:`, `$${Number(p.monto).toFixed(2)}`));
-    if (p.metodo_pago === 'efectivo' && Number(p.efectivo_recibido) > 0) {
+    if (p.metodo_pago === PAYMENT_METHODS.CASH && Number(p.efectivo_recibido) > 0) {
       L(pad('  Recibido:', `$${Number(p.efectivo_recibido).toFixed(2)}`));
       L(pad('  Cambio:',   `$${Number(p.cambio || 0).toFixed(2)}`));
     }
@@ -323,7 +324,7 @@ export default function TicketTermicoModal({ ticket, onClose }: TicketTermicoMod
     t += 'FORMA(S) DE PAGO:\n';
     ticket.pagos.forEach((p) => {
       t += padBetween(`* ${p.metodo_pago.toUpperCase()}:`, `$${Number(p.monto).toFixed(2)}`) + '\n';
-      if (p.metodo_pago === 'efectivo' && p.efectivo_recibido > 0) {
+      if (p.metodo_pago === PAYMENT_METHODS.CASH && p.efectivo_recibido > 0) {
         t += padBetween('  Recibido:', `$${Number(p.efectivo_recibido).toFixed(2)}`) + '\n';
         t += padBetween('  Cambio:', `$${Number(p.cambio).toFixed(2)}`) + '\n';
       }

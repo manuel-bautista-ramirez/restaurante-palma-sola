@@ -74,11 +74,11 @@ export const USER_ROLES = {
 } as const;
 export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES];
 
-// Áreas de preparación de productos (a qué sala de cocina/bar va la comanda)
+// Áreas de preparación de productos (a qué sala de cocina/bar va la comanda).
+// 'both' no existe: la BD (CHECK), el KDS (match exacto) y la UI solo soportan cocina/bar.
 export const PRODUCT_AREAS = {
   KITCHEN: 'cocina',
   BAR: 'bar',
-  BOTH: 'both',
 } as const;
 export type ProductArea = (typeof PRODUCT_AREAS)[keyof typeof PRODUCT_AREAS];
 

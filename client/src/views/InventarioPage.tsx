@@ -9,9 +9,11 @@ import Icon from '@/components/ui/Icon';
 import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
+import { ALMACEN_CATEGORIAS, ALMACEN_MOVIMIENTOS, STOCK_STATES, INVENTARIO_TIPOS, INVENTARIO_ORIGEN, PRODUCT_AREAS } from '@/constants/domain';
+import type { StockState, AlmacenCategoria, AlmacenMovimiento, AjusteInventarioTipo, InventarioOrigen } from '@/constants/domain';
 
 const ESTADO_STOCK_CONFIG: Record<
-  'agotado' | 'bajo' | 'disponible',
+  StockState,
   { label: string; bg: string; border: string; text: string; icon: string }
 > = {
   agotado: {
@@ -82,12 +84,12 @@ const TIPO_MOVIMIENTO_CONFIG: Record<
 export default function InventarioPage() {
   const { addToast } = useToastStore();
 
-  // Pestaña principal: 'almacen' (materia prima fríos y al tiempo) | 'menu' (platillos/bebidas) | 'movimientos'
-  const [tabPrincipal, setTabPrincipal] = useState<'almacen' | 'menu' | 'movimientos'>('almacen');
+  // Pestaña principal: INVENTARIO_ORIGEN.ALMACEN (materia prima fríos y al tiempo) | INVENTARIO_ORIGEN.MENU (platillos/bebidas) | 'movimientos'
+  const [tabPrincipal, setTabPrincipal] = useState<InventarioOrigen | 'movimientos'>(INVENTARIO_ORIGEN.ALMACEN);
 
   // --- ESTADO ALMACÉN E INSUMOS ---
   const [insumos, setInsumos] = useState<InsumoAlmacen[]>([]);
-  const [filtroCategoriaAlmacen, setFiltroCategoriaAlmacen] = useState<'todos' | 'frio' | 'tiempo'>('todos');
+  const [filtroCategoriaAlmacen, setFiltroCategoriaAlmacen] = useState<'todos' | AlmacenCategoria>('todos');
   const [busquedaAlmacen, setBusquedaAlmacen] = useState('');
   const [loadingAlmacen, setLoadingAlmacen] = useState(true);
 
@@ -96,7 +98,7 @@ export default function InventarioPage() {
   const [insumoEditando, setInsumoEditando] = useState<InsumoAlmacen | null>(null);
   const [formInsumo, setFormInsumo] = useState({
     nombre: '',
-    categoria: 'frio' as 'frio' | 'tiempo',
+    categoria: ALMACEN_CATEGORIAS.COLD as AlmacenCategoria,
     unidad_medida: 'cajas',
     stock_actual: '',
     stock_minimo: '',
@@ -107,19 +109,19 @@ export default function InventarioPage() {
 
   // Modal Movimiento Rápido en Insumo (+ Entrada / - Salida)
   const [modalMovimientoInsumo, setModalMovimientoInsumo] = useState<InsumoAlmacen | null>(null);
-  const [movInsumoTipo, setMovInsumoTipo] = useState<'entrada' | 'salida' | 'merma' | 'ajuste'>('entrada');
+  const [movInsumoTipo, setMovInsumoTipo] = useState<AlmacenMovimiento>(ALMACEN_MOVIMIENTOS.ENTRY);
   const [movInsumoCantidad, setMovInsumoCantidad] = useState('');
 
   // --- ESTADO INVENTARIO MENÚ ---
   const [inventario, setInventario] = useState<InventarioItem[]>([]);
   const [movimientos, setMovimientos] = useState<MovimientoInventario[]>([]);
-  const [filtroMovimientos, setFiltroMovimientos] = useState<'todos' | 'almacen' | 'menu'>('todos');
+  const [filtroMovimientos, setFiltroMovimientos] = useState<'todos' | InventarioOrigen>('todos');
   const [loadingMenu, setLoadingMenu] = useState(true);
   const [modalRestock, setModalRestock] = useState<InventarioItem | null>(null);
   const [modalAjuste, setModalAjuste] = useState<InventarioItem | null>(null);
   const [cantidad, setCantidad] = useState('');
   const [motivo, setMotivo] = useState('');
-  const [tipoAjuste, setTipoAjuste] = useState<'salida_merma' | 'ajuste'>('salida_merma');
+  const [tipoAjuste, setTipoAjuste] = useState<AjusteInventarioTipo>(INVENTARIO_TIPOS.WASTE_EXIT);
 
   // Modal Editar Precio Bebida / Menú
   const [modalEditarPrecio, setModalEditarPrecio] = useState<InventarioItem | null>(null);
@@ -217,16 +219,16 @@ export default function InventarioPage() {
   }, [modalInsumoAbierto, modalMovimientoInsumo, modalRestock, modalAjuste, modalNuevaBebida, modalEditarPrecio]);
 
   // --- ACCIONES ALMACÉN ---
-  const abrirModalNuevoInsumo = (categoriaDefault: 'frio' | 'tiempo' = 'frio') => {
+  const abrirModalNuevoInsumo = (categoriaDefault: AlmacenCategoria = ALMACEN_CATEGORIAS.COLD) => {
     setInsumoEditando(null);
     setFormInsumo({
       nombre: '',
       categoria: categoriaDefault,
-      unidad_medida: categoriaDefault === 'frio' ? 'cajas' : 'piezas',
+      unidad_medida: categoriaDefault === ALMACEN_CATEGORIAS.COLD ? 'cajas' : 'piezas',
       stock_actual: '',
       stock_minimo: '2',
       costo_unitario: '',
-      ubicacion: categoriaDefault === 'frio' ? 'Congelador Principal' : 'Almacén Secos',
+      ubicacion: categoriaDefault === ALMACEN_CATEGORIAS.COLD ? 'Congelador Principal' : 'Almacén Secos',
       notas: '',
     });
     setModalInsumoAbierto(true);
@@ -326,9 +328,9 @@ export default function InventarioPage() {
 
     try {
       const motivoDesc =
-        movInsumoTipo === 'entrada' ? 'Entrada (Compra de proveedor)' :
-        movInsumoTipo === 'salida' ? 'Salida a cocina' :
-        movInsumoTipo === 'merma' ? 'Merma / Daño' :
+        movInsumoTipo === ALMACEN_MOVIMIENTOS.ENTRY ? 'Entrada (Compra de proveedor)' :
+        movInsumoTipo === ALMACEN_MOVIMIENTOS.EXIT ? 'Salida a cocina' :
+        movInsumoTipo === ALMACEN_MOVIMIENTOS.WASTE ? 'Merma / Daño' :
         'Fijar conteo físico';
 
       await api.movimientoInsumoAlmacen(modalMovimientoInsumo.id, movInsumoTipo, cant, motivoDesc);
@@ -386,7 +388,7 @@ export default function InventarioPage() {
       await api.ajusteInventario(modalAjuste.producto_id, tipoAjuste, Number(cantidad), motivo);
       addToast({
         title: 'Ajuste Registrado',
-        description: `${tipoAjuste === 'salida_merma' ? 'Merma' : 'Ajuste'} de ${cantidad} unidades registrado`,
+        description: `${tipoAjuste === INVENTARIO_TIPOS.WASTE_EXIT ? 'Merma' : 'Ajuste'} de ${cantidad} unidades registrado`,
         type: 'info',
         duration: 3000,
       });
@@ -421,7 +423,7 @@ export default function InventarioPage() {
         nombre: formBebida.nombre.trim(),
         descripcion: 'Bebida enbotellada con control de inventario',
         precio: Number(formBebida.precio),
-        area: 'bar',
+        area: PRODUCT_AREAS.BAR,
         disponible: true,
         controla_inventario: true,
         stock: Number(formBebida.stock),
@@ -573,29 +575,29 @@ export default function InventarioPage() {
   // Estadísticas del Almacén
   const statsAlmacen = {
     total: insumosSeguros.length,
-    frios: insumosSeguros.filter((i) => i.categoria === 'frio').length,
-    tiempo: insumosSeguros.filter((i) => i.categoria === 'tiempo').length,
-    alertaStock: insumosSeguros.filter((i) => i.estado_stock === 'agotado' || i.estado_stock === 'bajo').length,
+    frios: insumosSeguros.filter((i) => i.categoria === ALMACEN_CATEGORIAS.COLD).length,
+    tiempo: insumosSeguros.filter((i) => i.categoria === ALMACEN_CATEGORIAS.ROOM_TEMP).length,
+    alertaStock: insumosSeguros.filter((i) => i.estado_stock === STOCK_STATES.OUT || i.estado_stock === STOCK_STATES.LOW).length,
   };
 
   // Estadísticas del Menú y Movimientos
   const inventarioSeguro = Array.isArray(inventario) ? inventario : [];
   const movimientosSeguros = Array.isArray(movimientos) ? movimientos : [];
   const movimientosFiltrados = useMemo(() => {
-    if (filtroMovimientos === 'almacen') {
-      return movimientosSeguros.filter((m) => m.origen === 'almacen');
+    if (filtroMovimientos === INVENTARIO_ORIGEN.ALMACEN) {
+      return movimientosSeguros.filter((m) => m.origen === INVENTARIO_ORIGEN.ALMACEN);
     }
-    if (filtroMovimientos === 'menu') {
-      return movimientosSeguros.filter((m) => m.origen === 'menu');
+    if (filtroMovimientos === INVENTARIO_ORIGEN.MENU) {
+      return movimientosSeguros.filter((m) => m.origen === INVENTARIO_ORIGEN.MENU);
     }
     return movimientosSeguros;
   }, [movimientosSeguros, filtroMovimientos]);
 
   const stockStats = {
     total: inventarioSeguro.length,
-    agotado: inventarioSeguro.filter((i) => i.estado_stock === 'agotado').length,
-    bajo: inventarioSeguro.filter((i) => i.estado_stock === 'bajo').length,
-    disponible: inventarioSeguro.filter((i) => i.estado_stock === 'disponible').length,
+    agotado: inventarioSeguro.filter((i) => i.estado_stock === STOCK_STATES.OUT).length,
+    bajo: inventarioSeguro.filter((i) => i.estado_stock === STOCK_STATES.LOW).length,
+    disponible: inventarioSeguro.filter((i) => i.estado_stock === STOCK_STATES.AVAILABLE).length,
   };
 
   const insumosPagination = usePagination<InsumoAlmacen>({
@@ -645,9 +647,9 @@ export default function InventarioPage() {
   {/* Contenedor de Tabs */}
   <div className="flex flex-1 rounded-lg border border-slate-800 bg-slate-900/90 p-0.5 gap-0.5 min-w-0">
     <button
-      onClick={() => setTabPrincipal('almacen')}
+      onClick={() => setTabPrincipal(INVENTARIO_ORIGEN.ALMACEN)}
       className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-        tabPrincipal === 'almacen'
+        tabPrincipal === INVENTARIO_ORIGEN.ALMACEN
           ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
           : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
       }`}
@@ -660,9 +662,9 @@ export default function InventarioPage() {
     </button>
 
     <button
-      onClick={() => setTabPrincipal('menu')}
+      onClick={() => setTabPrincipal(INVENTARIO_ORIGEN.MENU)}
       className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-        tabPrincipal === 'menu'
+        tabPrincipal === INVENTARIO_ORIGEN.MENU
           ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
           : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
       }`}
@@ -688,17 +690,17 @@ export default function InventarioPage() {
   </div>
 
   {/* Botones agregar — al final de la fila, sólo visibles en tab almacén */}
-  {tabPrincipal === 'almacen' && (
+  {tabPrincipal === INVENTARIO_ORIGEN.ALMACEN && (
     <div className="flex items-center gap-1.5 shrink-0">
       <button
-        onClick={() => abrirModalNuevoInsumo('frio')}
+        onClick={() => abrirModalNuevoInsumo(ALMACEN_CATEGORIAS.COLD)}
         className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
       >
         <Icon icon="solar:snowflake-bold" className="text-xs" />
         <span className="hidden sm:inline">+ Frío</span>
       </button>
       <button
-        onClick={() => abrirModalNuevoInsumo('tiempo')}
+        onClick={() => abrirModalNuevoInsumo(ALMACEN_CATEGORIAS.ROOM_TEMP)}
         className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
       >
         <Icon icon="solar:box-bold" className="text-xs" />
@@ -711,7 +713,7 @@ export default function InventarioPage() {
         {/* ============================================================== */}
         {/* PESTAÑA 1: ALMACÉN GENERAL DE INSUMOS (FRÍOS Y AL TIEMPO)      */}
         {/* ============================================================== */}
-        {tabPrincipal === 'almacen' && (
+        {tabPrincipal === INVENTARIO_ORIGEN.ALMACEN && (
           <div className="flex flex-col flex-1 space-y-1.5">
             {/* Filtros y Buscador — fila única compacta */}
             <div className="flex items-center gap-1.5 shrink-0">
@@ -727,9 +729,9 @@ export default function InventarioPage() {
                   Todos ({statsAlmacen.total})
                 </button>
                 <button
-                  onClick={() => setFiltroCategoriaAlmacen('frio')}
+                  onClick={() => setFiltroCategoriaAlmacen(ALMACEN_CATEGORIAS.COLD)}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
-                    filtroCategoriaAlmacen === 'frio'
+                    filtroCategoriaAlmacen === ALMACEN_CATEGORIAS.COLD
                       ? 'bg-sky-600 text-white'
                       : 'text-sky-400/80 hover:text-sky-300 hover:bg-sky-950/30'
                   }`}
@@ -738,9 +740,9 @@ export default function InventarioPage() {
                   <span>({statsAlmacen.frios})</span>
                 </button>
                 <button
-                  onClick={() => setFiltroCategoriaAlmacen('tiempo')}
+                  onClick={() => setFiltroCategoriaAlmacen(ALMACEN_CATEGORIAS.ROOM_TEMP)}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
-                    filtroCategoriaAlmacen === 'tiempo'
+                    filtroCategoriaAlmacen === ALMACEN_CATEGORIAS.ROOM_TEMP
                       ? 'bg-amber-600 text-white'
                       : 'text-amber-400/80 hover:text-amber-300 hover:bg-amber-950/30'
                   }`}
@@ -799,7 +801,7 @@ export default function InventarioPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
                       {insumosPagination.paginatedData.map((item) => {
                         const estado = ESTADO_STOCK_CONFIG[item.estado_stock];
-                        const esFrio = item.categoria === 'frio';
+                        const esFrio = item.categoria === ALMACEN_CATEGORIAS.COLD;
 
                         return (
                           <div
@@ -862,7 +864,7 @@ export default function InventarioPage() {
                               <button
                                 onClick={() => {
                                   setModalMovimientoInsumo(item);
-                                  setMovInsumoTipo('entrada');
+                                  setMovInsumoTipo(ALMACEN_MOVIMIENTOS.ENTRY);
                                   setMovInsumoCantidad('');
                                 }}
                                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 px-2 py-1.5 text-[10px] font-bold text-emerald-300 transition cursor-pointer flex-1 justify-center"
@@ -907,7 +909,7 @@ export default function InventarioPage() {
                       <tbody>
                         {insumosPagination.paginatedData.map((item) => {
                           const estado = ESTADO_STOCK_CONFIG[item.estado_stock];
-                          const esFrio = item.categoria === 'frio';
+                          const esFrio = item.categoria === ALMACEN_CATEGORIAS.COLD;
 
                           return (
                             <tr key={item.id} className="border-t border-slate-800/60 hover:bg-slate-800/30 transition">
@@ -975,7 +977,7 @@ export default function InventarioPage() {
                                   <button
                                     onClick={() => {
                                       setModalMovimientoInsumo(item);
-                                      setMovInsumoTipo('entrada');
+                                      setMovInsumoTipo(ALMACEN_MOVIMIENTOS.ENTRY);
                                       setMovInsumoCantidad('');
                                     }}
                                     title="Entrada / Salida"
@@ -1017,7 +1019,7 @@ export default function InventarioPage() {
         {/* ============================================================== */}
         {/* PESTAÑA 2: PRODUCTOS DEL MENÚ (CARTA / POS)                    */}
         {/* ============================================================== */}
-        {tabPrincipal === 'menu' && (
+        {tabPrincipal === INVENTARIO_ORIGEN.MENU && (
           <div className="flex flex-col flex-1 min-h-0 space-y-2">
             {/* Stats Cards Menú */}
             <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:gap-2">
@@ -1151,7 +1153,7 @@ export default function InventarioPage() {
                                 <span>Restock</span>
                               </button>
                               <button
-                                onClick={() => { setModalAjuste(item); setCantidad(''); setMotivo(''); setTipoAjuste('salida_merma'); }}
+                                onClick={() => { setModalAjuste(item); setCantidad(''); setMotivo(''); setTipoAjuste(INVENTARIO_TIPOS.WASTE_EXIT); }}
                                 className="inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 px-2 py-1.5 text-[10px] font-bold text-slate-300 transition cursor-pointer border border-slate-700 flex-1 justify-center"
                               >
                                 <Icon icon="solar:settings-bold" />
@@ -1233,7 +1235,7 @@ export default function InventarioPage() {
                                     <span>Restock</span>
                                   </button>
                                   <button
-                                    onClick={() => { setModalAjuste(item); setCantidad(''); setMotivo(''); setTipoAjuste('salida_merma'); }}
+                                    onClick={() => { setModalAjuste(item); setCantidad(''); setMotivo(''); setTipoAjuste(INVENTARIO_TIPOS.WASTE_EXIT); }}
                                     className="inline-flex items-center gap-1 rounded-xl bg-slate-800 hover:bg-slate-700 px-2 py-1 text-[10px] font-bold text-slate-300 transition cursor-pointer border border-slate-700"
                                   >
                                     <Icon icon="solar:settings-bold" />
@@ -1294,27 +1296,27 @@ export default function InventarioPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFiltroMovimientos('almacen')}
+                  onClick={() => setFiltroMovimientos(INVENTARIO_ORIGEN.ALMACEN)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                    filtroMovimientos === 'almacen'
+                    filtroMovimientos === INVENTARIO_ORIGEN.ALMACEN
                       ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   <Icon icon="solar:shop-2-bold" className="w-3.5 h-3.5" />
-                  <span>Almacén General ({movimientosSeguros.filter((m) => m.origen === 'almacen').length})</span>
+                  <span>Almacén General ({movimientosSeguros.filter((m) => m.origen === INVENTARIO_ORIGEN.ALMACEN).length})</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFiltroMovimientos('menu')}
+                  onClick={() => setFiltroMovimientos(INVENTARIO_ORIGEN.MENU)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                    filtroMovimientos === 'menu'
+                    filtroMovimientos === INVENTARIO_ORIGEN.MENU
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-950'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   <Icon icon="solar:chef-hat-bold" className="w-3.5 h-3.5" />
-                  <span>Menú / Venta ({movimientosSeguros.filter((m) => m.origen === 'menu').length})</span>
+                  <span>Menú / Venta ({movimientosSeguros.filter((m) => m.origen === INVENTARIO_ORIGEN.MENU).length})</span>
                 </button>
               </div>
 
@@ -1334,7 +1336,7 @@ export default function InventarioPage() {
                 <Icon icon="solar:clock-circle-bold" className="w-12 h-12 mx-auto mb-2 opacity-30" />
                 <p className="text-xs font-bold text-slate-400">No hay movimientos registrados</p>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  {filtroMovimientos === 'almacen'
+                  {filtroMovimientos === INVENTARIO_ORIGEN.ALMACEN
                     ? 'Usa el botón "Mover" en los insumos del almacén para registrar entradas o salidas.'
                     : 'Los movimientos aparecerán aquí conforme se registren compras, salidas a cocina o ventas.'}
                 </p>
@@ -1352,7 +1354,7 @@ export default function InventarioPage() {
                         icon: 'solar:info-circle-bold',
                       };
                       const fecha = new Date(m.fecha);
-                      const esEntrada = m.tipo_movimiento === 'entrada';
+                      const esEntrada = m.tipo_movimiento === ALMACEN_MOVIMIENTOS.ENTRY;
                       return (
                         <div
                           key={`${m.origen || 'mov'}-${m.id}`}
@@ -1364,12 +1366,12 @@ export default function InventarioPage() {
                               <div className="flex items-center gap-1.5 mb-0.5">
                                 <span
                                   className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
-                                    m.origen === 'almacen'
+                                    m.origen === INVENTARIO_ORIGEN.ALMACEN
                                       ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/30'
                                       : 'bg-purple-950 text-purple-400 border border-purple-500/30'
                                   }`}
                                 >
-                                  {m.origen === 'almacen' ? 'Almacén' : 'Menú'}
+                                  {m.origen === INVENTARIO_ORIGEN.ALMACEN ? 'Almacén' : 'Menú'}
                                 </span>
                                 {m.codigo && (
                                   <span className="text-[10px] text-slate-400 font-bold">{m.codigo}</span>
@@ -1432,7 +1434,7 @@ export default function InventarioPage() {
                           text: 'text-slate-300',
                           icon: 'solar:info-circle-bold',
                         };
-                        const esEntrada = m.tipo_movimiento === 'entrada';
+                        const esEntrada = m.tipo_movimiento === ALMACEN_MOVIMIENTOS.ENTRY;
                         return (
                           <tr key={`${m.origen || 'mov'}-${m.id}`} className="hover:bg-slate-800/30 transition">
                             <td className="px-3 py-2 text-slate-400 text-[10px] whitespace-nowrap">
@@ -1441,12 +1443,12 @@ export default function InventarioPage() {
                             <td className="px-3 py-2 whitespace-nowrap">
                               <span
                                 className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${
-                                  m.origen === 'almacen'
+                                  m.origen === INVENTARIO_ORIGEN.ALMACEN
                                     ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/30'
                                     : 'bg-purple-950 text-purple-400 border border-purple-500/30'
                                 }`}
                               >
-                                {m.origen === 'almacen' ? 'Almacén General' : 'Platillos / Menú'}
+                                {m.origen === INVENTARIO_ORIGEN.ALMACEN ? 'Almacén General' : 'Platillos / Menú'}
                               </span>
                             </td>
                             <td className="px-3 py-2 font-bold text-white">
@@ -1491,9 +1493,9 @@ export default function InventarioPage() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
               <div className="flex items-center gap-2.5">
                 <span className={`p-2 rounded-2xl text-lg ${
-                  formInsumo.categoria === 'frio' ? 'bg-sky-500/20 text-sky-400 border border-sky-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                  formInsumo.categoria === ALMACEN_CATEGORIAS.COLD ? 'bg-sky-500/20 text-sky-400 border border-sky-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                 }`}>
-                  <Icon icon={formInsumo.categoria === 'frio' ? 'solar:snowflake-bold' : 'solar:box-bold'} />
+                  <Icon icon={formInsumo.categoria === ALMACEN_CATEGORIAS.COLD ? 'solar:snowflake-bold' : 'solar:box-bold'} />
                 </span>
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-white">
@@ -1521,9 +1523,9 @@ export default function InventarioPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setFormInsumo({ ...formInsumo, categoria: 'frio' })}
+                    onClick={() => setFormInsumo({ ...formInsumo, categoria: ALMACEN_CATEGORIAS.COLD })}
                     className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
-                      formInsumo.categoria === 'frio'
+                      formInsumo.categoria === ALMACEN_CATEGORIAS.COLD
                         ? 'bg-sky-600 border-sky-500 text-white shadow-md shadow-sky-950'
                         : 'bg-slate-950/60 border-slate-700 text-slate-400 hover:text-white'
                     }`}
@@ -1534,9 +1536,9 @@ export default function InventarioPage() {
 
                   <button
                     type="button"
-                    onClick={() => setFormInsumo({ ...formInsumo, categoria: 'tiempo' })}
+                    onClick={() => setFormInsumo({ ...formInsumo, categoria: ALMACEN_CATEGORIAS.ROOM_TEMP })}
                     className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
-                      formInsumo.categoria === 'tiempo'
+                      formInsumo.categoria === ALMACEN_CATEGORIAS.ROOM_TEMP
                         ? 'bg-amber-600 border-amber-500 text-white shadow-md shadow-amber-950'
                         : 'bg-slate-950/60 border-slate-700 text-slate-400 hover:text-white'
                     }`}
@@ -1558,7 +1560,7 @@ export default function InventarioPage() {
                   value={formInsumo.nombre}
                   onChange={(e) => setFormInsumo({ ...formInsumo, nombre: e.target.value })}
                   placeholder={
-                    formInsumo.categoria === 'frio'
+                    formInsumo.categoria === ALMACEN_CATEGORIAS.COLD
                       ? 'Ej. Cajas de Camarones 16/20, Kilos de Pescado Robalo, Carne para Ceviche...'
                       : 'Ej. Cajas de Leche Carnation, Cajas de Mayonesa McCormick, Clamatos 1L...'
                   }
@@ -1625,7 +1627,7 @@ export default function InventarioPage() {
                     type="text"
                     value={formInsumo.ubicacion}
                     onChange={(e) => setFormInsumo({ ...formInsumo, ubicacion: e.target.value })}
-                    placeholder={formInsumo.categoria === 'frio' ? 'Ej. Congelador 1 - Charola 2' : 'Ej. Almacén Secos - Estante A'}
+                    placeholder={formInsumo.categoria === ALMACEN_CATEGORIAS.COLD ? 'Ej. Congelador 1 - Charola 2' : 'Ej. Almacén Secos - Estante A'}
                     className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
                   />
                 </div>
@@ -1712,9 +1714,9 @@ export default function InventarioPage() {
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setMovInsumoTipo('entrada')}
+                    onClick={() => setMovInsumoTipo(ALMACEN_MOVIMIENTOS.ENTRY)}
                     className={`py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      movInsumoTipo === 'entrada'
+                      movInsumoTipo === ALMACEN_MOVIMIENTOS.ENTRY
                         ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950'
                         : 'bg-slate-950 border border-slate-800 text-slate-400'
                     }`}
@@ -1725,9 +1727,9 @@ export default function InventarioPage() {
 
                   <button
                     type="button"
-                    onClick={() => setMovInsumoTipo('salida')}
+                    onClick={() => setMovInsumoTipo(ALMACEN_MOVIMIENTOS.EXIT)}
                     className={`py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      movInsumoTipo === 'salida'
+                      movInsumoTipo === ALMACEN_MOVIMIENTOS.EXIT
                         ? 'bg-sky-600 text-white shadow-md shadow-sky-950'
                         : 'bg-slate-950 border border-slate-800 text-slate-400'
                     }`}
@@ -1738,9 +1740,9 @@ export default function InventarioPage() {
 
                   <button
                     type="button"
-                    onClick={() => setMovInsumoTipo('merma')}
+                    onClick={() => setMovInsumoTipo(ALMACEN_MOVIMIENTOS.WASTE)}
                     className={`py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      movInsumoTipo === 'merma'
+                      movInsumoTipo === ALMACEN_MOVIMIENTOS.WASTE
                         ? 'bg-rose-600 text-white shadow-md shadow-rose-950'
                         : 'bg-slate-950 border border-slate-800 text-slate-400'
                     }`}
@@ -1751,9 +1753,9 @@ export default function InventarioPage() {
 
                   <button
                     type="button"
-                    onClick={() => setMovInsumoTipo('ajuste')}
+                    onClick={() => setMovInsumoTipo(ALMACEN_MOVIMIENTOS.ADJUSTMENT)}
                     className={`py-1.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      movInsumoTipo === 'ajuste'
+                      movInsumoTipo === ALMACEN_MOVIMIENTOS.ADJUSTMENT
                         ? 'bg-amber-600 text-white shadow-md shadow-amber-950'
                         : 'bg-slate-950 border border-slate-800 text-slate-400'
                     }`}
@@ -1766,7 +1768,7 @@ export default function InventarioPage() {
 
               <div>
                 <label className="text-xs font-bold text-slate-300 mb-1 block">
-                  {movInsumoTipo === 'ajuste' ? 'Nuevo Total en Almacén' : 'Cantidad a Mover'} ({modalMovimientoInsumo.unidad_medida})
+                  {movInsumoTipo === ALMACEN_MOVIMIENTOS.ADJUSTMENT ? 'Nuevo Total en Almacén' : 'Cantidad a Mover'} ({modalMovimientoInsumo.unidad_medida})
                 </label>
                 <input
                   type="number"
@@ -1881,9 +1883,9 @@ export default function InventarioPage() {
                 <div className="flex gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setTipoAjuste('salida_merma')}
+                    onClick={() => setTipoAjuste(INVENTARIO_TIPOS.WASTE_EXIT)}
                     className={`flex-1 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer ${
-                      tipoAjuste === 'salida_merma'
+                      tipoAjuste === INVENTARIO_TIPOS.WASTE_EXIT
                         ? 'bg-rose-600 text-white shadow-md shadow-rose-950'
                         : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                     }`}
@@ -1892,9 +1894,9 @@ export default function InventarioPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTipoAjuste('ajuste')}
+                    onClick={() => setTipoAjuste(ALMACEN_MOVIMIENTOS.ADJUSTMENT)}
                     className={`flex-1 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer ${
-                      tipoAjuste === 'ajuste'
+                      tipoAjuste === ALMACEN_MOVIMIENTOS.ADJUSTMENT
                         ? 'bg-amber-600 text-white shadow-md shadow-amber-950'
                         : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                     }`}

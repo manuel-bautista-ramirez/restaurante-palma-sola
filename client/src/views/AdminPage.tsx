@@ -15,19 +15,20 @@ import SelectSearchCreate from '@/components/ui/SelectSearchCreate';
 import BackupsAdminTab from '@/components/admin/BackupsAdminTab';
 import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
+import { SOCKET_EVENTS, USER_ROLES } from '@/constants/domain';;
 
 type Tab = 'menu' | 'usuarios' | 'mesas' | 'permisos' | 'sistema' | 'respaldos' | 'restaurante';
 type Health = Awaited<ReturnType<typeof api.getAdminHealth>>;
 
-const roles: UserInfo['rol'][] = ['administrador', 'mesero', 'cajero', 'cocinero', 'barman'];
+const roles: UserInfo['rol'][] = [USER_ROLES.ADMIN, USER_ROLES.WAITER, USER_ROLES.CASHIER, USER_ROLES.COOK, USER_ROLES.BARTENDER];
 const permissionRows = [
   ['Mesas y pedidos', 'mesero, cajero, administrador'],
   ['Cocina', 'cocinero, administrador'],
   ['Bar', 'barman, administrador'],
   ['Caja y pagos', 'cajero, mesero, administrador'],
-  ['Inventario', 'administrador'],
+  ['Inventario', USER_ROLES.ADMIN],
   ['Reportes', 'cajero, administrador'],
-  ['Administración', 'administrador'],
+  ['Administración', USER_ROLES.ADMIN],
 ];
 
 function AdminPageContent() {
@@ -40,8 +41,8 @@ function AdminPageContent() {
   const [error, setError] = useState('');
   const [userSearch, setUserSearch] = useState('');
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
-  const [editUserForm, setEditUserForm] = useState({ nombre: '', rol: 'mesero' as UserInfo['rol'], activo: true, password: '' });
-  const [newUser, setNewUser] = useState({ nombre: '', usuario: '', password: '', rol: 'mesero' as UserInfo['rol'] });
+  const [editUserForm, setEditUserForm] = useState({ nombre: '', rol: USER_ROLES.WAITER as UserInfo['rol'], activo: true, password: '' });
+  const [newUser, setNewUser] = useState({ nombre: '', usuario: '', password: '', rol: USER_ROLES.WAITER as UserInfo['rol'] });
   const [creatingUser, setCreatingUser] = useState(false);
   const [restaurant, setRestaurant] = useState({ nombre: 'Restaurante La Palma Sola', telefono: '', direccion: '', horario: '10:00 - 22:00' });
   const [photoVersion, setPhotoVersion] = useState(0);
@@ -93,10 +94,10 @@ function AdminPageContent() {
       void loadUsers();
     };
 
-    socketService.on('usuario_foto_actualizada', handleFotoActualizada);
+    socketService.on(SOCKET_EVENTS.USUARIO_FOTO_ACTUALIZADA, handleFotoActualizada);
 
     return () => {
-      socketService.off('usuario_foto_actualizada', handleFotoActualizada);
+      socketService.off(SOCKET_EVENTS.USUARIO_FOTO_ACTUALIZADA, handleFotoActualizada);
     };
   }, []);
 
@@ -116,7 +117,7 @@ function AdminPageContent() {
     event.preventDefault();
     await run(async () => {
       await api.registerUser(newUser);
-      setNewUser({ nombre: '', usuario: '', password: '', rol: 'mesero' });
+      setNewUser({ nombre: '', usuario: '', password: '', rol: USER_ROLES.WAITER });
       await loadUsers();
     }, 'Usuario creado correctamente.');
   };
@@ -127,7 +128,7 @@ function AdminPageContent() {
   };
 
   const startCreatingUser = () => {
-    setNewUser({ nombre: '', usuario: '', password: '', rol: 'mesero' });
+    setNewUser({ nombre: '', usuario: '', password: '', rol: USER_ROLES.WAITER });
     setCreatingUser(true);
   };
 
@@ -741,7 +742,7 @@ function AdminPageContent() {
 
 export default function AdminPage() {
   return (
-    <ProtectedRoute allowedRoles={['administrador']}>
+    <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
       <AdminPageContent />
     </ProtectedRoute>
   );

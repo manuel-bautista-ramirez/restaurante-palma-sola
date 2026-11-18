@@ -5,6 +5,7 @@ import Icon from '@/components/ui/Icon';
 import { api, isNetworkOrServerError, type Mesa } from '@/services/api';
 import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
+import { MESA_STATES } from '@/constants/domain';;
 
 export default function MesasAdminTab() {
   const [mesas, setMesas] = useState<Mesa[]>([]);
@@ -64,7 +65,7 @@ export default function MesasAdminTab() {
 
   const abrirModalEditar = (mesa: Mesa) => {
     // Validar: solo se puede editar si está disponible
-    if (mesa.estado !== 'disponible') {
+    if (mesa.estado !== MESA_STATES.AVAILABLE) {
       setError('Solo se pueden editar mesas que estén disponibles. La mesa actual está ' + mesa.estado.replace(/_/g, ' '));
       setTimeout(() => setError(''), 3000);
       return;
@@ -115,7 +116,7 @@ export default function MesasAdminTab() {
 
   const handleEliminarMesa = async (mesa: Mesa) => {
     // Validar: solo se puede eliminar si está disponible
-    if (mesa.estado !== 'disponible') {
+    if (mesa.estado !== MESA_STATES.AVAILABLE) {
       setError('Solo se pueden eliminar mesas que estén disponibles. La mesa actual está ' + mesa.estado.replace(/_/g, ' '));
       setTimeout(() => setError(''), 3000);
       return;
@@ -137,13 +138,13 @@ export default function MesasAdminTab() {
 
   const handleToggleEstado = async (mesa: Mesa) => {
     // Validar: no se puede poner fuera de servicio si está reservada
-    if (mesa.estado === 'reservada') {
+    if (mesa.estado === MESA_STATES.RESERVED) {
       setError('No se puede poner fuera de servicio una mesa reservada. Primero libere la reserva.');
       setTimeout(() => setError(''), 3000);
       return;
     }
 
-    const nuevoEstado = mesa.estado === 'disponible' ? 'fuera_de_servicio' : 'disponible';
+    const nuevoEstado = mesa.estado === MESA_STATES.AVAILABLE ? MESA_STATES.OUT_OF_SERVICE : MESA_STATES.AVAILABLE;
     try {
       await api.updateEstadoMesa(mesa.id, nuevoEstado);
       setMesas((prev) =>
@@ -160,7 +161,7 @@ export default function MesasAdminTab() {
 
   const handleReservarMesa = async (mesa: Mesa) => {
     // Validar: no se puede reservar si está fuera de servicio
-    if (mesa.estado === 'fuera_de_servicio') {
+    if (mesa.estado === MESA_STATES.OUT_OF_SERVICE) {
       setError('No se puede reservar una mesa fuera de servicio. Primero actívela.');
       setTimeout(() => setError(''), 3000);
       return;
@@ -177,9 +178,9 @@ export default function MesasAdminTab() {
 
     try {
       const clienteTrimmed = formReserva.cliente.trim();
-      await api.updateEstadoMesa(mesaReservando.id, 'reservada', clienteTrimmed || undefined);
+      await api.updateEstadoMesa(mesaReservando.id, MESA_STATES.RESERVED, clienteTrimmed || undefined);
       setMesas((prev) =>
-        prev.map((m) => (m.id === mesaReservando.id ? { ...m, estado: 'reservada', cliente_reserva: clienteTrimmed || null } : m))
+        prev.map((m) => (m.id === mesaReservando.id ? { ...m, estado: MESA_STATES.RESERVED, cliente_reserva: clienteTrimmed || null } : m))
       );
       setMessage(`Mesa ${mesaReservando.numero} reservada para ${formReserva.cliente || 'cliente'}`);
       setModalReservaAbierto(false);
@@ -193,9 +194,9 @@ export default function MesasAdminTab() {
 
   const handleLiberarMesa = async (mesa: Mesa) => {
     try {
-      await api.updateEstadoMesa(mesa.id, 'disponible');
+      await api.updateEstadoMesa(mesa.id, MESA_STATES.AVAILABLE);
       setMesas((prev) =>
-        prev.map((m) => (m.id === mesa.id ? { ...m, estado: 'disponible' } : m))
+        prev.map((m) => (m.id === mesa.id ? { ...m, estado: MESA_STATES.AVAILABLE } : m))
       );
       setMessage(`Mesa ${mesa.numero} liberada y disponible`);
       setTimeout(() => setMessage(''), 3000);
@@ -207,9 +208,9 @@ export default function MesasAdminTab() {
   };
 
   const mesasPorEstado = {
-    disponible: mesas.filter((m) => m.estado === 'disponible').length,
-    fuera_de_servicio: mesas.filter((m) => m.estado === 'fuera_de_servicio').length,
-    reservada: mesas.filter((m) => m.estado === 'reservada').length,
+    disponible: mesas.filter((m) => m.estado === MESA_STATES.AVAILABLE).length,
+    fuera_de_servicio: mesas.filter((m) => m.estado === MESA_STATES.OUT_OF_SERVICE).length,
+    reservada: mesas.filter((m) => m.estado === MESA_STATES.RESERVED).length,
   };
 
   return (
@@ -261,11 +262,11 @@ export default function MesasAdminTab() {
           {pagination.paginatedData.map((mesa) => (
             <div
               key={mesa.id}
-              className={`rounded-xl border bg-slate-900/80 p-3 transition shadow-md ${mesa.estado === 'disponible'
+              className={`rounded-xl border bg-slate-900/80 p-3 transition shadow-md ${mesa.estado === MESA_STATES.AVAILABLE
                   ? 'border-slate-800'
-                  : mesa.estado === 'fuera_de_servicio'
+                  : mesa.estado === MESA_STATES.OUT_OF_SERVICE
                     ? 'border-rose-900/40 bg-rose-950/30'
-                    : mesa.estado === 'reservada'
+                    : mesa.estado === MESA_STATES.RESERVED
                       ? 'border-cyan-900/40 bg-cyan-950/30'
                       : 'border-amber-900/40 bg-amber-950/30'
                 }`}
@@ -277,19 +278,19 @@ export default function MesasAdminTab() {
                   </div>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${mesa.estado === 'disponible'
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${mesa.estado === MESA_STATES.AVAILABLE
                       ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
-                      : mesa.estado === 'fuera_de_servicio'
+                      : mesa.estado === MESA_STATES.OUT_OF_SERVICE
                         ? 'bg-rose-950 text-rose-300 border border-rose-700/60'
-                        : mesa.estado === 'reservada'
+                        : mesa.estado === MESA_STATES.RESERVED
                           ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/60'
                           : 'bg-amber-950 text-amber-300 border border-amber-700/60'
                     }`}
                 >
-                  {mesa.estado === 'disponible' && <Icon icon="solar:check-circle-bold" className="text-[9px]" />}
-                  {mesa.estado === 'fuera_de_servicio' && <Icon icon="solar:shield-cross-bold" className="text-[9px]" />}
-                  {mesa.estado === 'reservada' && <Icon icon="solar:clock-circle-bold" className="text-[9px]" />}
-                  {mesa.estado === 'disponible' ? 'Disponible' : mesa.estado === 'fuera_de_servicio' ? 'Fuera de servicio' : mesa.estado === 'reservada' ? 'Reservada' : mesa.estado}
+                  {mesa.estado === MESA_STATES.AVAILABLE && <Icon icon="solar:check-circle-bold" className="text-[9px]" />}
+                  {mesa.estado === MESA_STATES.OUT_OF_SERVICE && <Icon icon="solar:shield-cross-bold" className="text-[9px]" />}
+                  {mesa.estado === MESA_STATES.RESERVED && <Icon icon="solar:clock-circle-bold" className="text-[9px]" />}
+                  {mesa.estado === MESA_STATES.AVAILABLE ? 'Disponible' : mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'Fuera de servicio' : mesa.estado === MESA_STATES.RESERVED ? 'Reservada' : mesa.estado}
                 </span>
               </div>
 
@@ -303,7 +304,7 @@ export default function MesasAdminTab() {
                 </div>
               )}
 
-              {mesa.estado === 'reservada' && mesa.cliente_reserva && (
+              {mesa.estado === MESA_STATES.RESERVED && mesa.cliente_reserva && (
                 <div className="mb-2">
                   <p className="text-[9px] text-cyan-500 flex items-center gap-1">
                     <Icon icon="solar:user-bold" className="text-[8px]" />
@@ -314,7 +315,7 @@ export default function MesasAdminTab() {
               )}
 
               <div className="flex gap-1 pt-2 border-t border-slate-800">
-                {mesa.estado === 'reservada' ? (
+                {mesa.estado === MESA_STATES.RESERVED ? (
                   <button
                     onClick={() => handleLiberarMesa(mesa)}
                     className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 px-2 py-1 text-[10px] font-bold text-white transition cursor-pointer"
@@ -325,9 +326,9 @@ export default function MesasAdminTab() {
                 ) : (
                   <button
                     onClick={() => handleReservarMesa(mesa)}
-                    disabled={mesa.estado === 'fuera_de_servicio'}
+                    disabled={mesa.estado === MESA_STATES.OUT_OF_SERVICE}
                     className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition cursor-pointer border ${
-                      mesa.estado === 'fuera_de_servicio'
+                      mesa.estado === MESA_STATES.OUT_OF_SERVICE
                         ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                         : 'bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/40 text-cyan-300'
                     }`}
@@ -338,23 +339,23 @@ export default function MesasAdminTab() {
                 )}
                 <button
                   onClick={() => handleToggleEstado(mesa)}
-                  disabled={mesa.estado === 'reservada'}
+                  disabled={mesa.estado === MESA_STATES.RESERVED}
                   className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition cursor-pointer border ${
-                    mesa.estado === 'fuera_de_servicio'
+                    mesa.estado === MESA_STATES.OUT_OF_SERVICE
                       ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500'
-                      : mesa.estado === 'reservada'
+                      : mesa.estado === MESA_STATES.RESERVED
                         ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                         : 'bg-rose-950/30 hover:bg-rose-900/50 border border-rose-900/60 text-rose-300'
                   }`}
                 >
-                  <Icon icon={mesa.estado === 'fuera_de_servicio' ? 'solar:check-circle-bold' : 'solar:shield-cross-bold'} className="text-xs" />
-                  <span>{mesa.estado === 'fuera_de_servicio' ? 'Activar' : 'Fuera Serv.'}</span>
+                  <Icon icon={mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'solar:check-circle-bold' : 'solar:shield-cross-bold'} className="text-xs" />
+                  <span>{mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'Activar' : 'Fuera Serv.'}</span>
                 </button>
                 <button
                   onClick={() => abrirModalEditar(mesa)}
-                  disabled={mesa.estado !== 'disponible'}
+                  disabled={mesa.estado !== MESA_STATES.AVAILABLE}
                   className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition cursor-pointer border ${
-                    mesa.estado === 'disponible'
+                    mesa.estado === MESA_STATES.AVAILABLE
                       ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
                       : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                   }`}
@@ -364,9 +365,9 @@ export default function MesasAdminTab() {
                 </button>
                 <button
                   onClick={() => handleEliminarMesa(mesa)}
-                  disabled={mesa.estado !== 'disponible'}
+                  disabled={mesa.estado !== MESA_STATES.AVAILABLE}
                   className={`inline-flex items-center justify-center rounded-lg border p-1.5 text-xs transition cursor-pointer ${
-                    mesa.estado === 'disponible'
+                    mesa.estado === MESA_STATES.AVAILABLE
                       ? 'bg-rose-950/30 hover:bg-rose-900/50 border-rose-900/60 text-rose-400'
                       : 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed'
                   }`}
@@ -435,19 +436,19 @@ export default function MesasAdminTab() {
                 <td className="px-4 py-3 text-center">
                   <div className="flex flex-col items-center gap-1.5">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold ${mesa.estado === 'disponible'
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold ${mesa.estado === MESA_STATES.AVAILABLE
                           ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
-                          : mesa.estado === 'fuera_de_servicio'
+                          : mesa.estado === MESA_STATES.OUT_OF_SERVICE
                             ? 'bg-rose-950 text-rose-300 border border-rose-700/60'
                             : 'bg-amber-950 text-amber-300 border border-amber-700/60'
                         }`}
                     >
-                      {mesa.estado === 'disponible' && <Icon icon="solar:check-circle-bold" className="text-[10px]" />}
-                      {mesa.estado === 'fuera_de_servicio' && <Icon icon="solar:shield-cross-bold" className="text-[10px]" />}
-                      {mesa.estado === 'reservada' && <Icon icon="solar:clock-circle-bold" className="text-[10px]" />}
-                      {mesa.estado === 'disponible' ? 'Disponible' : mesa.estado === 'fuera_de_servicio' ? 'Fuera de servicio' : 'Reservada'}
+                      {mesa.estado === MESA_STATES.AVAILABLE && <Icon icon="solar:check-circle-bold" className="text-[10px]" />}
+                      {mesa.estado === MESA_STATES.OUT_OF_SERVICE && <Icon icon="solar:shield-cross-bold" className="text-[10px]" />}
+                      {mesa.estado === MESA_STATES.RESERVED && <Icon icon="solar:clock-circle-bold" className="text-[10px]" />}
+                      {mesa.estado === MESA_STATES.AVAILABLE ? 'Disponible' : mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'Fuera de servicio' : 'Reservada'}
                     </span>
-                    {mesa.estado === 'reservada' && mesa.cliente_reserva && (
+                    {mesa.estado === MESA_STATES.RESERVED && mesa.cliente_reserva && (
                       <div className="flex items-center gap-1 text-[9px] text-cyan-400">
                         <Icon icon="solar:user-bold" className="text-[9px]" />
                         <span className="font-semibold">{mesa.cliente_reserva}</span>
@@ -457,7 +458,7 @@ export default function MesasAdminTab() {
                 </td>
                 <td className="px-4 py-3 text-center">
                   <div className="inline-flex items-center justify-center gap-1.5">
-                    {mesa.estado === 'reservada' ? (
+                    {mesa.estado === MESA_STATES.RESERVED ? (
                       <button
                         onClick={() => handleLiberarMesa(mesa)}
                         className="inline-flex items-center gap-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 px-2.5 py-1.5 text-[10px] font-bold text-white transition cursor-pointer"
@@ -468,9 +469,9 @@ export default function MesasAdminTab() {
                     ) : (
                       <button
                         onClick={() => handleReservarMesa(mesa)}
-                        disabled={mesa.estado === 'fuera_de_servicio'}
+                        disabled={mesa.estado === MESA_STATES.OUT_OF_SERVICE}
                         className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer border ${
-                          mesa.estado === 'fuera_de_servicio'
+                          mesa.estado === MESA_STATES.OUT_OF_SERVICE
                             ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                             : 'bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/40 text-cyan-300'
                         }`}
@@ -481,23 +482,23 @@ export default function MesasAdminTab() {
                     )}
                     <button
                       onClick={() => handleToggleEstado(mesa)}
-                      disabled={mesa.estado === 'reservada'}
+                      disabled={mesa.estado === MESA_STATES.RESERVED}
                       className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer border ${
-                        mesa.estado === 'fuera_de_servicio'
+                        mesa.estado === MESA_STATES.OUT_OF_SERVICE
                           ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500'
-                          : mesa.estado === 'reservada'
+                          : mesa.estado === MESA_STATES.RESERVED
                             ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                             : 'bg-rose-950/30 hover:bg-rose-900/50 border border-rose-900/60 text-rose-300'
                       }`}
                     >
-                      <Icon icon={mesa.estado === 'fuera_de_servicio' ? 'solar:check-circle-bold' : 'solar:shield-cross-bold'} className="text-xs" />
-                      <span>{mesa.estado === 'fuera_de_servicio' ? 'Activar' : 'Fuera Serv.'}</span>
+                      <Icon icon={mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'solar:check-circle-bold' : 'solar:shield-cross-bold'} className="text-xs" />
+                      <span>{mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'Activar' : 'Fuera Serv.'}</span>
                     </button>
                     <button
                       onClick={() => abrirModalEditar(mesa)}
-                      disabled={mesa.estado !== 'disponible'}
+                      disabled={mesa.estado !== MESA_STATES.AVAILABLE}
                       className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer border ${
-                        mesa.estado === 'disponible'
+                        mesa.estado === MESA_STATES.AVAILABLE
                           ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
                           : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                       }`}
@@ -507,9 +508,9 @@ export default function MesasAdminTab() {
                     </button>
                     <button
                       onClick={() => handleEliminarMesa(mesa)}
-                      disabled={mesa.estado !== 'disponible'}
+                      disabled={mesa.estado !== MESA_STATES.AVAILABLE}
                       className={`inline-flex items-center rounded-lg border p-1.5 text-xs transition cursor-pointer ${
-                        mesa.estado === 'disponible'
+                        mesa.estado === MESA_STATES.AVAILABLE
                           ? 'bg-rose-950/30 hover:bg-rose-900/50 border-rose-900/60 text-rose-400'
                           : 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed'
                       }`}

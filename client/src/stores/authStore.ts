@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api, type UserInfo } from '@/services/api';
 import { socketService } from '@/services/socket';
+import { SOCKET_EVENTS } from '@/constants/domain';
 
 interface AuthState {
   user: UserInfo | null;
@@ -105,7 +106,7 @@ if (typeof window !== 'undefined' && initial.isAuthenticated) {
 }
 
 // Escuchar actualización de foto en tiempo real (fuera del store para que se registre una vez)
-socketService.on('usuario_foto_actualizada', (data: { userId: number }) => {
+socketService.on(SOCKET_EVENTS.USUARIO_FOTO_ACTUALIZADA, (data: { userId: number }) => {
   const state = useAuthStore.getState();
   if (state.user && state.user.id === data.userId) {
     // Recargar el perfil para obtener la nueva foto sin persistir el blob
