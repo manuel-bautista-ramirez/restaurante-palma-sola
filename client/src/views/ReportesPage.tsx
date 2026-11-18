@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import { api } from '@/services/api';
+import { api, type ReporteVentasPeriodo, type TopProducto, type VentaPorMetodo } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
 import Icon from '@/components/ui/Icon';
 import { usePagination } from '@/components/providers/PaginationProvider';
@@ -24,9 +24,9 @@ export default function ReportesPage() {
   const { addToast } = useToastStore();
 
   const [periodoActivo, setPeriodoActivo] = useState<Periodo>('dia');
-  const [ventasData, setVentasData] = useState<any>(null);
-  const [ventasPorMetodo, setVentasPorMetodo] = useState<any[]>([]);
-  const [topProductos, setTopProductos] = useState<any[]>([]);
+  const [ventasData, setVentasData] = useState<ReporteVentasPeriodo | null>(null);
+  const [ventasPorMetodo, setVentasPorMetodo] = useState<VentaPorMetodo[]>([]);
+  const [topProductos, setTopProductos] = useState<TopProducto[]>([]);
   const [loading, setLoading] = useState(true);
 
   const topProductosPagination = usePagination({
@@ -317,7 +317,7 @@ export default function ReportesPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {ventasDiasPagination.paginatedData.map((dia: any) => (
+                      {ventasDiasPagination.paginatedData.map((dia) => (
                         <tr key={dia.fecha} className="border-t border-slate-800">
                           <td className="p-1.5 font-semibold text-white">{dia.fecha}</td>
                           <td className="p-1.5 font-bold text-emerald-400">${dia.total_ventas.toFixed(2)}</td>

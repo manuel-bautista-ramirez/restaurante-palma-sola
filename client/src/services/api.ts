@@ -2,6 +2,7 @@ import type {
   AlmacenCategoria,
   AlmacenMovimiento,
   AjusteInventarioTipo,
+  CuentaState,
   InventarioOrigen,
   InventarioTipo,
   ItemState,
@@ -180,6 +181,31 @@ export interface Pedido {
   items: DetallePedido[];
 }
 
+export interface CuentaItem {
+  id: number;
+  producto_nombre: string;
+  cantidad: number;
+  precio_unitario: number;
+  estado_item?: ItemState;
+  observaciones?: string | null;
+}
+
+export interface Cuenta {
+  cuenta_id: number;
+  mesa_id: number;
+  mesa_numero: number;
+  mesa_zona?: string | null;
+  pedido_ids: string;
+  subtotal: number;
+  descuento: number;
+  total: number;
+  estado: CuentaState | string;
+  mesero_id?: number;
+  mesero_nombre?: string;
+  cajero_nombre?: string;
+  items?: CuentaItem[];
+}
+
 export interface ItemPagoInput {
   metodo_pago: PaymentMethod;
   monto: number;
@@ -277,6 +303,39 @@ export interface VentaTicket {
   cajero_nombre?: string | null;
   pagos: VentaPago[];
   items: VentaItem[];
+}
+
+export interface VentasDia {
+  fecha: string;
+  total_ventas: number;
+  total_cuentas: number;
+  total_comandas: number;
+  total_platillos: number;
+  ventas_efectivo: number;
+}
+
+export interface ReporteVentasPeriodo {
+  datos: VentasDia[];
+  resumen: {
+    total_ventas: number;
+    total_cuentas: number;
+    total_comandas: number;
+    total_platillos: number;
+  } & Record<string, unknown>;
+}
+
+export interface VentaPorMetodo {
+  metodo_pago: string;
+  cantidad_transacciones: number;
+  total: number;
+}
+
+export interface TopProducto {
+  id: number;
+  nombre: string;
+  categoria: string;
+  area: string;
+  total_vendidos: number;
 }
 
 export interface VentasResumen {
@@ -681,18 +740,18 @@ export const api = {
   },
 
   // Cuentas y Pagos
-  async getCuentas(mesero_id?: number): Promise<any[]> {
+  async getCuentas(mesero_id?: number): Promise<Cuenta[]> {
     const params = new URLSearchParams();
     if (mesero_id) params.append('mesero_id', mesero_id.toString());
     const query = params.toString() ? `?${params.toString()}` : '';
     return requestJson(`/cuentas${query}`, { fallback: 'Error al cargar cuentas' });
   },
 
-  async getCuentaById(id: number): Promise<any> {
+  async getCuentaById(id: number): Promise<Cuenta> {
     return requestJson(`/cuentas/${id}`, { fallback: 'Error al cargar cuenta' });
   },
 
-  async getCuentaByMesaId(mesaId: number): Promise<any> {
+  async getCuentaByMesaId(mesaId: number): Promise<Cuenta> {
     return requestJson(`/cuentas/mesa/${mesaId}`, { fallback: 'Error al cargar cuenta de la mesa' });
   },
 
@@ -829,15 +888,15 @@ export const api = {
     return requestJson('/reportes/ventas-dia', { fallback: 'Error al cargar ventas del día' });
   },
 
-  async getVentasPorPeriodo(periodo: PeriodoReporte): Promise<any> {
+  async getVentasPorPeriodo(periodo: PeriodoReporte): Promise<ReporteVentasPeriodo> {
     return requestJson(`/reportes/ventas-por-periodo?periodo=${periodo}`, { fallback: 'Error al cargar ventas por período' });
   },
 
-  async getVentasPorMetodo(periodo: PeriodoReporte = 'dia'): Promise<any[]> {
+  async getVentasPorMetodo(periodo: PeriodoReporte = 'dia'): Promise<VentaPorMetodo[]> {
     return requestJson(`/reportes/ventas-por-metodo?periodo=${periodo}`, { fallback: 'Error al cargar ventas por método' });
   },
 
-  async getTopProductos(limit?: number): Promise<any[]> {
+  async getTopProductos(limit?: number): Promise<TopProducto[]> {
     const url = limit ? `/reportes/top-productos?limit=${limit}` : '/reportes/top-productos';
     return requestJson(url, { fallback: 'Error al cargar top productos' });
   },

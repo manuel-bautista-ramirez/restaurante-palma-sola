@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
-import { api, type Producto, type Pedido, type Categoria, type Mesa } from '@/services/api';
+import { api, type ModificadoresProducto, type Producto, type Pedido, type Categoria, type Mesa } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { useAuthStore } from '@/stores/authStore';
 import { type MesaAtendida,  useTableStore } from '@/stores/tableStore';
@@ -325,7 +325,7 @@ export default function ComanderoPage() {
       }
 
       const data = await api.getPedidos(undefined, undefined, Number(mesaId));
-      const activo = data.find((p: any) => p.mesa_id === Number(mesaId) && p.estado !== PEDIDO_STATES.CANCELLED && p.cuenta_estado !== CUENTA_STATES.PAID);
+      const activo = data.find((p) => p.mesa_id === Number(mesaId) && p.estado !== PEDIDO_STATES.CANCELLED && p.cuenta_estado !== CUENTA_STATES.PAID);
       setPedidoActivo(activo || null);
     } catch (err) {
       console.error('Error al cargar comanda activa de mesa:', err);
@@ -345,7 +345,7 @@ export default function ComanderoPage() {
     let capturaAdquirida = false;
     const numMesa = Number(mesaId);
 
-    const handleUpdate = (data?: any) => {
+    const handleUpdate = (data?: { estado?: string }) => {
       if (!data || data.estado === ITEM_STATES.READY || data.estado === ITEM_STATES.DELIVERED) {
         cargarPedidoActivo();
       }
@@ -1914,7 +1914,7 @@ export default function ComanderoPage() {
           ? JSON.parse(productoNota.guarniciones || '[]')
           : [];
 
-        const modsProducto: any =
+        const modsProducto: ModificadoresProducto =
           typeof productoNota.modificadores === 'object' && productoNota.modificadores !== null
             ? productoNota.modificadores
             : typeof productoNota.modificadores === 'string'
@@ -2133,7 +2133,7 @@ export default function ComanderoPage() {
                                 >
                                   <Icon icon="solar:star-fall-bold" className="text-xs" />
                                   <span>{yaDoble ? `Doble ${guar}` : `+ Doble ${guar}`}</span>
-                                  {yaDoble && modsProducto.precio_doble_guarnicion > 0 && (
+                                  {yaDoble && (modsProducto.precio_doble_guarnicion ?? 0) > 0 && (
                                     <span className="text-amber-200 font-mono text-[10px]">+${modsProducto.precio_doble_guarnicion}</span>
                                   )}
                                 </button>

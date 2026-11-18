@@ -5,36 +5,13 @@ import { useSearchParams } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import TicketTermicoModal from "@/components/ui/TicketTermicoModal";
-import { api, type ItemPagoInput, type VentaTicket } from "@/services/api";
+import { api, type Cuenta, type CuentaItem, type ItemPagoInput, type VentaTicket } from "@/services/api";
 import { useToastStore } from "@/stores/toastStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useSocketCaja } from "@/services/useSocketCaja";
 import Icon from "@/components/ui/Icon";
 import EmptyState from "@/components/ui/EmptyState";
 import { CUENTA_STATES, ITEM_STATES, MESA_STATES, PAYMENT_METHODS, USER_ROLES } from '@/constants/domain';
-
-interface Cuenta {
-  cuenta_id: number;
-  mesa_id: number;
-  mesa_numero: number;
-  mesa_zona?: string | null;
-  pedido_ids: string;
-  subtotal: number;
-  descuento: number;
-  total: number;
-  estado: string;
-  mesero_id?: number;
-  mesero_nombre?: string;
-  cajero_nombre?: string;
-  items?: Array<{
-    id: number;
-    producto_nombre: string;
-    cantidad: number;
-    precio_unitario: number;
-    estado_item?: string;
-    observaciones?: string | null;
-  }>;
-}
 
 const METODOS_PAGO_CONFIG = [
   {
@@ -94,13 +71,13 @@ export default function CajaPage() {
   };
 
   // Función para agrupar items repetidos
-  const agruparItemsRepetidos = (items: any[]) => {
-    const itemsMap = new Map<string, any>();
+  const agruparItemsRepetidos = (items: CuentaItem[]) => {
+    const itemsMap = new Map<string, CuentaItem>();
 
     for (const item of items) {
       const key = item.producto_nombre;
       if (itemsMap.has(key)) {
-        const existente = itemsMap.get(key);
+        const existente = itemsMap.get(key)!;
         existente.cantidad += item.cantidad;
         existente.precio_unitario = item.precio_unitario; // Mantener el precio unitario original
       } else {
@@ -117,14 +94,14 @@ export default function CajaPage() {
       // Si el usuario autenticado es mesero, solo mostrar cuentas de las mesas que él está atendiendo
       const cuentasFiltradas =
         user?.rol === USER_ROLES.WAITER
-          ? data.filter((c: Cuenta) => c.mesero_id === user.id)
+          ? data.filter((c) => c.mesero_id === user.id)
           : data;
 
       setCuentas(cuentasFiltradas);
 
       if (mesaIdParam) {
         const encontrada = cuentasFiltradas.find(
-          (c: any) => c.mesa_id === Number(mesaIdParam),
+          (c: Cuenta) => c.mesa_id === Number(mesaIdParam),
         );
         if (encontrada) {
           abrirModalCobro(encontrada);
@@ -259,7 +236,7 @@ export default function CajaPage() {
   const actualizarPago = (
     index: number,
     campo: keyof ItemPagoInput,
-    valor: any,
+    valor: ItemPagoInput[keyof ItemPagoInput],
   ) => {
     const nuevos = [...pagos];
     const prevMonto = nuevos[index].monto;
@@ -271,7 +248,7 @@ export default function CajaPage() {
 
     if (campo === "monto" && nuevos[index].metodo_pago === PAYMENT_METHODS.CASH) {
       const numValor =
-        typeof valor === "number" ? valor : parseFloat(valor) || 0;
+        typeof valor === "number" ? valor : parseFloat(String(valor)) || 0;
       const efectivoRecibido = Number(nuevos[index].efectivo_recibido || 0);
       if (
         efectivoRecibido === Number(prevMonto) ||
@@ -815,7 +792,7 @@ export default function CajaPage() {
                       c.items.length > 0 &&
                       (() => {
                         const entregados = c.items.filter(
-                          (it: any) => it.estado_item === ITEM_STATES.DELIVERED,
+                          (it) => it.estado_item === ITEM_STATES.DELIVERED,
                         );
                         if (entregados.length === 0) return null;
 
@@ -834,7 +811,7 @@ export default function CajaPage() {
                               </span>
                             </div>
                             <div className="max-h-20 sm:max-h-28 overflow-y-auto space-y-1 sm:space-y-1.5 scrollbar-thin pr-0.5 sm:pr-1">
-                              {itemsAgrupados.map((it: any, index: number) => (
+                              {itemsAgrupados.map((it, index: number) => (
                                 <div
                                   key={`${it.producto_nombre}-${index}`}
                                   className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.75rem_minmax(0,1fr)_6rem] items-center text-[10px] sm:text-xs gap-2 sm:gap-3"
@@ -990,7 +967,7 @@ export default function CajaPage() {
                   </div>
 
                   <div className="space-y-1 sm:space-y-1.5">
-                    {cuentaSeleccionada.items.map((it: any, index: number) => (
+                    {cuentaSeleccionada.items?.map((it, index: number) => (
                       <div
                         key={`${it.producto_nombre}-${index}`}
                         className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_5rem] items-center text-[9px] sm:text-[10px] gap-1.5 sm:gap-2 pb-0.5 sm:pb-1 border-b border-slate-900 last:border-0"
