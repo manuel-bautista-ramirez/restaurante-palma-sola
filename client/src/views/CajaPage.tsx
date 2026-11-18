@@ -11,6 +11,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { useSocketCaja } from "@/services/useSocketCaja";
 import Icon from "@/components/ui/Icon";
 import EmptyState from "@/components/ui/EmptyState";
+import { CUENTA_STATES, ITEM_STATES, MESA_STATES, PAYMENT_METHODS, USER_ROLES } from '@/constants/domain';
 
 interface Cuenta {
   cuenta_id: number;
@@ -37,19 +38,19 @@ interface Cuenta {
 
 const METODOS_PAGO_CONFIG = [
   {
-    id: "efectivo",
+    id: PAYMENT_METHODS.CASH,
     label: "Efectivo",
     icon: "solar:banknote-bold",
     color: "text-emerald-400",
   },
   {
-    id: "tarjeta",
+    id: PAYMENT_METHODS.CARD,
     label: "Tarjeta Crédito/Débito",
     icon: "solar:card-bold",
     color: "text-blue-400",
   },
   {
-    id: "transferencia",
+    id: PAYMENT_METHODS.TRANSFER,
     label: "Transferencia / QR",
     icon: "solar:qr-code-bold",
     color: "text-purple-400",
@@ -68,7 +69,7 @@ export default function CajaPage() {
   const [filtroMesero, setFiltroMesero] = useState<string>("todos");
 
   const [pagos, setPagos] = useState<ItemPagoInput[]>([
-    { metodo_pago: "efectivo", monto: 0, efectivo_recibido: 0 },
+    { metodo_pago: PAYMENT_METHODS.CASH, monto: 0, efectivo_recibido: 0 },
   ]);
 
   const [procesando, setProcesando] = useState(false);
@@ -85,7 +86,7 @@ export default function CajaPage() {
     setCuentaSeleccionada({ ...cuenta, items: itemsAgrupados });
     setPagos([
       {
-        metodo_pago: "efectivo",
+        metodo_pago: PAYMENT_METHODS.CASH,
         monto: Number(cuenta.total),
         efectivo_recibido: Number(cuenta.total),
       },
@@ -115,7 +116,7 @@ export default function CajaPage() {
       const data = await api.getCuentas();
       // Si el usuario autenticado es mesero, solo mostrar cuentas de las mesas que él está atendiendo
       const cuentasFiltradas =
-        user?.rol === "mesero"
+        user?.rol === USER_ROLES.WAITER
           ? data.filter((c: Cuenta) => c.mesero_id === user.id)
           : data;
 
@@ -131,7 +132,7 @@ export default function CajaPage() {
           addToast({
             title: `Mesa #${mesaIdParam}`,
             description:
-              user?.rol === "mesero"
+              user?.rol === USER_ROLES.WAITER
                 ? "Esta mesa no pertenece a tus mesas atendidas o aún no tiene ítems entregados."
                 : "No se encontró cuenta con ítems entregados en esta mesa.",
             type: "warning",
@@ -155,7 +156,7 @@ export default function CajaPage() {
   }, [cuentas]);
 
   const cuentasMostradas = useMemo(() => {
-    if (user?.rol === "mesero") return cuentas;
+    if (user?.rol === USER_ROLES.WAITER) return cuentas;
     if (filtroMesero === "todos") return cuentas;
     return cuentas.filter((c) => c.mesero_nombre === filtroMesero);
   }, [cuentas, filtroMesero, user]);
@@ -184,10 +185,10 @@ export default function CajaPage() {
           ...pagos[0],
           monto: parte1,
           efectivo_recibido:
-            pagos[0].metodo_pago === "efectivo" ? parte1 : undefined,
+            pagos[0].metodo_pago === PAYMENT_METHODS.CASH ? parte1 : undefined,
         },
         {
-          metodo_pago: "tarjeta",
+          metodo_pago: PAYMENT_METHODS.CARD,
           monto: parte2,
           referencia: "",
         },
@@ -204,7 +205,7 @@ export default function CajaPage() {
 
     setPagos([
       ...pagos,
-      { metodo_pago: "tarjeta", monto: restante, referencia: "" },
+      { metodo_pago: PAYMENT_METHODS.CARD, monto: restante, referencia: "" },
     ]);
   };
 
@@ -222,11 +223,11 @@ export default function CajaPage() {
         (base + (i === 0 ? centavosRestantes : 0)).toFixed(2),
       );
       const metodoActual =
-        pagos[i]?.metodo_pago || (i === 0 ? "efectivo" : "tarjeta");
+        pagos[i]?.metodo_pago || (i === 0 ? PAYMENT_METHODS.CASH : PAYMENT_METHODS.CARD);
       nuevos.push({
         metodo_pago: metodoActual,
         monto: montoParte,
-        efectivo_recibido: metodoActual === "efectivo" ? montoParte : undefined,
+        efectivo_recibido: metodoActual === PAYMENT_METHODS.CASH ? montoParte : undefined,
         referencia: pagos[i]?.referencia || "",
       });
     }
@@ -248,7 +249,7 @@ export default function CajaPage() {
     const nuevos = pagos.filter((_, i) => i !== index);
     if (nuevos.length === 1) {
       nuevos[0].monto = totalCuenta;
-      if (nuevos[0].metodo_pago === "efectivo") {
+      if (nuevos[0].metodo_pago === PAYMENT_METHODS.CASH) {
         nuevos[0].efectivo_recibido = totalCuenta;
       }
     }
@@ -264,11 +265,11 @@ export default function CajaPage() {
     const prevMonto = nuevos[index].monto;
     nuevos[index] = { ...nuevos[index], [campo]: valor };
 
-    if (campo === "metodo_pago" && valor === "efectivo") {
+    if (campo === "metodo_pago" && valor === PAYMENT_METHODS.CASH) {
       nuevos[index].efectivo_recibido = nuevos[index].monto;
     }
 
-    if (campo === "monto" && nuevos[index].metodo_pago === "efectivo") {
+    if (campo === "monto" && nuevos[index].metodo_pago === PAYMENT_METHODS.CASH) {
       const numValor =
         typeof valor === "number" ? valor : parseFloat(valor) || 0;
       const efectivoRecibido = Number(nuevos[index].efectivo_recibido || 0);
@@ -293,7 +294,7 @@ export default function CajaPage() {
   const esFaltante = diferencia < -0.01;
 
   const cambio = pagos.reduce((sum, p) => {
-    if (p.metodo_pago === "efectivo") {
+    if (p.metodo_pago === PAYMENT_METHODS.CASH) {
       const rec = Number(p.efectivo_recibido || 0);
       const mon = Number(p.monto || 0);
       return sum + Math.max(0, rec - mon);
@@ -317,7 +318,7 @@ export default function CajaPage() {
       );
 
       // Check if account is already processed
-      if (cuentaActualizada.estado === "pagada") {
+      if (cuentaActualizada.estado === CUENTA_STATES.PAID) {
         addToast({
           title: "Cuenta ya liquidada",
           description: "Esta cuenta ya ha sido liquidada previamente.",
@@ -353,7 +354,7 @@ export default function CajaPage() {
 
         // Update mesa to available
         try {
-          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, "disponible");
+          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, MESA_STATES.AVAILABLE);
         } catch (err) {
           console.error(
             "Error al actualizar estado de mesa después de pago:",
@@ -386,7 +387,7 @@ export default function CajaPage() {
           ),
           descuento: Number(cuentaSeleccionada.descuento || 0),
           total: Number(cuentaSeleccionada.total),
-          estado: "pagada",
+          estado: CUENTA_STATES.PAID,
           fecha_apertura: new Date().toISOString(),
           fecha_cierre: new Date().toISOString(),
           mesero_nombre: cuentaSeleccionada.mesero_nombre || "Mesero",
@@ -400,7 +401,7 @@ export default function CajaPage() {
             monto: Number(p.monto),
             efectivo_recibido: Number(p.efectivo_recibido || p.monto),
             cambio:
-              p.metodo_pago === "efectivo"
+              p.metodo_pago === PAYMENT_METHODS.CASH
                 ? Math.max(
                     0,
                     Number(p.efectivo_recibido || 0) - Number(p.monto),
@@ -425,7 +426,7 @@ export default function CajaPage() {
         return;
       }
 
-      if (user?.rol === "mesero") {
+      if (user?.rol === USER_ROLES.WAITER) {
         // Mesero: procesar pago pendiente de confirmación para la cuenta
         await api.procesarPagoPendiente(
           cuentaSeleccionada.cuenta_id,
@@ -452,7 +453,7 @@ export default function CajaPage() {
 
         // Update mesa to available after successful payment
         try {
-          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, "disponible");
+          await api.updateEstadoMesa(cuentaSeleccionada.mesa_id, MESA_STATES.AVAILABLE);
         } catch (err) {
           console.error(
             "Error al actualizar estado de mesa después de pago:",
@@ -485,7 +486,7 @@ export default function CajaPage() {
           ),
           descuento: Number(cuentaSeleccionada.descuento || 0),
           total: Number(cuentaSeleccionada.total),
-          estado: "pagada",
+          estado: CUENTA_STATES.PAID,
           fecha_apertura: new Date().toISOString(),
           fecha_cierre: new Date().toISOString(),
           mesero_nombre: cuentaSeleccionada.mesero_nombre || "Mesero",
@@ -499,7 +500,7 @@ export default function CajaPage() {
             monto: Number(p.monto),
             efectivo_recibido: Number(p.efectivo_recibido || p.monto),
             cambio:
-              p.metodo_pago === "efectivo"
+              p.metodo_pago === PAYMENT_METHODS.CASH
                 ? Math.max(
                     0,
                     Number(p.efectivo_recibido || 0) - Number(p.monto),
@@ -560,7 +561,7 @@ export default function CajaPage() {
 
       // Actualizar estado de la mesa
       try {
-        await api.updateEstadoMesa(cuenta.mesa_id, "disponible");
+        await api.updateEstadoMesa(cuenta.mesa_id, MESA_STATES.AVAILABLE);
       } catch (err) {
         console.error(
           "Error al actualizar estado de mesa después de confirmar pago:",
@@ -591,7 +592,7 @@ export default function CajaPage() {
         subtotal: Number(cuenta.subtotal || cuenta.total),
         descuento: Number(cuenta.descuento || 0),
         total: Number(cuenta.total),
-        estado: "pagada",
+        estado: CUENTA_STATES.PAID,
         fecha_apertura: new Date().toISOString(),
         fecha_cierre: new Date().toISOString(),
         mesero_nombre: cuenta.mesero_nombre || "Mesero",
@@ -641,13 +642,13 @@ export default function CajaPage() {
                 <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-black tracking-tight text-white font-display flex items-center gap-1 sm:gap-2 flex-wrap">
                   <span>Caja</span>
                   <span className="text-[9px] sm:text-[10px] md:text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 sm:px-2 md:px-2.5 py-0.5 rounded-full font-extrabold">
-                    {user?.rol === "mesero"
+                    {user?.rol === USER_ROLES.WAITER
                       ? `Mis Cuentas: ${cuentasMostradas.length}`
                       : `Cuentas: ${cuentasMostradas.length}`}
                   </span>
                 </h1>
                 <p className="text-[9px] sm:text-[10px] md:text-xs text-slate-400 font-medium">
-                  {user?.rol === "mesero"
+                  {user?.rol === USER_ROLES.WAITER
                     ? "Cuentas de las mesas que tú estás atendiendo"
                     : "Cobro y liquidación de cuentas"}
                 </p>
@@ -655,7 +656,7 @@ export default function CajaPage() {
             </div>
 
             {/* Filtro por mesero para Administradores y Cajeros */}
-            {user?.rol !== "mesero" && meserosDisponibles.length > 0 && (
+            {user?.rol !== USER_ROLES.WAITER && meserosDisponibles.length > 0 && (
               <div className="flex items-center gap-1.5 flex-wrap bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800">
                 <span className="text-[10px] font-bold text-slate-400 px-1.5 flex items-center gap-1">
                   <Icon
@@ -703,12 +704,12 @@ export default function CajaPage() {
         ) : cuentasMostradas.length === 0 ? (
           <EmptyState
             title={
-              user?.rol === "mesero"
+              user?.rol === USER_ROLES.WAITER
                 ? "No tienes cuentas pendientes"
                 : "No hay cuentas pendientes"
             }
             description={
-              user?.rol === "mesero"
+              user?.rol === USER_ROLES.WAITER
                 ? "Solo se muestran las cuentas de las mesas que tú estás atendiendo una vez que tienen platillos entregados."
                 : "Todas las mesas están al día o no tienen comanda activa generada."
             }
@@ -719,12 +720,12 @@ export default function CajaPage() {
               const esPendienteConfirmacion =
                 c.estado === "pendiente_confirmacion";
               const mostrarBotonProcesar =
-                user?.rol === "mesero" && !esPendienteConfirmacion;
+                user?.rol === USER_ROLES.WAITER && !esPendienteConfirmacion;
               const mostrarBotonConfirmar =
-                (user?.rol === "cajero" || user?.rol === "administrador") &&
+                (user?.rol === USER_ROLES.CASHIER || user?.rol === USER_ROLES.ADMIN) &&
                 esPendienteConfirmacion;
               const mostrarBotonCobrarDirecto =
-                (user?.rol === "cajero" || user?.rol === "administrador") &&
+                (user?.rol === USER_ROLES.CASHIER || user?.rol === USER_ROLES.ADMIN) &&
                 !esPendienteConfirmacion;
               const numeroPedidos = c.pedido_ids
                 ? c.pedido_ids.split(",").length
@@ -801,7 +802,7 @@ export default function CajaPage() {
                             {c.mesero_nombre}
                           </strong>
                         </span>
-                        {user?.rol === "mesero" && (
+                        {user?.rol === USER_ROLES.WAITER && (
                           <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                             Atiendes tú
                           </span>
@@ -814,7 +815,7 @@ export default function CajaPage() {
                       c.items.length > 0 &&
                       (() => {
                         const entregados = c.items.filter(
-                          (it: any) => it.estado_item === "entregado",
+                          (it: any) => it.estado_item === ITEM_STATES.DELIVERED,
                         );
                         if (entregados.length === 0) return null;
 
@@ -1064,7 +1065,7 @@ export default function CajaPage() {
 
               {pagos.map((p, idx) => {
                 const cambioFila =
-                  p.metodo_pago === "efectivo"
+                  p.metodo_pago === PAYMENT_METHODS.CASH
                     ? Math.max(
                         0,
                         Number(p.efectivo_recibido || 0) - Number(p.monto || 0),
@@ -1136,7 +1137,7 @@ export default function CajaPage() {
                     </div>
 
                     {/* Campo extra para efectivo: cálculo de cambio */}
-                    {p.metodo_pago === "efectivo" && (
+                    {p.metodo_pago === PAYMENT_METHODS.CASH && (
                       <div className="flex items-center gap-1 sm:gap-1.5 pt-0.5 sm:pt-1 border-t border-slate-900 text-[9px] sm:text-[10px]">
                         <span className="text-slate-400 font-medium">
                           Efectivo recibido:
@@ -1166,7 +1167,7 @@ export default function CajaPage() {
                     )}
 
                     {/* Campo de referencia para tarjeta o transferencia */}
-                    {p.metodo_pago !== "efectivo" && (
+                    {p.metodo_pago !== PAYMENT_METHODS.CASH && (
                       <input
                         type="text"
                         placeholder="Referencia (opcional)"
@@ -1266,7 +1267,7 @@ export default function CajaPage() {
               <span>
                 {procesando
                   ? "Procesando..."
-                  : user?.rol === "mesero"
+                  : user?.rol === USER_ROLES.WAITER
                     ? "Procesar Cobro"
                     : "Confirmar Pago"}
               </span>

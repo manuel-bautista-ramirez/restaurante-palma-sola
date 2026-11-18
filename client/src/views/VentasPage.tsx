@@ -12,6 +12,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import SelectSearchCreate from "@/components/ui/SelectSearchCreate";
 import { usePagination } from "@/components/providers/PaginationProvider";
 import PaginationControls from "@/components/ui/PaginationControls";
+import { PAYMENT_METHODS } from '@/constants/domain';
 
 export default function VentasPage() {
   const [ventas, setVentas] = useState<VentaTicket[]>([]);
@@ -299,17 +300,17 @@ export default function VentasPage() {
                     icon: "solar:wallet-money-bold",
                   },
                   {
-                    value: "efectivo",
+                    value: PAYMENT_METHODS.CASH,
                     label: "Solo Efectivo",
                     icon: "solar:dollar-bold",
                   },
                   {
-                    value: "tarjeta",
+                    value: PAYMENT_METHODS.CARD,
                     label: "Solo Tarjeta",
                     icon: "solar:card-bold",
                   },
                   {
-                    value: "transferencia",
+                    value: PAYMENT_METHODS.TRANSFER,
                     label: "Solo Transferencia",
                     icon: "solar:smartphone-bold",
                   },
@@ -502,9 +503,9 @@ export default function VentasPage() {
                                 <span
                                   key={idx}
                                   className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${
-                                    p.metodo_pago === "efectivo"
+                                    p.metodo_pago === PAYMENT_METHODS.CASH
                                       ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                                      : p.metodo_pago === "tarjeta"
+                                      : p.metodo_pago === PAYMENT_METHODS.CARD
                                         ? "bg-blue-500/10 text-blue-400 border border-blue-500/30"
                                         : "bg-purple-500/10 text-purple-400 border border-purple-500/30"
                                   }`}

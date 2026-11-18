@@ -11,6 +11,7 @@ import { PRODUCT_AREAS, SOCKET_EVENTS } from "@/constants/domain";
 import type { SocketItemEstadoPayload } from "@/services/socketTypes";
 import Icon from "@/components/ui/Icon";
 import EmptyState from "@/components/ui/EmptyState";
+import { ITEM_STATES } from '@/constants/domain';
 
 interface KdsPageProps {
   areaOverride?: "cocina" | "bar";
@@ -120,7 +121,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   const handleIniciarPreparacion = async (pedidoId: number, itemId: number) => {
     resetScrollPedido(pedidoId);
     try {
-      await api.updateItemEstado(pedidoId, itemId, "en_preparacion");
+      await api.updateItemEstado(pedidoId, itemId, ITEM_STATES.IN_PREPARATION);
       // Notificación viene del WebSocket via useSocketToasts
       await cargarComandas();
       resetScrollPedido(pedidoId);
@@ -138,7 +139,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
         (window as any).markRecentChange(pedidoId, itemId);
       }
 
-      await api.updateItemEstado(pedidoId, itemId, "servido");
+      await api.updateItemEstado(pedidoId, itemId, ITEM_STATES.SERVED);
       // Notificación viene del WebSocket via useSocketToasts
       await cargarComandas();
       resetScrollPedido(pedidoId);
@@ -156,7 +157,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
         (window as any).markRecentChange(pedidoId, itemId);
       }
 
-      await api.updateItemEstado(pedidoId, itemId, "listo");
+      await api.updateItemEstado(pedidoId, itemId, ITEM_STATES.READY);
       // La notificación viene del WebSocket via useSocketToasts
       await cargarComandas();
       resetScrollPedido(pedidoId);
@@ -176,7 +177,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
         (window as any).markRecentChange(pedidoId, itemId);
       }
 
-      await api.updateItemEstado(pedidoId, itemId, "en_preparacion");
+      await api.updateItemEstado(pedidoId, itemId, ITEM_STATES.IN_PREPARATION);
       addToast({
         title: "Platillo regresado a Preparación",
         description: "Se quitó de la barra de pase",
@@ -288,20 +289,20 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
   const comandasEnPreparacion = pedidos?.filter((p) =>
     (p.items || []).some(
       (i) =>
-        i.estado_item === "pendiente" ||
-        i.estado_item === "en_preparacion" ||
-        i.estado_item === "servido",
+        i.estado_item === ITEM_STATES.PENDING ||
+        i.estado_item === ITEM_STATES.IN_PREPARATION ||
+        i.estado_item === ITEM_STATES.SERVED,
     ),
   ) || [];
 
   // Comandas con items listos esperando retiro (para pestaña de pase)
   const comandasEnPase = pedidos?.filter((p) =>
-    (p.items || []).some((i) => i.estado_item === "listo"),
+    (p.items || []).some((i) => i.estado_item === ITEM_STATES.READY),
   ) || [];
 
   const totalItemsEnPase = pedidos?.reduce(
     (sum, p) =>
-      sum + (p.items || []).filter((i) => i.estado_item === "listo").length,
+      sum + (p.items || []).filter((i) => i.estado_item === ITEM_STATES.READY).length,
     0,
   ) || 0;
 
@@ -437,9 +438,9 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                 const itemsPorCocinar = (pedido.items || [])
                   .filter(
                     (i) =>
-                      i.estado_item === "pendiente" ||
-                      i.estado_item === "en_preparacion" ||
-                      i.estado_item === "servido",
+                      i.estado_item === ITEM_STATES.PENDING ||
+                      i.estado_item === ITEM_STATES.IN_PREPARATION ||
+                      i.estado_item === ITEM_STATES.SERVED,
                   )
                   .sort((a, b) => {
                     const pA = prioridadEstado[a.estado_item] ?? 99;
@@ -503,10 +504,10 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                       className="kds-scroll-container flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain p-3.5 pb-4"
                     >
                       {itemsPorCocinar.map((item) => {
-                        const esPendiente = item.estado_item === "pendiente";
+                        const esPendiente = item.estado_item === ITEM_STATES.PENDING;
                         const esPreparando =
-                          item.estado_item === "en_preparacion";
-                        const esServido = item.estado_item === "servido";
+                          item.estado_item === ITEM_STATES.IN_PREPARATION;
+                        const esServido = item.estado_item === ITEM_STATES.SERVED;
 
                         // Colores de tarjeta por estado
                         const cardClass = esServido
@@ -783,7 +784,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                   ? pedido.mesero_nombre
                   : null;
               const itemsEnPase = (pedido.items || []).filter(
-                (i) => i.estado_item === "listo",
+                (i) => i.estado_item === ITEM_STATES.READY,
               );
 
               return (
@@ -891,27 +892,27 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                   } | null = null;
                                   let iconoActual = "";
 
-                                  if (item.estado_item === "pendiente") {
+                                  if (item.estado_item === ITEM_STATES.PENDING) {
                                     estadoActual = "Pendiente";
                                     tiempoActual = getTimeSince(
                                       pedido.fecha_creacion,
                                     );
                                     iconoActual = "solar:clock-circle-bold";
                                   } else if (
-                                    item.estado_item === "en_preparacion"
+                                    item.estado_item === ITEM_STATES.IN_PREPARATION
                                   ) {
                                     estadoActual = "En preparación";
                                     tiempoActual = getTimeSince(
                                       item.fecha_inicio_preparacion,
                                     );
                                     iconoActual = "solar:fire-bold";
-                                  } else if (item.estado_item === "servido") {
+                                  } else if (item.estado_item === ITEM_STATES.SERVED) {
                                     estadoActual = "Sirviendo";
                                     tiempoActual = getTimeSince(
                                       item.fecha_servido,
                                     );
                                     iconoActual = "solar:dish-bold";
-                                  } else if (item.estado_item === "listo") {
+                                  } else if (item.estado_item === ITEM_STATES.READY) {
                                     estadoActual = "Sirviendo";
                                     tiempoActual = getTimeSince(
                                       item.fecha_listo,
@@ -922,8 +923,8 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                   return (
                                     <>
                                       {/* === BADGE DE ESTADO - Sirviendo === */}
-                                      {(item.estado_item === "servido" ||
-                                        item.estado_item === "listo") && (
+                                      {(item.estado_item === ITEM_STATES.SERVED ||
+                                        item.estado_item === ITEM_STATES.READY) && (
                                         <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md mt-0.5 bg-violet-500/30 text-violet-200 border border-violet-400/60 animate-pulse">
                                           <Icon
                                             icon="solar:dish-bold"
@@ -950,7 +951,7 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
 
                                         {/* Historial de tiempos pasados */}
                                         {espera &&
-                                          item.estado_item !== "pendiente" && (
+                                          item.estado_item !== ITEM_STATES.PENDING && (
                                             <span className="text-[10px] font-semibold flex items-center gap-0.5 text-slate-400">
                                               <Icon
                                                 icon="solar:clock-circle-bold"
@@ -961,8 +962,8 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                           )}
                                         {prep &&
                                           item.estado_item !==
-                                            "en_preparacion" &&
-                                          item.estado_item !== "pendiente" && (
+                                            ITEM_STATES.IN_PREPARATION &&
+                                          item.estado_item !== ITEM_STATES.PENDING && (
                                             <span className="text-[10px] font-semibold flex items-center gap-0.5 text-slate-400">
                                               <Icon
                                                 icon="solar:fire-bold"
@@ -972,10 +973,10 @@ export default function KdsPage({ areaOverride }: KdsPageProps) {
                                             </span>
                                           )}
                                         {sirviendo &&
-                                          item.estado_item !== "servido" &&
+                                          item.estado_item !== ITEM_STATES.SERVED &&
                                           item.estado_item !==
-                                            "en_preparacion" &&
-                                          item.estado_item !== "pendiente" && (
+                                            ITEM_STATES.IN_PREPARATION &&
+                                          item.estado_item !== ITEM_STATES.PENDING && (
                                             <span className="text-[10px] font-semibold flex items-center gap-0.5 text-slate-400">
                                               <Icon
                                                 icon="solar:dish-bold"

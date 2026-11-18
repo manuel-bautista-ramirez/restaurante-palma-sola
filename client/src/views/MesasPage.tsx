@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import { type MesaAtendida,  useTableStore } from '@/stores/tableStore';
+import { type MesaAtendida, useTableStore } from '@/stores/tableStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
 import { socketService } from '@/services/socket';
@@ -10,10 +10,8 @@ import { api, type Mesa, type Pedido, type Producto } from '@/services/api';
 import Icon from '@/components/ui/Icon';
 import ModalPortal from '@/components/ui/ModalPortal';
 import { getEstadoEfectivoMesa as deriveEstadoEfectivo, getEstadoMesaLabel as deriveEstadoLabel } from '@/lib/mesaState';
-import { ITEM_STATES, MESA_STATES, PEDIDO_STATES, PRODUCT_AREAS, SOCKET_EVENTS, USER_ROLES } from '@/constants/domain';;;
-
-const ESTADOS_CONFIG: Record<
-  Mesa['estado'],
+import { ITEM_STATES, MESA_STATES, PEDIDO_STATES, PRODUCT_AREAS, SOCKET_EVENTS, USER_ROLES } from '@/constants/domain';
+const ESTADOS_CONFIG: Record<Mesa['estado'],
   { label: string; bg: string; border: string; badge: string; text: string; icon: string }
 > = {
   disponible: {
@@ -301,7 +299,7 @@ export default function MesasPage() {
       await cargarPedidos();
       await loadMesas();
     } catch (err: any) {
-      if (err?.message?.includes('en_entrega')) {
+      if (err?.message?.includes(ITEM_STATES.IN_DELIVERY)) {
         await cargarPedidos();
         await loadMesas();
         return;
@@ -336,7 +334,7 @@ export default function MesasPage() {
       await cargarPedidos();
       await loadMesas();
     } catch (err: any) {
-      if (err?.message?.includes('entregado')) {
+      if (err?.message?.includes(ITEM_STATES.DELIVERED)) {
         await cargarPedidos();
         await loadMesas();
         return;
@@ -356,7 +354,7 @@ export default function MesasPage() {
     }
   };
 
-  const handleLlevarTodosMesa = async (items: any[], mesaNumero: number) => {
+  const handleLlevarTodosMesa = async (items: { id: number; pedidoId: number }[], mesaNumero: number) => {
     const ids = items.map((it) => it.id);
     if (ids.some((id) => procesandoItemIds.has(id))) return;
     setProcesandoItemIds((prev) => {
@@ -393,7 +391,7 @@ export default function MesasPage() {
     }
   };
 
-  const handleEntregarTodosMesa = async (items: any[], mesaNumero: number) => {
+  const handleEntregarTodosMesa = async (items: { id: number; pedidoId: number }[], mesaNumero: number) => {
     const ids = items.map((it) => it.id);
     if (ids.some((id) => procesandoItemIds.has(id))) return;
     setProcesandoItemIds((prev) => {
@@ -712,105 +710,104 @@ export default function MesasPage() {
                   {gruposListosPorMesa.map((grupo) => {
                     const mesaInfo = mesas.find((m) => m.numero === grupo.mesaNumero || m.id === grupo.mesaId);
                     return (
-                    <div
-                      key={`grupo-listo-mesa-${grupo.mesaNumero}`}
-                      className="bg-slate-900/90 border border-purple-500/40 rounded-2xl p-3 shadow-lg shadow-purple-950/20"
-                    >
-                      {/* Encabezado de la Mesa */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-purple-500/20">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex items-center gap-1.5 bg-purple-500/20 border border-purple-500/50 px-3 py-1 rounded-xl">
-                            <Icon icon="solar:chair-bold" className="w-4 h-4 text-purple-300" />
-                            <span className="text-sm font-black text-white font-display tracking-wide">
-                              Mesa #{grupo.mesaNumero}
+                      <div
+                        key={`grupo-listo-mesa-${grupo.mesaNumero}`}
+                        className="bg-slate-900/90 border border-purple-500/40 rounded-2xl p-3 shadow-lg shadow-purple-950/20"
+                      >
+                        {/* Encabezado de la Mesa */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-purple-500/20">
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-1.5 bg-purple-500/20 border border-purple-500/50 px-3 py-1 rounded-xl">
+                              <Icon icon="solar:chair-bold" className="w-4 h-4 text-purple-300" />
+                              <span className="text-sm font-black text-white font-display tracking-wide">
+                                Mesa #{grupo.mesaNumero}
+                              </span>
+                              {mesaInfo?.zona && (
+                                <span className="text-[10px] font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.5 rounded-md flex items-center gap-1">
+                                  <Icon icon="solar:map-point-linear" className="w-2.5 h-2.5 text-cyan-400" />
+                                  {mesaInfo.zona}
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="text-xs font-bold text-purple-200 bg-purple-950/80 border border-purple-800/60 px-2.5 py-0.5 rounded-lg">
+                              {grupo.items.length} {grupo.items.length === 1 ? 'platillo listo' : 'platillos listos'}
                             </span>
-                            {mesaInfo?.zona && (
-                              <span className="text-[10px] font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                                <Icon icon="solar:map-point-linear" className="w-2.5 h-2.5 text-cyan-400" />
-                                {mesaInfo.zona}
+
+                            {user?.rol === USER_ROLES.ADMIN && grupo.meseroNombre && (
+                              <span className="text-xs text-blue-300 font-medium flex items-center gap-1 bg-blue-950/60 border border-blue-800/40 px-2 py-0.5 rounded-lg">
+                                <Icon icon="solar:user-bold" className="w-3.5 h-3.5 text-blue-400" />
+                                {grupo.meseroNombre}
                               </span>
                             )}
                           </div>
 
-                          <span className="text-xs font-bold text-purple-200 bg-purple-950/80 border border-purple-800/60 px-2.5 py-0.5 rounded-lg">
-                            {grupo.items.length} {grupo.items.length === 1 ? 'platillo listo' : 'platillos listos'}
-                          </span>
-
-                          {user?.rol === USER_ROLES.ADMIN && grupo.meseroNombre && (
-                            <span className="text-xs text-blue-300 font-medium flex items-center gap-1 bg-blue-950/60 border border-blue-800/40 px-2 py-0.5 rounded-lg">
-                              <Icon icon="solar:user-bold" className="w-3.5 h-3.5 text-blue-400" />
-                              {grupo.meseroNombre}
-                            </span>
+                          {/* Botón Llevar Todo de esta mesa */}
+                          {grupo.items.length > 1 && (
+                            <button
+                              disabled={grupo.items.some((it) => procesandoItemIds.has(it.id))}
+                              onClick={() => handleLlevarTodosMesa(grupo.items, grupo.mesaNumero)}
+                              className="py-1.5 px-3 bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black shadow-md shadow-blue-600/30 flex items-center gap-1.5 transition"
+                              title={`Llevar los ${grupo.items.length} platillos de Mesa #${grupo.mesaNumero}`}
+                            >
+                              <Icon icon="solar:delivery-bold" className="w-4 h-4" />
+                              <span>Llevar todos ({grupo.items.length})</span>
+                            </button>
                           )}
                         </div>
 
-                        {/* Botón Llevar Todo de esta mesa */}
-                        {grupo.items.length > 1 && (
-                          <button
-                            disabled={grupo.items.some((it) => procesandoItemIds.has(it.id))}
-                            onClick={() => handleLlevarTodosMesa(grupo.items, grupo.mesaNumero)}
-                            className="py-1.5 px-3 bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black shadow-md shadow-blue-600/30 flex items-center gap-1.5 transition"
-                            title={`Llevar los ${grupo.items.length} platillos de Mesa #${grupo.mesaNumero}`}
-                          >
-                            <Icon icon="solar:delivery-bold" className="w-4 h-4" />
-                            <span>Llevar todos ({grupo.items.length})</span>
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Platillos de esta mesa en una sola línea con scroll horizontal */}
-                      <div className="flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain pb-2 pt-0.5">
-                        {grupo.items.map((item) => (
-                          <div
-                            key={`listo-${item.pedidoId}-${item.id}`}
-                            className="w-70 sm:w-[320px] shrink-0 bg-slate-950/80 border border-slate-800 hover:border-purple-500/50 rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition shadow-sm"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5 mb-0.5">
-                                <span className={`text-[10px] uppercase font-black flex items-center gap-1 border px-1.5 py-0.5 rounded ${
-                                  isItemBar(item.area)
+                        {/* Platillos de esta mesa en una sola línea con scroll horizontal */}
+                        <div className="flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain pb-2 pt-0.5">
+                          {grupo.items.map((item) => (
+                            <div
+                              key={`listo-${item.pedidoId}-${item.id}`}
+                              className="w-70 sm:w-[320px] shrink-0 bg-slate-950/80 border border-slate-800 hover:border-purple-500/50 rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition shadow-sm"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 mb-0.5">
+                                  <span className={`text-[10px] uppercase font-black flex items-center gap-1 border px-1.5 py-0.5 rounded ${isItemBar(item.area)
                                     ? 'text-cyan-300 bg-cyan-950/80 border-cyan-500/40'
                                     : 'text-purple-300 bg-purple-950/80 border-purple-500/40'
-                                }`}>
-                                  <Icon
-                                    icon={isItemBar(item.area) ? 'solar:wineglass-triangle-bold' : 'solar:chef-hat-bold'}
-                                    className={`w-3 h-3 ${isItemBar(item.area) ? 'text-cyan-400' : 'text-purple-400'}`}
-                                  />
-                                  {item.area}
-                                </span>
-                              </div>
-                              <p className="text-xs font-black text-white truncate" title={item.producto_nombre}>{item.cantidad}x {item.producto_nombre}</p>
-                              <p className="text-[9px] text-slate-400 truncate">
-                                Responsable: {item.meseroResponsableNombre}
-                                {item.meseroAyudanteNombre && ` · Apoyo: ${item.meseroAyudanteNombre}`}
-                              </p>
-                              {item.observaciones && (
-                                <p className="text-[10px] text-amber-300 truncate font-medium" title={item.observaciones}>Nota: {item.observaciones}</p>
-                              )}
-                              {item.fecha_listo && (() => {
-                                const t = getTimeSince(item.fecha_listo);
-                                return (
-                                  <span className={`text-[9px] font-semibold flex items-center gap-0.5 mt-0.5 ${getTimeColor(t.seconds)}`}>
-                                    <Icon icon="solar:clock-circle-bold" className="w-2.5 h-2.5" />
-                                    Esperando hace {t.label}
+                                    }`}>
+                                    <Icon
+                                      icon={isItemBar(item.area) ? 'solar:wineglass-triangle-bold' : 'solar:chef-hat-bold'}
+                                      className={`w-3 h-3 ${isItemBar(item.area) ? 'text-cyan-400' : 'text-purple-400'}`}
+                                    />
+                                    {item.area}
                                   </span>
-                                );
-                              })()}
-                            </div>
+                                </div>
+                                <p className="text-xs font-black text-white truncate" title={item.producto_nombre}>{item.cantidad}x {item.producto_nombre}</p>
+                                <p className="text-[9px] text-slate-400 truncate">
+                                  Responsable: {item.meseroResponsableNombre}
+                                  {item.meseroAyudanteNombre && ` · Apoyo: ${item.meseroAyudanteNombre}`}
+                                </p>
+                                {item.observaciones && (
+                                  <p className="text-[10px] text-amber-300 truncate font-medium" title={item.observaciones}>Nota: {item.observaciones}</p>
+                                )}
+                                {item.fecha_listo && (() => {
+                                  const t = getTimeSince(item.fecha_listo);
+                                  return (
+                                    <span className={`text-[9px] font-semibold flex items-center gap-0.5 mt-0.5 ${getTimeColor(t.seconds)}`}>
+                                      <Icon icon="solar:clock-circle-bold" className="w-2.5 h-2.5" />
+                                      Esperando hace {t.label}
+                                    </span>
+                                  );
+                                })()}
+                              </div>
 
-                            <button
-                              disabled={procesandoItemIds.has(item.id)}
-                              onClick={() => handleLlevarAMesa(item.pedidoId, item.id, item.producto_nombre, item.mesaNumero)}
-                              className={`shrink-0 py-1.5 px-2.5 bg-linear-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-lg text-[11px] font-black shadow-md shadow-blue-600/30 flex items-center gap-1 transition ${procesandoItemIds.has(item.id) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                              title="Marcar que lo llevas a la mesa"
-                            >
-                              <Icon icon={procesandoItemIds.has(item.id) ? 'solar:refresh-circle-bold' : 'solar:walking-round-bold'} className={`w-3.5 h-3.5 ${procesandoItemIds.has(item.id) ? 'animate-spin' : ''}`} />
-                              <span>{procesandoItemIds.has(item.id) ? '...' : 'Llevar'}</span>
-                            </button>
-                          </div>
-                        ))}
+                              <button
+                                disabled={procesandoItemIds.has(item.id)}
+                                onClick={() => handleLlevarAMesa(item.pedidoId, item.id, item.producto_nombre, item.mesaNumero)}
+                                className={`shrink-0 py-1.5 px-2.5 bg-linear-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-lg text-[11px] font-black shadow-md shadow-blue-600/30 flex items-center gap-1 transition ${procesandoItemIds.has(item.id) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                                title="Marcar que lo llevas a la mesa"
+                              >
+                                <Icon icon={procesandoItemIds.has(item.id) ? 'solar:refresh-circle-bold' : 'solar:walking-round-bold'} className={`w-3.5 h-3.5 ${procesandoItemIds.has(item.id) ? 'animate-spin' : ''}`} />
+                                <span>{procesandoItemIds.has(item.id) ? '...' : 'Llevar'}</span>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
                     );
                   })}
                 </div>
@@ -839,90 +836,90 @@ export default function MesasPage() {
                   {gruposEnEntregaPorMesa.map((grupo) => {
                     const mesaInfo = mesas.find((m) => m.numero === grupo.mesaNumero || m.id === grupo.mesaId);
                     return (
-                    <div
-                      key={`grupo-entrega-mesa-${grupo.mesaNumero}`}
-                      className="bg-slate-900/90 border border-cyan-500/40 rounded-2xl p-3 shadow-lg shadow-cyan-950/20"
-                    >
-                      {/* Encabezado de la Mesa */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-cyan-500/20">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex items-center gap-1.5 bg-cyan-500/20 border border-cyan-500/50 px-3 py-1 rounded-xl">
-                            <Icon icon="solar:chair-bold" className="w-4 h-4 text-cyan-300" />
-                            <span className="text-sm font-black text-white font-display tracking-wide">
-                              Mesa #{grupo.mesaNumero}
+                      <div
+                        key={`grupo-entrega-mesa-${grupo.mesaNumero}`}
+                        className="bg-slate-900/90 border border-cyan-500/40 rounded-2xl p-3 shadow-lg shadow-cyan-950/20"
+                      >
+                        {/* Encabezado de la Mesa */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-cyan-500/20">
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-1.5 bg-cyan-500/20 border border-cyan-500/50 px-3 py-1 rounded-xl">
+                              <Icon icon="solar:chair-bold" className="w-4 h-4 text-cyan-300" />
+                              <span className="text-sm font-black text-white font-display tracking-wide">
+                                Mesa #{grupo.mesaNumero}
+                              </span>
+                              {mesaInfo?.zona && (
+                                <span className="text-[10px] font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.5 rounded-md flex items-center gap-1">
+                                  <Icon icon="solar:map-point-linear" className="w-2.5 h-2.5 text-cyan-400" />
+                                  {mesaInfo.zona}
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="text-xs font-bold text-cyan-200 bg-cyan-950/80 border border-cyan-800/60 px-2.5 py-0.5 rounded-lg flex items-center gap-1">
+                              <Icon icon="solar:walking-round-bold" className="w-3.5 h-3.5 text-cyan-400" />
+                              {grupo.items.length} en camino
                             </span>
-                            {mesaInfo?.zona && (
-                              <span className="text-[10px] font-extrabold text-cyan-300 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                                <Icon icon="solar:map-point-linear" className="w-2.5 h-2.5 text-cyan-400" />
-                                {mesaInfo.zona}
+
+                            {user?.rol === USER_ROLES.ADMIN && grupo.meseroNombre && (
+                              <span className="text-xs text-blue-300 font-medium flex items-center gap-1 bg-blue-950/60 border border-blue-800/40 px-2 py-0.5 rounded-lg">
+                                <Icon icon="solar:user-bold" className="w-3.5 h-3.5 text-blue-400" />
+                                {grupo.meseroNombre}
                               </span>
                             )}
                           </div>
 
-                          <span className="text-xs font-bold text-cyan-200 bg-cyan-950/80 border border-cyan-800/60 px-2.5 py-0.5 rounded-lg flex items-center gap-1">
-                            <Icon icon="solar:walking-round-bold" className="w-3.5 h-3.5 text-cyan-400" />
-                            {grupo.items.length} en camino
-                          </span>
-
-                          {user?.rol === USER_ROLES.ADMIN && grupo.meseroNombre && (
-                            <span className="text-xs text-blue-300 font-medium flex items-center gap-1 bg-blue-950/60 border border-blue-800/40 px-2 py-0.5 rounded-lg">
-                              <Icon icon="solar:user-bold" className="w-3.5 h-3.5 text-blue-400" />
-                              {grupo.meseroNombre}
-                            </span>
+                          {/* Botón Entregar Todo en esta mesa */}
+                          {grupo.items.length > 1 && (
+                            <button
+                              disabled={grupo.items.some((it) => procesandoItemIds.has(it.id))}
+                              onClick={() => handleEntregarTodosMesa(grupo.items, grupo.mesaNumero)}
+                              className="py-1.5 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/30 flex items-center gap-1.5 transition"
+                              title={`Marcar todos los platillos de Mesa #${grupo.mesaNumero} como entregados`}
+                            >
+                              <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
+                              <span>Entregar todos ({grupo.items.length})</span>
+                            </button>
                           )}
                         </div>
 
-                        {/* Botón Entregar Todo en esta mesa */}
-                        {grupo.items.length > 1 && (
-                          <button
-                            disabled={grupo.items.some((it) => procesandoItemIds.has(it.id))}
-                            onClick={() => handleEntregarTodosMesa(grupo.items, grupo.mesaNumero)}
-                            className="py-1.5 px-3 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/30 flex items-center gap-1.5 transition"
-                            title={`Marcar todos los platillos de Mesa #${grupo.mesaNumero} como entregados`}
-                          >
-                            <Icon icon="solar:check-circle-bold" className="w-4 h-4" />
-                            <span>Entregar todos ({grupo.items.length})</span>
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Platillos de esta mesa en una sola línea con scroll horizontal */}
-                      <div className="flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain pb-2 pt-0.5">
-                        {grupo.items.map((item) => (
-                          <div
-                            key={`entrega-${item.pedidoId}-${item.id}`}
-                            className="w-70 sm:w-[320px] shrink-0 bg-slate-950/80 border border-slate-800 hover:border-cyan-500/50 rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition shadow-sm"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5 mb-0.5">
-                                <span className="text-[10px] uppercase font-black text-cyan-400 flex items-center gap-1 bg-slate-900 border border-slate-800 px-1.5 py-0.5 rounded">
-                                  <Icon icon="solar:walking-round-bold" className="w-3 h-3" />
-                                  En camino
-                                </span>
-                              </div>
-                              <p className="text-xs font-black text-white truncate" title={item.producto_nombre}>{item.cantidad}x {item.producto_nombre}</p>
-                              <p className="text-[9px] text-slate-400 truncate">
-                                Responsable: {item.meseroResponsableNombre}
-                                {item.meseroAyudanteNombre && ` · Apoyo: ${item.meseroAyudanteNombre}`}
-                              </p>
-                              {item.observaciones && (
-                                <p className="text-[10px] text-amber-300 truncate font-medium" title={item.observaciones}>Nota: {item.observaciones}</p>
-                              )}
-                            </div>
-
-                            <button
-                              disabled={procesandoItemIds.has(item.id)}
-                              onClick={() => handleMarcarEntregado(item.pedidoId, item.id, item.producto_nombre, item.mesaNumero)}
-                              className={`shrink-0 py-1.5 px-2.5 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-[11px] font-black shadow-md shadow-emerald-600/30 flex items-center gap-1 transition ${procesandoItemIds.has(item.id) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer animate-pulse'}`}
-                              title="Confirmar que ya lo entregaste en la mesa"
+                        {/* Platillos de esta mesa en una sola línea con scroll horizontal */}
+                        <div className="flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain pb-2 pt-0.5">
+                          {grupo.items.map((item) => (
+                            <div
+                              key={`entrega-${item.pedidoId}-${item.id}`}
+                              className="w-70 sm:w-[320px] shrink-0 bg-slate-950/80 border border-slate-800 hover:border-cyan-500/50 rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition shadow-sm"
                             >
-                              <Icon icon={procesandoItemIds.has(item.id) ? 'solar:refresh-circle-bold' : 'solar:check-circle-bold'} className={`w-3.5 h-3.5 ${procesandoItemIds.has(item.id) ? 'animate-spin' : ''}`} />
-                              <span>{procesandoItemIds.has(item.id) ? '...' : 'Entregar'}</span>
-                            </button>
-                          </div>
-                        ))}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 mb-0.5">
+                                  <span className="text-[10px] uppercase font-black text-cyan-400 flex items-center gap-1 bg-slate-900 border border-slate-800 px-1.5 py-0.5 rounded">
+                                    <Icon icon="solar:walking-round-bold" className="w-3 h-3" />
+                                    En camino
+                                  </span>
+                                </div>
+                                <p className="text-xs font-black text-white truncate" title={item.producto_nombre}>{item.cantidad}x {item.producto_nombre}</p>
+                                <p className="text-[9px] text-slate-400 truncate">
+                                  Responsable: {item.meseroResponsableNombre}
+                                  {item.meseroAyudanteNombre && ` · Apoyo: ${item.meseroAyudanteNombre}`}
+                                </p>
+                                {item.observaciones && (
+                                  <p className="text-[10px] text-amber-300 truncate font-medium" title={item.observaciones}>Nota: {item.observaciones}</p>
+                                )}
+                              </div>
+
+                              <button
+                                disabled={procesandoItemIds.has(item.id)}
+                                onClick={() => handleMarcarEntregado(item.pedidoId, item.id, item.producto_nombre, item.mesaNumero)}
+                                className={`shrink-0 py-1.5 px-2.5 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-[11px] font-black shadow-md shadow-emerald-600/30 flex items-center gap-1 transition ${procesandoItemIds.has(item.id) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer animate-pulse'}`}
+                                title="Confirmar que ya lo entregaste en la mesa"
+                              >
+                                <Icon icon={procesandoItemIds.has(item.id) ? 'solar:refresh-circle-bold' : 'solar:check-circle-bold'} className={`w-3.5 h-3.5 ${procesandoItemIds.has(item.id) ? 'animate-spin' : ''}`} />
+                                <span>{procesandoItemIds.has(item.id) ? '...' : 'Entregar'}</span>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
                     );
                   })}
                 </div>
@@ -1052,410 +1049,409 @@ export default function MesasPage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4 auto-rows-min pb-4">
-            {mesasFiltradas.map((mesa) => {
-              const estadoMesa = getEstadoEfectivoMesa(mesa);
-              const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
-              const pedidosMesa = pedidos?.filter((p) => p.mesa_id === mesa.id && p.estado !== PEDIDO_STATES.CANCELLED) || [];
-              const pedidoMesa = pedidosMesa.length > 0 ? pedidosMesa[0] : null;
-              const pedidoResponsable = pedidosMesa.length > 0
-                ? pedidosMesa.sort((a, b) => new Date(a.fecha_creacion).getTime() - new Date(b.fecha_creacion).getTime())[0]
-                : null;
-              const todosItemsMesa = pedidosMesa.flatMap((p) => p.items || []);
-              const itemsListosMesa = todosItemsMesa.filter((i) => i.estado_item === ITEM_STATES.READY);
-              const itemsEnEntregaMesa = todosItemsMesa.filter((i) => i.estado_item === ITEM_STATES.IN_DELIVERY);
-              const totalItemsMesa = todosItemsMesa.reduce((sum, i) => sum + i.cantidad, 0);
+              {mesasFiltradas.map((mesa) => {
+                const estadoMesa = getEstadoEfectivoMesa(mesa);
+                const config = ESTADOS_CONFIG[estadoMesa] || ESTADOS_CONFIG.disponible;
+                const pedidosMesa = pedidos?.filter((p) => p.mesa_id === mesa.id && p.estado !== PEDIDO_STATES.CANCELLED) || [];
+                const pedidoMesa = pedidosMesa.length > 0 ? pedidosMesa[0] : null;
+                const pedidoResponsable = pedidosMesa.length > 0
+                  ? pedidosMesa.sort((a, b) => new Date(a.fecha_creacion).getTime() - new Date(b.fecha_creacion).getTime())[0]
+                  : null;
+                const todosItemsMesa = pedidosMesa.flatMap((p) => p.items || []);
+                const itemsListosMesa = todosItemsMesa.filter((i) => i.estado_item === ITEM_STATES.READY);
+                const itemsEnEntregaMesa = todosItemsMesa.filter((i) => i.estado_item === ITEM_STATES.IN_DELIVERY);
+                const totalItemsMesa = todosItemsMesa.reduce((sum, i) => sum + i.cantidad, 0);
 
-              const atencion = mesasAtendidas.find((a) => a.mesaId === mesa.id);
-              const captura = mesasEnCaptura.find((c) => c.mesaId === mesa.id);
-              const meseroNombre = atencion?.meseroNombre || pedidoMesa?.mesa_mesero_nombre || pedidoResponsable?.mesa_mesero_nombre || pedidoResponsable?.mesero_nombre || pedidoMesa?.mesero_nombre || null;
-              const meseroId = atencion?.meseroId ?? pedidoMesa?.mesa_mesero_id ?? pedidoResponsable?.mesa_mesero_id ?? pedidoResponsable?.mesero_id ?? pedidoMesa?.mesero_id ?? null;
-              const esMiMesa = meseroId === user?.id || (Boolean(user?.nombre) && meseroNombre?.toLowerCase() === user?.nombre.toLowerCase());
-              const meseroAtendiendoNombre = captura?.meseroNombre || meseroNombre;
-              const meseroAtendiendoId = captura?.meseroId ?? meseroId;
-              const atiendeMesaActual = meseroAtendiendoId === user?.id;
+                const atencion = mesasAtendidas.find((a) => a.mesaId === mesa.id);
+                const captura = mesasEnCaptura.find((c) => c.mesaId === mesa.id);
+                const meseroNombre = atencion?.meseroNombre || pedidoMesa?.mesa_mesero_nombre || pedidoResponsable?.mesa_mesero_nombre || pedidoResponsable?.mesero_nombre || pedidoMesa?.mesero_nombre || null;
+                const meseroId = atencion?.meseroId ?? pedidoMesa?.mesa_mesero_id ?? pedidoResponsable?.mesa_mesero_id ?? pedidoResponsable?.mesero_id ?? pedidoMesa?.mesero_id ?? null;
+                const esMiMesa = meseroId === user?.id || (Boolean(user?.nombre) && meseroNombre?.toLowerCase() === user?.nombre.toLowerCase());
+                const meseroAtendiendoNombre = captura?.meseroNombre || meseroNombre;
+                const meseroAtendiendoId = captura?.meseroId ?? meseroId;
+                const atiendeMesaActual = meseroAtendiendoId === user?.id;
 
-              // Bloquear mesas fuera de servicio para meseros (no para administradores)
-              const mesaFueraDeServicio = estadoMesa === MESA_STATES.OUT_OF_SERVICE && user?.rol !== USER_ROLES.ADMIN;
-              const mesaReservada = estadoMesa === MESA_STATES.RESERVED && user?.rol !== USER_ROLES.ADMIN;
+                // Bloquear mesas fuera de servicio para meseros (no para administradores)
+                const mesaFueraDeServicio = estadoMesa === MESA_STATES.OUT_OF_SERVICE && user?.rol !== USER_ROLES.ADMIN;
+                const mesaReservada = estadoMesa === MESA_STATES.RESERVED && user?.rol !== USER_ROLES.ADMIN;
 
-              return (
-                <div
-                  key={mesa.id}
-                  className={`border ${captura || mesaFueraDeServicio
-                    ? 'border-amber-500/60 bg-amber-950/20 shadow-amber-950/30'
-                    : mesaReservada
-                      ? 'border-cyan-500/60 bg-cyan-950/20 shadow-cyan-950/30'
-                      : config.bg
-                    } rounded-3xl p-4 shadow-lg backdrop-blur-md transition-all duration-200 flex flex-col justify-between min-h-52 min-w-0 overflow-hidden ${captura || mesaFueraDeServicio || mesaReservada ? 'cursor-not-allowed opacity-85' : 'cursor-pointer hover:-translate-y-1'
-                    } relative group`}
-                  onClick={() => {
-                    if (captura) {
-                      addToast({
-                        title: `Mesa #${mesa.numero} en atención`,
-                        description: `${captura.meseroNombre} está capturando un pedido en esta mesa.`,
-                        type: 'warning',
-                        duration: 3500,
-                      });
-                      return;
-                    }
-                    if (mesaFueraDeServicio) {
-                      addToast({
-                        title: `Mesa #${mesa.numero} Fuera de Servicio`,
-                        description: 'Esta mesa no está disponible para atender comandas. Contacte al administrador.',
-                        type: 'warning',
-                        duration: 3500,
-                      });
-                      return;
-                    }
-                    if (mesaReservada) {
-                      addToast({
-                        title: `Mesa #${mesa.numero} Reservada`,
-                        description: mesa.cliente_reserva
-                          ? `Reservada a nombre de: ${mesa.cliente_reserva}. Contacte al administrador.`
-                          : 'Esta mesa está reservada. Contacte al administrador.',
-                        type: 'warning',
-                        duration: 3500,
-                      });
-                      return;
-                    }
-                    setModalMesa(mesa);
-                  }}
-                >
-                  {/* Cabecera de Mesa */}
-                  <div className="min-w-0">
-                    <div className="flex justify-between items-start mb-2 min-w-0 gap-1.5">
-                      <div className="min-w-0">
-                        <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
-                          Mesa
-                        </span>
-                        <p className="text-2xl font-black text-white leading-none mt-0.5 font-display">
-                          #{mesa.numero}
-                        </p>
+                return (
+                  <div
+                    key={mesa.id}
+                    className={`border ${captura || mesaFueraDeServicio
+                      ? 'border-amber-500/60 bg-amber-950/20 shadow-amber-950/30'
+                      : mesaReservada
+                        ? 'border-cyan-500/60 bg-cyan-950/20 shadow-cyan-950/30'
+                        : config.bg
+                      } rounded-3xl p-4 shadow-lg backdrop-blur-md transition-all duration-200 flex flex-col justify-between min-h-52 min-w-0 overflow-hidden ${captura || mesaFueraDeServicio || mesaReservada ? 'cursor-not-allowed opacity-85' : 'cursor-pointer hover:-translate-y-1'
+                      } relative group`}
+                    onClick={() => {
+                      if (captura) {
+                        addToast({
+                          title: `Mesa #${mesa.numero} en atención`,
+                          description: `${captura.meseroNombre} está capturando un pedido en esta mesa.`,
+                          type: 'warning',
+                          duration: 3500,
+                        });
+                        return;
+                      }
+                      if (mesaFueraDeServicio) {
+                        addToast({
+                          title: `Mesa #${mesa.numero} Fuera de Servicio`,
+                          description: 'Esta mesa no está disponible para atender comandas. Contacte al administrador.',
+                          type: 'warning',
+                          duration: 3500,
+                        });
+                        return;
+                      }
+                      if (mesaReservada) {
+                        addToast({
+                          title: `Mesa #${mesa.numero} Reservada`,
+                          description: mesa.cliente_reserva
+                            ? `Reservada a nombre de: ${mesa.cliente_reserva}. Contacte al administrador.`
+                            : 'Esta mesa está reservada. Contacte al administrador.',
+                          type: 'warning',
+                          duration: 3500,
+                        });
+                        return;
+                      }
+                      setModalMesa(mesa);
+                    }}
+                  >
+                    {/* Cabecera de Mesa */}
+                    <div className="min-w-0">
+                      <div className="flex justify-between items-start mb-2 min-w-0 gap-1.5">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
+                            Mesa
+                          </span>
+                          <p className="text-2xl font-black text-white leading-none mt-0.5 font-display">
+                            #{mesa.numero}
+                          </p>
+                        </div>
+
+                        {/* Badge visible con el Nombre de la Planta / Zona / Ubicación */}
+                        {mesa.zona ? (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-extrabold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40 max-w-[65%] truncate shrink-0 shadow-sm"
+                            title={`Ubicación / Planta: ${mesa.zona}`}
+                          >
+                            <Icon icon="solar:map-point-linear" className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                            <span className="truncate">{mesa.zona}</span>
+                          </span>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-semibold text-slate-500 bg-slate-900/60 border border-slate-800/80 shrink-0"
+                            title="Sin zona especificada"
+                          >
+                            <Icon icon="solar:map-bold" className="w-2.5 h-2.5 text-slate-500" />
+                            <span>General</span>
+                          </span>
+                        )}
                       </div>
 
-                      {/* Badge visible con el Nombre de la Planta / Zona / Ubicación */}
-                      {mesa.zona ? (
-                        <span
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-extrabold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40 max-w-[65%] truncate shrink-0 shadow-sm"
-                          title={`Ubicación / Planta: ${mesa.zona}`}
-                        >
-                          <Icon icon="solar:map-point-linear" className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                          <span className="truncate">{mesa.zona}</span>
-                        </span>
-                      ) : (
-                        <span
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-semibold text-slate-500 bg-slate-900/60 border border-slate-800/80 shrink-0"
-                          title="Sin zona especificada"
-                        >
-                          <Icon icon="solar:map-bold" className="w-2.5 h-2.5 text-slate-500" />
-                          <span>General</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Estado Visual y Badge de Mesero que atiende */}
-                    <div className="mb-2 flex flex-col gap-1.5 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold border ${config.badge}`}
-                        >
-                          <Icon icon={config.icon} className="w-3.5 h-3.5" />
-                          <span>{getEstadoLabel(mesa, estadoMesa)}</span>
-                        </span>
-                      </div>
-
-                      {/* El responsable permanece visible hasta liquidar la cuenta. */}
-                      {meseroAtendiendoNombre && !mesaFueraDeServicio && !mesaReservada && (
-                        <div
-                          className={`p-1.5 rounded-xl border text-[11px] font-black flex items-center justify-between gap-1 shadow-sm min-w-0 overflow-hidden ${atiendeMesaActual && !captura
-                            ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
-                            : 'bg-purple-950/60 border-purple-500/40 text-purple-300'
-                            }`}
-                        >
-                          <span className="flex items-center gap-1.5 min-w-0 flex-1">
-                            <Icon
-                              icon={esMiMesa ? 'solar:user-check-bold' : 'solar:user-id-bold'}
-                              className={`w-3.5 h-3.5 shrink-0 ${esMiMesa ? 'text-emerald-400' : 'text-purple-400'}`}
-                            />
-                            <span className="truncate min-w-0">
-                              {meseroNombre
-                                ? `Responsable: ${meseroNombre}`
-                                : `En atención: ${meseroAtendiendoNombre}`}
-                            </span>
-                          </span>
-                          {captura ? (
-                            <span className="text-[9px] bg-amber-500/30 text-amber-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider max-w-[55%] truncate shrink-0 animate-pulse group-hover:text-yellow-300">
-                              En atención: {captura.meseroNombre}
-                            </span>
-                          ) : atencion ? (
-                            <span className="text-[9px] bg-emerald-500/30 text-emerald-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0 animate-pulse">
-                              En comanda
-                            </span>
-                          ) : null}
-                        </div>
-                      )}
-
-                      {mesaFueraDeServicio && (
-                        <div className="p-1.5 rounded-xl bg-rose-500/20 border border-rose-500/60 text-rose-300 text-[11px] font-black flex items-center justify-between gap-1 shadow-sm min-w-0 overflow-hidden">
-                          <span className="flex items-center gap-1.5 min-w-0 flex-1">
-                            <Icon icon="solar:shield-cross-bold" className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                            <span className="truncate">Fuera de Servicio</span>
-                          </span>
-                          <span className="text-[9px] bg-rose-500/30 text-rose-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0">
-                            No disponible
+                      {/* Estado Visual y Badge de Mesero que atiende */}
+                      <div className="mb-2 flex flex-col gap-1.5 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold border ${config.badge}`}
+                          >
+                            <Icon icon={config.icon} className="w-3.5 h-3.5" />
+                            <span>{getEstadoLabel(mesa, estadoMesa)}</span>
                           </span>
                         </div>
-                      )}
 
-                      {mesaReservada && (
-                        <div className="p-1.5 rounded-xl bg-cyan-500/20 border border-cyan-500/60 text-cyan-300 text-[11px] font-black flex flex-col gap-1 shadow-sm min-w-0 overflow-hidden">
-                          <div className="flex items-center justify-between gap-1 min-w-0">
+                        {/* El responsable permanece visible hasta liquidar la cuenta. */}
+                        {meseroAtendiendoNombre && !mesaFueraDeServicio && !mesaReservada && (
+                          <div
+                            className={`p-1.5 rounded-xl border text-[11px] font-black flex items-center justify-between gap-1 shadow-sm min-w-0 overflow-hidden ${atiendeMesaActual && !captura
+                              ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                              : 'bg-purple-950/60 border-purple-500/40 text-purple-300'
+                              }`}
+                          >
                             <span className="flex items-center gap-1.5 min-w-0 flex-1">
-                              <Icon icon="solar:clock-circle-bold" className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                              <span className="truncate">Reservada</span>
+                              <Icon
+                                icon={esMiMesa ? 'solar:user-check-bold' : 'solar:user-id-bold'}
+                                className={`w-3.5 h-3.5 shrink-0 ${esMiMesa ? 'text-emerald-400' : 'text-purple-400'}`}
+                              />
+                              <span className="truncate min-w-0">
+                                {meseroNombre
+                                  ? `Responsable: ${meseroNombre}`
+                                  : `En atención: ${meseroAtendiendoNombre}`}
+                              </span>
                             </span>
-                            <span className="text-[9px] bg-cyan-500/30 text-cyan-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0">
-                              Reservada
+                            {captura ? (
+                              <span className="text-[9px] bg-amber-500/30 text-amber-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider max-w-[55%] truncate shrink-0 animate-pulse group-hover:text-yellow-300">
+                                En atención: {captura.meseroNombre}
+                              </span>
+                            ) : atencion ? (
+                              <span className="text-[9px] bg-emerald-500/30 text-emerald-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0 animate-pulse">
+                                En comanda
+                              </span>
+                            ) : null}
+                          </div>
+                        )}
+
+                        {mesaFueraDeServicio && (
+                          <div className="p-1.5 rounded-xl bg-rose-500/20 border border-rose-500/60 text-rose-300 text-[11px] font-black flex items-center justify-between gap-1 shadow-sm min-w-0 overflow-hidden">
+                            <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                              <Icon icon="solar:shield-cross-bold" className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                              <span className="truncate">Fuera de Servicio</span>
+                            </span>
+                            <span className="text-[9px] bg-rose-500/30 text-rose-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0">
+                              No disponible
                             </span>
                           </div>
-                          {mesa.cliente_reserva && (
-                            <div className="flex items-center gap-1.5 text-[10px] text-cyan-200 font-semibold min-w-0">
-                              <Icon icon="solar:user-bold" className="w-3 h-3 text-cyan-400 shrink-0" />
-                              <span className="truncate">{mesa.cliente_reserva}</span>
+                        )}
+
+                        {mesaReservada && (
+                          <div className="p-1.5 rounded-xl bg-cyan-500/20 border border-cyan-500/60 text-cyan-300 text-[11px] font-black flex flex-col gap-1 shadow-sm min-w-0 overflow-hidden">
+                            <div className="flex items-center justify-between gap-1 min-w-0">
+                              <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                                <Icon icon="solar:clock-circle-bold" className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                                <span className="truncate">Reservada</span>
+                              </span>
+                              <span className="text-[9px] bg-cyan-500/30 text-cyan-200 uppercase px-1.5 py-0.5 rounded font-black tracking-wider shrink-0">
+                                Reservada
+                              </span>
                             </div>
-                          )}
+                            {mesa.cliente_reserva && (
+                              <div className="flex items-center gap-1.5 text-[10px] text-cyan-200 font-semibold min-w-0">
+                                <Icon icon="solar:user-bold" className="w-3 h-3 text-cyan-400 shrink-0" />
+                                <span className="truncate">{mesa.cliente_reserva}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Alertas de Servicio para esta Mesa */}
+                      {itemsListosMesa.length > 0 && (() => {
+                        const listosBar = itemsListosMesa.filter((i) => isItemBar(i.area));
+                        const listosCocina = itemsListosMesa.filter((i) => !isItemBar(i.area));
+
+                        return (
+                          <div className="space-y-1 mb-1.5 min-w-0">
+                            {listosBar.length > 0 && (
+                              <div className="p-1.5 rounded-xl bg-cyan-950/70 border border-cyan-500/50 text-cyan-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse min-w-0 overflow-hidden shadow-xs">
+                                <Icon icon="solar:wineglass-triangle-bold" className="w-4 h-4 text-cyan-400 shrink-0" />
+                                <span className="truncate">¡{listosBar.length} {listosBar.length === 1 ? 'bebida lista en barra' : 'bebidas listas en barra'}!</span>
+                              </div>
+                            )}
+                            {listosCocina.length > 0 && (
+                              <div className="p-1.5 rounded-xl bg-purple-950/70 border border-purple-500/50 text-purple-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse min-w-0 overflow-hidden shadow-xs">
+                                <Icon icon="solar:bell-bing-bold" className="w-4 h-4 text-purple-400 shrink-0" />
+                                <span className="truncate">¡{listosCocina.length} {listosCocina.length === 1 ? 'platillo listo en barra' : 'platillos listos en barra'}!</span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                      {itemsEnEntregaMesa.length > 0 && (
+                        <div className="p-1.5 rounded-xl bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 text-[11px] font-black flex items-center gap-1.5 mb-2 min-w-0 overflow-hidden">
+                          <Icon icon="solar:walking-round-bold" className="w-4 h-4 text-cyan-400 animate-pulse shrink-0" />
+                          <span className="truncate">¡{itemsEnEntregaMesa.length} llevando a la mesa!</span>
+                        </div>
+                      )}
+
+                      {/* Desglose de qué pidieron en esta mesa */}
+                      {pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0 ? (
+                        <div className="my-2 p-2.5 bg-slate-950/70 border border-slate-800/90 rounded-2xl space-y-1.5 shadow-inner min-w-0">
+                          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 pb-1 border-b border-slate-900">
+                            <span className="flex items-center gap-1">
+                              <Icon icon="solar:notes-bold" className="w-3 h-3 text-emerald-400" />
+                              Pidieron ({totalItemsMesa})
+                            </span>
+                            <span className="text-emerald-400 font-mono font-bold">
+                              ${pedidoMesa.items.reduce((acc, it) => acc + it.precio_unitario * it.cantidad, 0).toFixed(2)}
+                            </span>
+                          </div>
+
+                          <div className="space-y-1 max-h-28 overflow-y-auto scrollbar-thin pr-0.5">
+                            {pedidoMesa.items.map((it) => (
+                              <div key={it.id} className="text-[11px] grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-2.5 text-slate-300">
+                                <span className="w-11 text-center text-[10px] font-black text-white bg-slate-800 px-1 py-0.5 rounded font-display">
+                                  {it.cantidad}x
+                                </span>
+                                <span className="truncate text-slate-200 font-semibold">{it.producto_nombre}</span>
+                                <span
+                                  className={`text-[9px] font-black shrink-0 px-1.5 py-0.5 rounded-md ${it.estado_item === ITEM_STATES.READY
+                                    ? isItemBar(it.area)
+                                      ? 'bg-cyan-900/80 text-cyan-200 border border-cyan-500 animate-pulse'
+                                      : 'bg-purple-900/80 text-purple-200 border border-purple-500 animate-pulse'
+                                    : it.estado_item === ITEM_STATES.IN_DELIVERY
+                                      ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-500/60 animate-pulse'
+                                      : it.estado_item === ITEM_STATES.DELIVERED
+                                        ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40'
+                                        : it.estado_item === ITEM_STATES.SERVED
+                                          ? 'bg-violet-950/80 text-violet-200 border border-violet-500/60 animate-pulse'
+                                          : it.estado_item === ITEM_STATES.IN_PREPARATION
+                                            ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40'
+                                            : 'bg-blue-950/60 text-blue-300 border border-blue-800/40'
+                                    }`}
+                                >
+                                  {it.estado_item === ITEM_STATES.READY
+                                    ? (isItemBar(it.area) ? '🍸 En barra' : '🔔 En barra')
+                                    : it.estado_item === ITEM_STATES.IN_DELIVERY
+                                      ? '🚶 Llevando'
+                                      : it.estado_item === ITEM_STATES.DELIVERED
+                                        ? '✓ Entregado'
+                                        : it.estado_item === ITEM_STATES.SERVED
+                                          ? '🍽️ Sirviendo'
+                                          : it.estado_item === ITEM_STATES.IN_PREPARATION
+                                            ? '🔥 Preparando'
+                                            : '📝 Pedido'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="my-2 py-3 text-center text-slate-500 text-[11px] font-medium border border-dashed border-slate-800/60 rounded-2xl">
+                          Sin orden activa
                         </div>
                       )}
                     </div>
 
-                    {/* Alertas de Servicio para esta Mesa */}
-                    {itemsListosMesa.length > 0 && (() => {
-                      const listosBar = itemsListosMesa.filter((i) => isItemBar(i.area));
-                      const listosCocina = itemsListosMesa.filter((i) => !isItemBar(i.area));
-
-                      return (
-                        <div className="space-y-1 mb-1.5 min-w-0">
-                          {listosBar.length > 0 && (
-                            <div className="p-1.5 rounded-xl bg-cyan-950/70 border border-cyan-500/50 text-cyan-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse min-w-0 overflow-hidden shadow-xs">
-                              <Icon icon="solar:wineglass-triangle-bold" className="w-4 h-4 text-cyan-400 shrink-0" />
-                              <span className="truncate">¡{listosBar.length} {listosBar.length === 1 ? 'bebida lista en barra' : 'bebidas listas en barra'}!</span>
-                            </div>
-                          )}
-                          {listosCocina.length > 0 && (
-                            <div className="p-1.5 rounded-xl bg-purple-950/70 border border-purple-500/50 text-purple-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse min-w-0 overflow-hidden shadow-xs">
-                              <Icon icon="solar:bell-bing-bold" className="w-4 h-4 text-purple-400 shrink-0" />
-                              <span className="truncate">¡{listosCocina.length} {listosCocina.length === 1 ? 'platillo listo en barra' : 'platillos listos en barra'}!</span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
-                    {itemsEnEntregaMesa.length > 0 && (
-                      <div className="p-1.5 rounded-xl bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 text-[11px] font-black flex items-center gap-1.5 mb-2 min-w-0 overflow-hidden">
-                        <Icon icon="solar:walking-round-bold" className="w-4 h-4 text-cyan-400 animate-pulse shrink-0" />
-                        <span className="truncate">¡{itemsEnEntregaMesa.length} llevando a la mesa!</span>
-                      </div>
-                    )}
-
-                    {/* Desglose de qué pidieron en esta mesa */}
-                    {pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0 ? (
-                      <div className="my-2 p-2.5 bg-slate-950/70 border border-slate-800/90 rounded-2xl space-y-1.5 shadow-inner min-w-0">
-                        <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 pb-1 border-b border-slate-900">
-                          <span className="flex items-center gap-1">
-                            <Icon icon="solar:notes-bold" className="w-3 h-3 text-emerald-400" />
-                            Pidieron ({totalItemsMesa})
-                          </span>
-                          <span className="text-emerald-400 font-mono font-bold">
-                            ${pedidoMesa.items.reduce((acc, it) => acc + it.precio_unitario * it.cantidad, 0).toFixed(2)}
-                          </span>
-                        </div>
-
-                        <div className="space-y-1 max-h-28 overflow-y-auto scrollbar-thin pr-0.5">
-                          {pedidoMesa.items.map((it) => (
-                            <div key={it.id} className="text-[11px] grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-2.5 text-slate-300">
-                              <span className="w-11 text-center text-[10px] font-black text-white bg-slate-800 px-1 py-0.5 rounded font-display">
-                                {it.cantidad}x
-                              </span>
-                              <span className="truncate text-slate-200 font-semibold">{it.producto_nombre}</span>
-                              <span
-                                className={`text-[9px] font-black shrink-0 px-1.5 py-0.5 rounded-md ${it.estado_item === ITEM_STATES.READY
-                                  ? isItemBar(it.area)
-                                    ? 'bg-cyan-900/80 text-cyan-200 border border-cyan-500 animate-pulse'
-                                    : 'bg-purple-900/80 text-purple-200 border border-purple-500 animate-pulse'
-                                  : it.estado_item === ITEM_STATES.IN_DELIVERY
-                                    ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-500/60 animate-pulse'
-                                    : it.estado_item === ITEM_STATES.DELIVERED
-                                      ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40'
-                                      : it.estado_item === ITEM_STATES.SERVED
-                                        ? 'bg-violet-950/80 text-violet-200 border border-violet-500/60 animate-pulse'
-                                        : it.estado_item === ITEM_STATES.IN_PREPARATION
-                                          ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40'
-                                          : 'bg-blue-950/60 text-blue-300 border border-blue-800/40'
-                                  }`}
-                              >
-                                {it.estado_item === ITEM_STATES.READY
-                                  ? (isItemBar(it.area) ? '🍸 En barra' : '🔔 En barra')
-                                  : it.estado_item === ITEM_STATES.IN_DELIVERY
-                                    ? '🚶 Llevando'
-                                    : it.estado_item === ITEM_STATES.DELIVERED
-                                      ? '✓ Entregado'
-                                      : it.estado_item === ITEM_STATES.SERVED
-                                        ? '🍽️ Sirviendo'
-                                        : it.estado_item === ITEM_STATES.IN_PREPARATION
-                                          ? '🔥 Preparando'
-                                          : '📝 Pedido'}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="my-2 py-3 text-center text-slate-500 text-[11px] font-medium border border-dashed border-slate-800/60 rounded-2xl">
-                        Sin orden activa
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Botones de Acción Rápida con Iconify */}
-                  <div className="mt-auto flex min-w-0 flex-col items-stretch gap-1.5 border-t border-slate-800/80 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                    {captura || mesaFueraDeServicio || mesaReservada ? (
-                      <button
-                        disabled={Boolean(captura || mesaFueraDeServicio || mesaReservada)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (captura) {
-                            addToast({
-                              title: `Mesa #${mesa.numero} en atención`,
-                              description: `${captura.meseroNombre} está capturando un pedido en esta mesa.`,
-                              type: 'warning',
-                              duration: 3500,
-                            });
-                          } else if (mesaFueraDeServicio) {
-                            addToast({
-                              title: `Mesa #${mesa.numero} Fuera de Servicio`,
-                              description: 'Esta mesa no está disponible para atender comandas.',
-                              type: 'warning',
-                              duration: 3500,
-                            });
-                          } else if (mesaReservada) {
-                            addToast({
-                              title: `Mesa #${mesa.numero} Reservada`,
-                              description: 'Esta mesa está reservada.',
-                              type: 'warning',
-                              duration: 3500,
-                            });
-                          }
-                        }}
-                        className={`flex w-full min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl border px-2 py-1.5 text-xs font-bold opacity-80 cursor-not-allowed sm:w-auto ${mesaFueraDeServicio
-                          ? 'border-rose-800 bg-rose-950/30 text-rose-400'
-                          : mesaReservada
-                            ? 'border-cyan-800 bg-cyan-950/30 text-cyan-400'
-                            : 'border-slate-800 bg-slate-900 text-slate-500 hover:text-yellow-300'
-                          }`}
-                        title={
-                          captura
-                            ? `En atención: ${captura.meseroNombre}`
-                            : mesaFueraDeServicio
-                              ? 'Mesa fuera de servicio'
-                              : 'Mesa reservada'
-                        }
-                      >
-                        <Icon
-                          icon={captura ? 'solar:lock-keyhole-bold' : mesaFueraDeServicio ? 'solar:shield-cross-bold' : 'solar:clock-circle-bold'}
-                          className={`w-3.5 h-3.5 shrink-0 ${captura
-                            ? 'text-amber-400 group-hover:text-yellow-300'
-                            : mesaFueraDeServicio
-                              ? 'text-rose-400'
-                              : 'text-cyan-400'
-                            }`}
-                        />
-                        <span className="truncate min-w-0">
-                          {captura
-                            ? `En atención: ${captura.meseroNombre}`
-                            : mesaFueraDeServicio
-                              ? 'Fuera Servicio'
-                              : 'Reservada'}
-                        </span>
-                      </button>
-                    ) : (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          router.push(`/comanda/${mesa.id}`);
-                        }}
-                        className="flex w-full min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl bg-emerald-600/90 px-2 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-500 cursor-pointer sm:w-auto"
-                        title="Tomar comanda"
-                      >
-                        <Icon icon="solar:pen-new-square-bold" className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate min-w-0">Comanda</span>
-                      </button>
-                    )}
-
-                    {Boolean(pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0) && (() => {
-                      const tieneEntregadosMesa = (pedidoMesa?.items || []).some((i) => i.estado_item === ITEM_STATES.DELIVERED);
-                      const puedeCobrarTarjeta = (user?.rol !== USER_ROLES.WAITER || esMiMesa) && tieneEntregadosMesa;
-
-                      return (
+                    {/* Botones de Acción Rápida con Iconify */}
+                    <div className="mt-auto flex min-w-0 flex-col items-stretch gap-1.5 border-t border-slate-800/80 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                      {captura || mesaFueraDeServicio || mesaReservada ? (
                         <button
-                          onClick={async (e) => {
+                          disabled={Boolean(captura || mesaFueraDeServicio || mesaReservada)}
+                          onClick={(e) => {
                             e.stopPropagation();
-                            if (user?.rol === USER_ROLES.WAITER && !esMiMesa && meseroNombre) {
+                            if (captura) {
                               addToast({
-                                title: `Mesa #${mesa.numero} de ${meseroNombre}`,
-                                description: `Esta mesa está siendo atendida por ${meseroNombre}. Solo él o un cajero/administrador puede cobrar esta cuenta.`,
+                                title: `Mesa #${mesa.numero} en atención`,
+                                description: `${captura.meseroNombre} está capturando un pedido en esta mesa.`,
                                 type: 'warning',
-                                duration: 4000,
+                                duration: 3500,
                               });
-                              return;
-                            }
-                            if (!tieneEntregadosMesa) {
+                            } else if (mesaFueraDeServicio) {
                               addToast({
-                                title: `Mesa #${mesa.numero}`,
-                                description: 'No se puede cobrar aún: los platillos y bebidas deben estar entregados a la mesa.',
+                                title: `Mesa #${mesa.numero} Fuera de Servicio`,
+                                description: 'Esta mesa no está disponible para atender comandas.',
                                 type: 'warning',
-                                duration: 4000,
+                                duration: 3500,
                               });
-                              return;
+                            } else if (mesaReservada) {
+                              addToast({
+                                title: `Mesa #${mesa.numero} Reservada`,
+                                description: 'Esta mesa está reservada.',
+                                type: 'warning',
+                                duration: 3500,
+                              });
                             }
-                            if (mesa.estado !== MESA_STATES.WAITING_PAYMENT) {
-                              try {
-                                await api.updateEstadoMesa(mesa.id, MESA_STATES.WAITING_PAYMENT);
-                                updateMesaLocal(mesa.id, MESA_STATES.WAITING_PAYMENT);
-                              } catch (err) {
-                                console.error('Error al actualizar estado de mesa:', err);
-                                addToast({
-                                  title: 'Error',
-                                  description: 'No se pudo actualizar el estado de la mesa. Intente nuevamente.',
-                                  type: 'warning',
-                                  duration: 3000,
-                                });
-                              }
-                            }
-                            router.push(`/caja?mesaId=${mesa.id}`);
                           }}
-                          className={`flex w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-xl px-2.5 py-1.5 text-xs font-extrabold shadow-sm transition sm:w-auto ${
-                            puedeCobrarTarjeta
-                              ? 'bg-yellow-500/90 text-slate-950 hover:bg-yellow-400 cursor-pointer'
-                              : 'bg-slate-800/80 text-slate-500 border border-slate-700/50 opacity-60 cursor-not-allowed'
-                          }`}
+                          className={`flex w-full min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl border px-2 py-1.5 text-xs font-bold opacity-80 cursor-not-allowed sm:w-auto ${mesaFueraDeServicio
+                            ? 'border-rose-800 bg-rose-950/30 text-rose-400'
+                            : mesaReservada
+                              ? 'border-cyan-800 bg-cyan-950/30 text-cyan-400'
+                              : 'border-slate-800 bg-slate-900 text-slate-500 hover:text-yellow-300'
+                            }`}
                           title={
-                            !puedeCobrarTarjeta
-                              ? !tieneEntregadosMesa
-                                ? 'Falta entregar platillos o bebidas a la mesa antes de cobrar'
-                                : `Mesa a cargo de ${meseroNombre || 'otro mesero'}`
-                              : 'Ir a Caja para Cobrar'
+                            captura
+                              ? `En atención: ${captura.meseroNombre}`
+                              : mesaFueraDeServicio
+                                ? 'Mesa fuera de servicio'
+                                : 'Mesa reservada'
                           }
                         >
-                          <Icon icon={puedeCobrarTarjeta ? 'solar:bill-list-bold' : 'solar:lock-keyhole-bold'} className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate min-w-0">Cobrar</span>
+                          <Icon
+                            icon={captura ? 'solar:lock-keyhole-bold' : mesaFueraDeServicio ? 'solar:shield-cross-bold' : 'solar:clock-circle-bold'}
+                            className={`w-3.5 h-3.5 shrink-0 ${captura
+                              ? 'text-amber-400 group-hover:text-yellow-300'
+                              : mesaFueraDeServicio
+                                ? 'text-rose-400'
+                                : 'text-cyan-400'
+                              }`}
+                          />
+                          <span className="truncate min-w-0">
+                            {captura
+                              ? `En atención: ${captura.meseroNombre}`
+                              : mesaFueraDeServicio
+                                ? 'Fuera Servicio'
+                                : 'Reservada'}
+                          </span>
                         </button>
-                      );
-                    })()}
+                      ) : (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/comanda/${mesa.id}`);
+                          }}
+                          className="flex w-full min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl bg-emerald-600/90 px-2 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-500 cursor-pointer sm:w-auto"
+                          title="Tomar comanda"
+                        >
+                          <Icon icon="solar:pen-new-square-bold" className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate min-w-0">Comanda</span>
+                        </button>
+                      )}
+
+                      {Boolean(pedidoMesa && pedidoMesa.items && pedidoMesa.items.length > 0) && (() => {
+                        const tieneEntregadosMesa = (pedidoMesa?.items || []).some((i) => i.estado_item === ITEM_STATES.DELIVERED);
+                        const puedeCobrarTarjeta = (user?.rol !== USER_ROLES.WAITER || esMiMesa) && tieneEntregadosMesa;
+
+                        return (
+                          <button
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              if (user?.rol === USER_ROLES.WAITER && !esMiMesa && meseroNombre) {
+                                addToast({
+                                  title: `Mesa #${mesa.numero} de ${meseroNombre}`,
+                                  description: `Esta mesa está siendo atendida por ${meseroNombre}. Solo él o un cajero/administrador puede cobrar esta cuenta.`,
+                                  type: 'warning',
+                                  duration: 4000,
+                                });
+                                return;
+                              }
+                              if (!tieneEntregadosMesa) {
+                                addToast({
+                                  title: `Mesa #${mesa.numero}`,
+                                  description: 'No se puede cobrar aún: los platillos y bebidas deben estar entregados a la mesa.',
+                                  type: 'warning',
+                                  duration: 4000,
+                                });
+                                return;
+                              }
+                              if (mesa.estado !== MESA_STATES.WAITING_PAYMENT) {
+                                try {
+                                  await api.updateEstadoMesa(mesa.id, MESA_STATES.WAITING_PAYMENT);
+                                  updateMesaLocal(mesa.id, MESA_STATES.WAITING_PAYMENT);
+                                } catch (err) {
+                                  console.error('Error al actualizar estado de mesa:', err);
+                                  addToast({
+                                    title: 'Error',
+                                    description: 'No se pudo actualizar el estado de la mesa. Intente nuevamente.',
+                                    type: 'warning',
+                                    duration: 3000,
+                                  });
+                                }
+                              }
+                              router.push(`/caja?mesaId=${mesa.id}`);
+                            }}
+                            className={`flex w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-xl px-2.5 py-1.5 text-xs font-extrabold shadow-sm transition sm:w-auto ${puedeCobrarTarjeta
+                              ? 'bg-yellow-500/90 text-slate-950 hover:bg-yellow-400 cursor-pointer'
+                              : 'bg-slate-800/80 text-slate-500 border border-slate-700/50 opacity-60 cursor-not-allowed'
+                              }`}
+                            title={
+                              !puedeCobrarTarjeta
+                                ? !tieneEntregadosMesa
+                                  ? 'Falta entregar platillos o bebidas a la mesa antes de cobrar'
+                                  : `Mesa a cargo de ${meseroNombre || 'otro mesero'}`
+                                : 'Ir a Caja para Cobrar'
+                            }
+                          >
+                            <Icon icon={puedeCobrarTarjeta ? 'solar:bill-list-bold' : 'solar:lock-keyhole-bold'} className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate min-w-0">Cobrar</span>
+                          </button>
+                        );
+                      })()}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
           )}
         </div>
       </main>
@@ -1872,11 +1868,10 @@ export default function MesasPage() {
                         }
                         router.push(`/caja?mesaId=${modalMesa.id}`);
                       }}
-                      className={`w-full py-2.5 px-4 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition ${
-                        puedeCobrarMesa
-                          ? 'bg-yellow-500 hover:bg-yellow-400 text-slate-950 shadow-yellow-500/20 cursor-pointer active:scale-98'
-                          : 'bg-slate-800/80 text-slate-500 border border-slate-700/60 cursor-not-allowed opacity-60 shadow-none'
-                      }`}
+                      className={`w-full py-2.5 px-4 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition ${puedeCobrarMesa
+                        ? 'bg-yellow-500 hover:bg-yellow-400 text-slate-950 shadow-yellow-500/20 cursor-pointer active:scale-98'
+                        : 'bg-slate-800/80 text-slate-500 border border-slate-700/60 cursor-not-allowed opacity-60 shadow-none'
+                        }`}
                       title={puedeCobrarMesa ? 'Cobrar / Liquidar Cuenta en Caja' : motivoDeshabilitado}
                     >
                       <Icon icon={puedeCobrarMesa ? 'solar:wallet-money-bold' : 'solar:lock-keyhole-bold'} className="w-4 h-4" />
@@ -2129,11 +2124,10 @@ export default function MesasPage() {
                         <button
                           type="button"
                           onClick={() => setFiltroCategoriaCambio('todos')}
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer ${
-                            filtroCategoriaCambio === 'todos'
-                              ? 'bg-cyan-600 text-white shadow-sm'
-                              : 'bg-slate-800/80 text-slate-400 hover:text-white'
-                          }`}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer ${filtroCategoriaCambio === 'todos'
+                            ? 'bg-cyan-600 text-white shadow-sm'
+                            : 'bg-slate-800/80 text-slate-400 hover:text-white'
+                            }`}
                         >
                           Todos ({menuProductos.length})
                         </button>
@@ -2142,11 +2136,10 @@ export default function MesasPage() {
                             key={cat}
                             type="button"
                             onClick={() => setFiltroCategoriaCambio(cat)}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer ${
-                              filtroCategoriaCambio === cat
-                                ? 'bg-cyan-600 text-white shadow-sm'
-                                : 'bg-slate-800/80 text-slate-400 hover:text-white'
-                            }`}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer ${filtroCategoriaCambio === cat
+                              ? 'bg-cyan-600 text-white shadow-sm'
+                              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+                              }`}
                           >
                             {cat}
                           </button>
@@ -2173,17 +2166,15 @@ export default function MesasPage() {
                           <div
                             key={prod.id}
                             onClick={() => setProductoSeleccionadoId(prod.id)}
-                            className={`p-2.5 rounded-2xl border transition cursor-pointer flex items-center justify-between gap-3 ${
-                              isSelected
-                                ? 'bg-cyan-950/60 border-cyan-500 ring-1 ring-cyan-500 text-white shadow-md'
-                                : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700 text-slate-300'
-                            }`}
+                            className={`p-2.5 rounded-2xl border transition cursor-pointer flex items-center justify-between gap-3 ${isSelected
+                              ? 'bg-cyan-950/60 border-cyan-500 ring-1 ring-cyan-500 text-white shadow-md'
+                              : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700 text-slate-300'
+                              }`}
                           >
                             <div className="min-w-0 flex items-center gap-2.5">
                               <span
-                                className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
-                                  isSelected ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-400'
-                                }`}
+                                className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${isSelected ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-400'
+                                  }`}
                               >
                                 <Icon icon={isItemBar(prod.area) ? 'solar:wineglass-triangle-bold' : 'solar:chef-hat-bold'} className="w-4 h-4" />
                               </span>
@@ -2202,9 +2193,8 @@ export default function MesasPage() {
                                 ${Number(prod.precio).toFixed(2)}
                               </span>
                               <div
-                                className={`w-5 h-5 rounded-lg border flex items-center justify-center transition ${
-                                  isSelected ? 'bg-cyan-500 border-cyan-500 text-slate-950' : 'border-slate-700'
-                                }`}
+                                className={`w-5 h-5 rounded-lg border flex items-center justify-center transition ${isSelected ? 'bg-cyan-500 border-cyan-500 text-slate-950' : 'border-slate-700'
+                                  }`}
                               >
                                 {isSelected && <Icon icon="solar:check-read-bold" className="w-3.5 h-3.5" />}
                               </div>
@@ -2270,19 +2260,18 @@ export default function MesasPage() {
                       </div>
                       <div className="text-right">
                         <span
-                          className={`text-xs font-black font-mono px-2 py-0.5 rounded-lg border ${
-                            diferencia > 0
-                              ? 'bg-amber-950/60 border-amber-500/40 text-amber-300'
-                              : diferencia < 0
+                          className={`text-xs font-black font-mono px-2 py-0.5 rounded-lg border ${diferencia > 0
+                            ? 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                            : diferencia < 0
                               ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
                               : 'bg-slate-800 border-slate-700 text-slate-300'
-                          }`}
+                            }`}
                         >
                           {diferencia > 0
                             ? `+ $${diferencia.toFixed(2)}`
                             : diferencia < 0
-                            ? `- $${Math.abs(diferencia).toFixed(2)}`
-                            : 'Mismo precio'}
+                              ? `- $${Math.abs(diferencia).toFixed(2)}`
+                              : 'Mismo precio'}
                         </span>
                       </div>
                     </div>
@@ -2303,11 +2292,10 @@ export default function MesasPage() {
                     type="button"
                     disabled={!productoSeleccionadoId || cambiandoItem}
                     onClick={handleConfirmarCambioItem}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 shadow-lg ${
-                      !productoSeleccionadoId
-                        ? 'bg-slate-800 text-slate-500 border border-slate-700/60 cursor-not-allowed shadow-none'
-                        : 'bg-linear-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white cursor-pointer shadow-cyan-950/50'
-                    }`}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 shadow-lg ${!productoSeleccionadoId
+                      ? 'bg-slate-800 text-slate-500 border border-slate-700/60 cursor-not-allowed shadow-none'
+                      : 'bg-linear-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white cursor-pointer shadow-cyan-950/50'
+                      }`}
                   >
                     {cambiandoItem ? (
                       <>
