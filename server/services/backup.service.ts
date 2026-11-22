@@ -9,6 +9,7 @@ export {
   BACKUP_FORMAT,
   BACKUP_VERSION,
   createBackupDocument,
+  validateBackup,
   summarize,
 } from './backup/document.js';
 export {
