@@ -2,7 +2,7 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import { eventBus, type DomainEvents } from '../core/events/eventBus.js';
 import { verificarTokenPayload, JwtUserPayload } from '../middleware/auth.js';
-import { SOCKET_ROOMS, PRODUCT_AREAS, ITEM_STATES, SOCKET_USER_PREFIX, SOCKET_MESSAGES } from '../constants/index.js';
+import { SOCKET_ROOMS, PRODUCT_AREAS, ITEM_STATES, ITEM_EVENT_STATES, SOCKET_USER_PREFIX, SOCKET_MESSAGES } from '../constants/index.js';
 import { buildAllowedOrigins, isOriginAllowed, corsRejectionError } from '../config/cors.js';
 import { MesasEnTiempoRealTracker } from './mesasTracker.js';
 import type { PedidoEntity, DetallePedidoEntity } from '../repositories/interfaces/IPedidosRepository.js';
@@ -204,27 +204,31 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             acknowledge?: (response: { ok: boolean; meseroNombre?: string }) => void
         ) => {
             const user = getSocketUser(socket);
-            if (!user || !data?.mesaId) {
+            const mesaId = Number(data?.mesaId);
+            if (!user || !mesaId) {
                 acknowledge?.({ ok: false });
                 return;
             }
-            acknowledge?.(mesasTracker.iniciarCaptura(user, Number(data.mesaId), socket.id));
+            acknowledge?.(mesasTracker.iniciarCaptura(user, mesaId, socket.id));
         });
 
         socket.on('mesa:terminar_captura', (data: { mesaId: number }) => {
-            if (!data?.mesaId) return;
-            mesasTracker.terminarCaptura(Number(data.mesaId), socket.id);
+            const mesaId = Number(data?.mesaId);
+            if (!mesaId) return;
+            mesasTracker.terminarCaptura(mesaId, socket.id);
         });
 
         socket.on('mesa:iniciar_atencion', (data: { mesaId: number }) => {
             const user = getSocketUser(socket);
-            if (!user || !data?.mesaId) return;
-            mesasTracker.iniciarAtencion(user, Number(data.mesaId), socket.id);
+            const mesaId = Number(data?.mesaId);
+            if (!user || !mesaId) return;
+            mesasTracker.iniciarAtencion(user, mesaId, socket.id);
         });
 
         socket.on('mesa:terminar_atencion', (data: { mesaId: number }) => {
-            if (!data?.mesaId) return;
-            mesasTracker.terminarAtencion(Number(data.mesaId), socket.id);
+            const mesaId = Number(data?.mesaId);
+            if (!mesaId) return;
+            mesasTracker.terminarAtencion(mesaId, socket.id);
         });
 
         // Unirse a sala por rol verificado en el token (nunca por payload del cliente)

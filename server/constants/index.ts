@@ -108,6 +108,15 @@ export const ITEM_STATES = {
 } as const;
 export type ItemState = (typeof ITEM_STATES)[keyof typeof ITEM_STATES];
 
+// Valores de `estado` emitidos por WebSocket cuando un ítem se elimina o se
+// cambia por otro platillo. No son estados persistidos en BD: solo existen en
+// el evento `item_estado_actualizado` para que el cliente distinga la acción.
+export const ITEM_EVENT_STATES = {
+  ELIMINADO: 'eliminado',
+  CAMBIADO: 'cambiado',
+} as const;
+export type ItemEventState = (typeof ITEM_EVENT_STATES)[keyof typeof ITEM_EVENT_STATES];
+
 // Estados de un pedido completo (espejan el ciclo del ítem + cancelación)
 export const PEDIDO_STATES = {
   PENDING: 'pendiente',

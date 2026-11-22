@@ -143,6 +143,48 @@ export const CONFIG_MESSAGES = {
 
 export const VALIDATION_MESSAGES = {
     INVALID_DATA: 'Error en la validación de los datos enviados',
+    // Números e IDs
+    CANTIDAD_NUMERICA: 'La cantidad debe ser numérica',
+    CANTIDAD_NUMERO: 'La cantidad debe ser un número',
+    CANTIDAD_ENTERA: 'La cantidad debe ser un número entero',
+    CANTIDAD_MAYOR_CERO: 'La cantidad debe ser mayor a 0',
+    CANTIDAD_MAX_100K: 'La cantidad máxima es 100,000',
+    CANTIDAD_MIN_1: 'La cantidad mínima es 1',
+    CANTIDAD_MAX_50: 'La cantidad máxima es 50',
+    MONTO_NUMERICO: 'El monto debe ser numérico',
+    MONTO_MAYOR_CERO: 'El monto debe ser mayor a 0',
+    MONTO_MAX: 'El monto máximo es 999,999.99',
+    PRECIO_NUMERICO: 'El precio debe ser numérico',
+    PRECIO_MAYOR_CERO: 'El precio debe ser mayor a 0',
+    PRECIO_MAX: 'El precio máximo es 999,999.99',
+    ID_CUENTA_NUMERICO: 'El ID de la cuenta debe ser numérico',
+    ID_CUENTA_POSITIVO: 'El ID de la cuenta debe ser positivo',
+    ID_PRODUCTO_NUMERICO: 'El ID del producto debe ser numérico',
+    ID_PRODUCTO_POSITIVO: 'El ID del producto debe ser positivo',
+    ID_MESA_NUMERICO: 'El ID de la mesa debe ser numérico',
+    ID_MESA_POSITIVO: 'El ID de la mesa debe ser positivo',
+    ID_CATEGORIA_NUMERICO: 'El ID de la categoría debe ser numérico',
+    ID_CATEGORIA_POSITIVO: 'El ID de la categoría debe ser positivo',
+    // Textos
+    CODIGO_REQUERIDO: 'El código es requerido',
+    CODIGO_MAX_50: 'El código no puede exceder 50 caracteres',
+    NOMBRE_MIN_2: 'El nombre debe tener al menos 2 caracteres',
+    NOMBRE_MAX_100: 'El nombre no puede exceder 100 caracteres',
+    NOMBRE_MAX_50: 'El nombre no puede exceder 50 caracteres',
+    DESCRIPCION_MAX_500: 'La descripción no puede exceder 500 caracteres',
+    OBSERVACIONES_MAX_500: 'Las observaciones no pueden exceder 500 caracteres',
+    MOTIVO_MAX_500: 'El motivo no puede exceder 500 caracteres',
+    REFERENCIA_MAX_100: 'La referencia no puede exceder 100 caracteres',
+    EXISTENCIA_MAX_100K: 'La existencia máxima es 100,000',
+    EXISTENCIA_MIN_MAX_100K: 'La existencia mínima no puede exceder 100,000',
+    INGREDIENTES_MAX_20: 'Máximo 20 ingredientes',
+    GUARNICIONES_MAX_10: 'Máximo 10 guarniciones',
+    // Colecciones y enums
+    UNO_DE: (campo: string, valores: string) => `${campo} debe ser: ${valores}`,
+    MIN_1_ITEM_PEDIDO: 'Debe incluir al menos un producto en la comanda',
+    MAX_100_ITEMS: 'Máximo 100 ítems por pedido',
+    MIN_1_PAGO: 'Debe registrar al menos un método de pago',
+    MAX_10_PAGOS: 'Máximo 10 métodos de pago por cuenta',
 } as const;
 
 /** Nombres de respaldo cuando el usuario asociado no tiene nombre registrado. */
