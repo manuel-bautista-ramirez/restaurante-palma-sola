@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { container } from '../core/container.js';
-import { verificarToken, autorizarRol } from '../middleware/auth.js';
+import { verificarToken, autorizarRol } from '../core/middlewares/auth.js';
 import { validate } from '../core/middlewares/validate.js';
 import { restockSchema, ajusteInventarioSchema } from '../schemas/inventario.schema.js';
 import { USER_ROLES } from '../constants/index.js';

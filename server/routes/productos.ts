@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { verificarToken, autorizarRol } from '../middleware/auth.js';
+import { verificarToken, autorizarRol } from '../core/middlewares/auth.js';
 import { validate } from '@/core/middlewares/validate';
 import { crearProductoSchema, actualizarProductoSchema, crearCategoriaSchema } from '@/schemas/productos.schema';
 import { container } from '@/core/container';

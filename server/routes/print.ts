@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { verificarToken } from '../middleware/auth';
+import { verificarToken } from '../core/middlewares/auth';
 import { container } from '@/core/container';
 
 const router = Router();

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { verificarToken, autorizarRol } from '../middleware/auth.js';
+import { verificarToken, autorizarRol } from '../core/middlewares/auth.js';
 import { container } from '@/core/container';
 import { USER_ROLES } from '../constants/index.js';
 

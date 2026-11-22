@@ -1,44 +1,46 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../errors/AppError.js';
 import { DatabaseErrorHandler } from './databaseErrorHandler.js';
-import { RESPONSE_STATUS, HTTP_STATUS } from '../../constants/index.js';
+import { RESPONSE_STATUS, HTTP_STATUS, ERROR_MESSAGES } from '../../constants/index.js';
 
 // Interfaz para manejadores de errores específicos
 export interface ErrorHandler {
-    canHandle(err: any): boolean;
-    handle(err: any, req: Request, res: Response): void;
+    canHandle(err: unknown): boolean;
+    handle(err: unknown, req: Request, res: Response): void;
 }
 
 // Manejador base para errores de aplicación
 export class AppErrorHandler implements ErrorHandler {
-    canHandle(err: any): boolean {
+    canHandle(err: unknown): boolean {
         return err instanceof AppError;
     }
 
-    handle(err: AppError, req: Request, res: Response): void {
-        res.status(err.statusCode).json({
+    handle(err: unknown, req: Request, res: Response): void {
+        const appError = err as AppError;
+        res.status(appError.statusCode).json({
             status: RESPONSE_STATUS.ERROR,
-            statusCode: err.statusCode,
-            message: err.message,
+            statusCode: appError.statusCode,
+            message: appError.message,
             ...(req.id ? { requestId: req.id } : {}),
-            ...(err.details ? { details: err.details } : {})
+            ...(appError.details ? { details: appError.details } : {})
         });
     }
 }
 
 // Manejador para errores no controlados
 export class UnknownErrorHandler implements ErrorHandler {
-    canHandle(_err: any): boolean {
+    canHandle(_err: unknown): boolean {
         return true; // Maneja cualquier error que no haya sido manejado por otros
     }
 
-    handle(err: any, req: Request, res: Response): void {
-        console.error(`❌ [${req.id || 'NO-ID'}] Error no controlado:`, err.stack || err);
+    handle(err: unknown, req: Request, res: Response): void {
+        const stack = err instanceof Error ? err.stack : String(err);
+        console.error(`❌ [${req.id || 'NO-ID'}] Error no controlado:`, stack);
 
         res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
             status: RESPONSE_STATUS.ERROR,
             statusCode: HTTP_STATUS.INTERNAL_SERVER_ERROR,
-            message: 'Error interno del servidor.',
+            message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR,
             ...(req.id ? { requestId: req.id } : {})
         });
     }
@@ -63,7 +65,7 @@ export class ErrorHandlerChain {
         this.handlers.splice(lastIndex, 0, handler);
     }
 
-    handle(err: any, req: Request, res: Response): void {
+    handle(err: unknown, req: Request, res: Response): void {
         for (const handler of this.handlers) {
             if (handler.canHandle(err)) {
                 handler.handle(err, req, res);
@@ -80,10 +82,10 @@ const errorHandlerChain = new ErrorHandlerChain([new DatabaseErrorHandler()]);
 
 export const createErrorHandler = () => {
     return (
-        err: any,
+        err: unknown,
         req: Request,
         res: Response,
-        _next: any
+        _next: NextFunction
     ) => {
         errorHandlerChain.handle(err, req, res);
     };

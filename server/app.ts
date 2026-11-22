@@ -17,7 +17,7 @@ import ventasRoutes from './routes/ventas';
 import printRoutes from './routes/print';
 import configuracionRoutes from './routes/configuracion';
 import backupRoutes from './routes/backup';
-import { verificarToken, autorizarRol } from './middleware/auth';
+import { verificarToken, autorizarRol } from './core/middlewares/auth';
 
 import { requestIdMiddleware } from './core/middlewares/requestId';
 import { createErrorHandler } from './core/middlewares/errorHandler';

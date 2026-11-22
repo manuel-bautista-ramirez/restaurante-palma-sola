@@ -1,5 +1,5 @@
 import type { Server as SocketIOServer } from 'socket.io';
-import type { JwtUserPayload } from '../middleware/auth.js';
+import type { JwtUserPayload } from '../core/middlewares/auth.js';
 
 export interface MesaEnTiempoReal {
     mesaId: number;

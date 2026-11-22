@@ -1,7 +1,7 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import { eventBus, type DomainEvents } from '../core/events/eventBus.js';
-import { verificarTokenPayload, JwtUserPayload } from '../middleware/auth.js';
+import { verificarTokenPayload, JwtUserPayload } from '../core/middlewares/auth.js';
 import { SOCKET_ROOMS, PRODUCT_AREAS, ITEM_STATES, ITEM_EVENT_STATES, SOCKET_USER_PREFIX, SOCKET_MESSAGES } from '../constants/index.js';
 import { buildAllowedOrigins, isOriginAllowed, corsRejectionError } from '../config/cors.js';
 import { MesasEnTiempoRealTracker } from './mesasTracker.js';

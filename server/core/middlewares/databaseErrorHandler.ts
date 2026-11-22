@@ -7,7 +7,16 @@ interface ErrorMapping {
     code: string;
     statusCode: number;
     message: string;
-    details?: any;
+    details?: unknown;
+}
+
+/** Extrae el código de error si el valor lanzado lo expone (drivers SQL). */
+function errorCode(err: unknown): string | undefined {
+    if (err && typeof err === 'object' && 'code' in err) {
+        const code = (err as { code: unknown }).code;
+        return typeof code === 'string' ? code : undefined;
+    }
+    return undefined;
 }
 
 // Manejador para errores de base de datos.
@@ -42,12 +51,14 @@ export class DatabaseErrorHandler implements ErrorHandler {
         }
     ];
 
-    canHandle(err: any): boolean {
-        return err.code && this.errorMappings.some(mapping => mapping.code === err.code);
+    canHandle(err: unknown): boolean {
+        const code = errorCode(err);
+        return code !== undefined && this.errorMappings.some(mapping => mapping.code === code);
     }
 
-    handle(err: any, req: Request, res: Response): void {
-        const mapping = this.errorMappings.find(m => m.code === err.code);
+    handle(err: unknown, req: Request, res: Response): void {
+        const code = errorCode(err);
+        const mapping = this.errorMappings.find(m => m.code === code);
         if (mapping) {
             res.status(mapping.statusCode).json({
                 status: RESPONSE_STATUS.ERROR,

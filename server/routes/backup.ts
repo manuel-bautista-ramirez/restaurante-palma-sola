@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import express from 'express';
-import { verificarToken, autorizarRol } from '../middleware/auth';
+import { verificarToken, autorizarRol } from '../core/middlewares/auth';
 import { USER_ROLES, BACKUP_DEFAULTS } from '../constants/index.js';
 import { getEnv } from '@/config/env';
 import { container } from '@/core/container';

@@ -97,6 +97,7 @@ export const AUTH_MESSAGES = {
     USERNAME_IN_USE: 'El nombre de usuario ya está en uso.',
     CANNOT_REMOVE_OWN_ADMIN: 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.',
     CANNOT_DELETE_OWN_ADMIN: 'No puedes eliminar tu propia cuenta de administrador.',
+    ACCESS_DENIED_ROLES: (roles: string) => `Acceso denegado. Se requiere uno de los roles: ${roles}`,
 } as const;
 
 export const SOCKET_MESSAGES = {

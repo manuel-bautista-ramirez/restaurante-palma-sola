@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { container } from '@/core/container';
-import { verificarToken, autorizarRol } from '../middleware/auth.js';
+import { verificarToken, autorizarRol } from '../core/middlewares/auth.js';
 import { USER_ROLES, AUTH_MESSAGES } from '../constants/index.js';
 
 const router = Router();
