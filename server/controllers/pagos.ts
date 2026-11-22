@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { PagosService } from '@/services/pagos.service';
+import { PAGO_MESSAGES } from '@/constants/index';
+import { requireUser } from '@/core/middlewares/requireUser';
 
 export class PagosController {
     constructor(private readonly pagosService: PagosService) {}
@@ -17,13 +19,13 @@ export class PagosController {
     procesarPagoPendiente = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { cuenta_id, pagos } = req.body;
-            const mesero_id = req.user!.id;
+            const mesero_id = requireUser(req).id;
 
             const result = await this.pagosService.procesarPagoPendiente(cuenta_id, mesero_id, pagos);
             if (result.isErr()) return next(result.error);
 
             res.json({
-                message: 'Pago procesado exitosamente. Por favor entregue el dinero a caja.',
+                message: PAGO_MESSAGES.PROCESSED_PENDING,
                 cuenta_id,
                 total: result.value.cuenta.total,
                 pagos: result.value.pagos
@@ -36,13 +38,13 @@ export class PagosController {
     confirmarPago = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { cuenta_id } = req.body;
-            const cajero_id = req.user!.id;
+            const cajero_id = requireUser(req).id;
 
             const result = await this.pagosService.confirmarPago(cuenta_id, cajero_id);
             if (result.isErr()) return next(result.error);
 
             res.json({
-                message: 'Pago confirmado exitosamente',
+                message: PAGO_MESSAGES.CONFIRMED,
                 cuenta_id,
                 total: result.value.cuenta.total
             });
@@ -54,13 +56,13 @@ export class PagosController {
     procesarPago = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const { cuenta_id, pagos } = req.body;
-            const cajero_id = req.user!.id;
+            const cajero_id = requireUser(req).id;
 
             const result = await this.pagosService.procesarPago(cuenta_id, cajero_id, pagos);
             if (result.isErr()) return next(result.error);
 
             res.json({
-                message: 'Pago procesado exitosamente',
+                message: PAGO_MESSAGES.PROCESSED,
                 cuenta_id,
                 total: result.value.cuenta.total,
                 pagos: result.value.pagos

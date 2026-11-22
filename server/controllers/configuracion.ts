@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ConfiguracionService } from '../services/configuracion.service';
+import { CONFIG_MESSAGES } from '../constants/index.js';
 import type { ConfiguracionUpdate } from '../repositories/interfaces/IConfiguracionRepository';
 
 export class ConfiguracionController {
@@ -23,7 +24,7 @@ export class ConfiguracionController {
             const result = await this.configService.update(data);
             if (result.isErr()) return next(result.error);
 
-            res.json({ message: 'Configuración actualizada exitosamente.', config: result.value });
+            res.json({ message: CONFIG_MESSAGES.UPDATED, config: result.value });
         } catch (err) {
             next(err);
         }

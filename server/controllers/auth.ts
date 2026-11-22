@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../services/auth.service';
 import { getLoginCookieConfig, getLogoutCookieConfig } from '../config/cookies.js';
-import { HTTP_STATUS, ERROR_MESSAGES, COOKIE_NAMES, USER_ROLES } from '../constants/index.js';
+import { requireUser } from '../core/middlewares/requireUser.js';
+import { HTTP_STATUS, COOKIE_NAMES, USER_ROLES, AUTH_MESSAGES } from '../constants/index.js';
 
 const ROLES_VALIDOS = Object.values(USER_ROLES);
 
@@ -13,7 +14,7 @@ export class AuthController {
             const { usuario, password } = req.body;
 
             if (!usuario || !password) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Usuario y contraseña son requeridos.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.LOGIN_REQUIRED });
             }
 
             const result = await this.authService.login(usuario, password);
@@ -23,7 +24,7 @@ export class AuthController {
             res.cookie(COOKIE_NAMES.AUTH_TOKEN, result.value.token, getLoginCookieConfig());
 
             res.json({
-                message: 'Inicio de sesión exitoso',
+                message: AUTH_MESSAGES.LOGIN_SUCCESS,
                 user: result.value.user
             });
         } catch (err) {
@@ -36,14 +37,14 @@ export class AuthController {
             const { nombre, usuario, password, rol } = req.body;
 
             if (!nombre || !usuario || !password || !rol) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Todos los campos son requeridos.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.REGISTER_REQUIRED });
             }
 
             const result = await this.authService.register({ nombre, usuario, password, rol });
             if (result.isErr()) return next(result.error);
 
             res.status(HTTP_STATUS.CREATED).json({
-                message: 'Usuario registrado exitosamente',
+                message: AUTH_MESSAGES.REGISTER_SUCCESS,
                 user: result.value
             });
         } catch (err) {
@@ -53,7 +54,8 @@ export class AuthController {
 
     getMe = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const result = await this.authService.getMe(req.user!.id);
+            const user = requireUser(req);
+            const result = await this.authService.getMe(user.id);
             if (result.isErr()) return next(result.error);
             res.json({ user: result.value });
         } catch (err) {
@@ -63,20 +65,21 @@ export class AuthController {
 
     updateMe = async (req: Request, res: Response, next: NextFunction) => {
         try {
+            const user = requireUser(req);
             const { nombre } = req.body;
 
             if (!nombre || typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 100) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Nombre inválido. Debe tener entre 2 y 100 caracteres.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.NAME_INVALID });
             }
 
-            const result = await this.authService.updateMe(req.user!.id, req.user!, nombre.trim());
+            const result = await this.authService.updateMe(user.id, user, nombre.trim());
             if (result.isErr()) return next(result.error);
 
             // Actualizar cookie con el nuevo token
             res.cookie(COOKIE_NAMES.AUTH_TOKEN, result.value.token, getLoginCookieConfig());
 
             res.json({
-                message: 'Perfil actualizado correctamente.',
+                message: AUTH_MESSAGES.PROFILE_UPDATED,
                 user: result.value.user
             });
         } catch (err) {
@@ -86,27 +89,28 @@ export class AuthController {
 
     updateMyPhoto = async (req: Request, res: Response, next: NextFunction) => {
         try {
+            const user = requireUser(req);
             const { foto_url } = req.body;
 
             if (!foto_url || typeof foto_url !== 'string' || foto_url.trim().length === 0) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'URL de foto inválida.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.PHOTO_URL_INVALID });
             }
 
             // Validar que sea un base64 válido (data:image/...)
             if (!foto_url.startsWith('data:image/')) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'La foto debe ser una imagen en formato base64.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.PHOTO_NOT_BASE64 });
             }
 
             // Validar tamaño máximo (~5MB en base64 ≈ 3.7MB de imagen; el cliente envía ~50KB)
             if (foto_url.length > 5 * 1024 * 1024) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'La imagen es muy grande. Máximo 4MB.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.PHOTO_TOO_LARGE });
             }
 
-            const result = await this.authService.updateMyPhoto(req.user!.id, foto_url.trim());
+            const result = await this.authService.updateMyPhoto(user.id, foto_url.trim());
             if (result.isErr()) return next(result.error);
 
             res.json({
-                message: 'Foto de perfil actualizada correctamente.',
+                message: AUTH_MESSAGES.PHOTO_UPDATED,
                 user: result.value
             });
         } catch (err) {
@@ -120,7 +124,7 @@ export class AuthController {
             res.clearCookie(COOKIE_NAMES.AUTH_TOKEN, getLogoutCookieConfig());
 
             // Para implementación futura: registrar logout en logs de auditoría
-            res.json({ message: 'Sesión cerrada exitosamente.' });
+            res.json({ message: AUTH_MESSAGES.LOGOUT_SUCCESS });
         } catch (err) {
             next(err);
         }
@@ -130,12 +134,13 @@ export class AuthController {
     // en cada respuesta de usuario). Acceso: el propio usuario o un administrador.
     getUserPhoto = async (req: Request, res: Response, next: NextFunction) => {
         try {
+            const user = requireUser(req);
             const id = Number(req.params.id);
             if (!Number.isInteger(id)) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'ID de usuario inválido.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.INVALID_USER_ID });
             }
-            if (req.user!.id !== id && req.user!.rol !== USER_ROLES.ADMIN) {
-                return res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'No autorizado.' });
+            if (user.id !== id && user.rol !== USER_ROLES.ADMIN) {
+                return res.status(HTTP_STATUS.FORBIDDEN).json({ error: AUTH_MESSAGES.UNAUTHORIZED_SIMPLE });
             }
 
             const result = await this.authService.getUserPhotoById(id);
@@ -143,12 +148,12 @@ export class AuthController {
 
             const fotoUrl = result.value;
             if (!fotoUrl || typeof fotoUrl !== 'string') {
-                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'El usuario no tiene foto de perfil.' });
+                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: AUTH_MESSAGES.USER_NO_PHOTO });
             }
 
             const match = fotoUrl.match(/^data:([^;,]+);base64,(.+)$/s);
             if (!match) {
-                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Formato de foto no válido.' });
+                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: AUTH_MESSAGES.PHOTO_FORMAT_INVALID });
             }
 
             const [, mime, base64] = match;
@@ -182,7 +187,7 @@ export class AuthController {
                 typeof activo !== 'boolean' ||
                 (password !== undefined && password !== '' && (typeof password !== 'string' || password.length < 8 || password.length > 128))
             ) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Datos de usuario inválidos.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.INVALID_USER_DATA });
             }
 
             const result = await this.authService.updateUser(
@@ -192,7 +197,7 @@ export class AuthController {
             );
             if (result.isErr()) return next(result.error);
 
-            res.json({ message: 'Usuario actualizado correctamente.' });
+            res.json({ message: AUTH_MESSAGES.USER_UPDATED });
         } catch (err) {
             next(err);
         }
@@ -203,7 +208,7 @@ export class AuthController {
             const id = Number(req.params.id);
 
             if (!Number.isInteger(id)) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'ID de usuario inválido.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.INVALID_USER_ID });
             }
 
             const result = await this.authService.deleteUser(id, req.user?.id);
@@ -211,12 +216,12 @@ export class AuthController {
 
             if (result.value.softDeleted) {
                 return res.json({
-                    message: 'El usuario cuenta con registros históricos asociados (pedidos o ventas). Ha sido desactivado del sistema en lugar de eliminarse por completo para preservar el historial.',
+                    message: AUTH_MESSAGES.USER_SOFT_DELETED,
                     softDeleted: true
                 });
             }
 
-            res.json({ message: 'Usuario eliminado correctamente.', softDeleted: false });
+            res.json({ message: AUTH_MESSAGES.USER_DELETED, softDeleted: false });
         } catch (err) {
             next(err);
         }

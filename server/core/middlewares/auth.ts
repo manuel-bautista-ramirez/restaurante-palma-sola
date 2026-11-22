@@ -3,6 +3,8 @@ import { container } from '../container.js';
 import { verifyAuthToken, AuthTokenPayload } from '../../config/jwt.js';
 import { HTTP_STATUS, ERROR_MESSAGES, USER_ROLES, COOKIE_NAMES, AUTH_MESSAGES } from '../../constants/index.js';
 
+export { requireUser } from './requireUser.js';
+
 const authRepository = container.authRepository;
 const ROLES_VALIDOS: readonly string[] = Object.values(USER_ROLES);
 

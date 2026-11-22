@@ -1,4 +1,6 @@
-export type PeriodoReporte = 'dia' | 'semana' | 'quincena' | 'mes';
+import type { ReportePeriodo } from '@/constants/index';
+
+export type PeriodoReporte = ReportePeriodo;
 
 /** Desglose de ventas por método de pago (una fila de agregado). */
 export interface VentasMetodoTotales {

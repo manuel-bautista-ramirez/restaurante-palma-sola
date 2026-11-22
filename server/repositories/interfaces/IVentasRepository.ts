@@ -1,3 +1,5 @@
+import type { VentaPeriodo } from '@/constants/index';
+
 export interface VentaItemEntity {
     id: number;
     pedido_id: number;
@@ -46,7 +48,7 @@ export interface VentaEntity {
 }
 
 export interface FiltrosVentas {
-    periodo?: 'hoy' | 'ayer' | 'semana' | 'mes' | 'todos' | 'custom';
+    periodo?: VentaPeriodo;
     fechaInicio?: string;
     fechaFin?: string;
     mesaId?: number;

@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { MesasService } from '@/services/mesas.service';
-import { HTTP_STATUS } from '../constants/index.js';
+import { HTTP_STATUS, MESA_MESSAGES } from '../constants/index.js';
 
 export class MesasController {
     constructor(private readonly mesasService: MesasService) {}
@@ -31,7 +31,7 @@ export class MesasController {
             const result = await this.mesasService.create(Number(numero), 4, zona);
             if (result.isErr()) return next(result.error);
             res.status(HTTP_STATUS.CREATED).json({
-                message: 'Mesa creada exitosamente',
+                message: MESA_MESSAGES.CREATED,
                 mesa: result.value
             });
         } catch (err) {
@@ -44,7 +44,7 @@ export class MesasController {
             const { numero, zona } = req.body;
             const result = await this.mesasService.update(Number(req.params.id), numero ? Number(numero) : undefined, undefined, zona);
             if (result.isErr()) return next(result.error);
-            res.json({ message: 'Mesa actualizada exitosamente' });
+            res.json({ message: MESA_MESSAGES.UPDATED });
         } catch (err) {
             next(err);
         }
@@ -55,7 +55,7 @@ export class MesasController {
             const { estado } = req.body;
             const result = await this.mesasService.updateEstado(Number(req.params.id), estado);
             if (result.isErr()) return next(result.error);
-            res.json({ message: 'Estado de mesa actualizado', ...result.value });
+            res.json({ message: MESA_MESSAGES.STATE_UPDATED, ...result.value });
         } catch (err) {
             next(err);
         }

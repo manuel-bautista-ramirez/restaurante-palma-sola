@@ -44,6 +44,7 @@ export const ERROR_MESSAGES = {
   FORBIDDEN: 'Acceso denegado.',
   NOT_FOUND: 'Recurso no encontrado.',
   CONFLICT: 'Conflicto con el estado actual del recurso.',
+  VALIDATION_ERROR: 'Error de validación de datos',
   
   // Mensajes específicos de base de datos
   DUPLICATE_ENTRY: 'El registro ya existe o viola una restricción de unicidad.',
@@ -63,6 +64,10 @@ export const ERROR_MESSAGES = {
 
 export const COOKIE_NAMES = {
   AUTH_TOKEN: 'token',
+} as const;
+
+export const IDEMPOTENCY_MESSAGES = {
+  IN_FLIGHT: 'Una operación idéntica con esta clave de idempotencia aún está en proceso.',
 } as const;
 
 export const USER_ROLES = {
@@ -143,6 +148,14 @@ export const PAYMENT_METHODS = {
   TRANSFER: 'transferencia',
 } as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[keyof typeof PAYMENT_METHODS];
+
+// Periodos válidos para consultar ventas
+export const VENTA_PERIODOS = ['hoy', 'ayer', 'semana', 'mes', 'todos', 'custom'] as const;
+export type VentaPeriodo = (typeof VENTA_PERIODOS)[number];
+
+// Periodos válidos para reportes agregados
+export const REPORTE_PERIODOS = ['dia', 'semana', 'quincena', 'mes'] as const;
+export type ReportePeriodo = (typeof REPORTE_PERIODOS)[number];
 
 // Categorías de insumos de almacén
 export const ALMACEN_CATEGORIAS = {

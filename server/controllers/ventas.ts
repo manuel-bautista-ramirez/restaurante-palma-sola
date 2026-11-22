@@ -1,7 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import { VentasService } from '@/services/ventas.service';
 import { FiltrosVentas } from '@/repositories/interfaces/IVentasRepository';
-import { USER_ROLES } from '../constants/index.js';
+import { USER_ROLES, VENTA_PERIODOS, type VentaPeriodo } from '../constants/index.js';
+
+const PERIODOS_SET: ReadonlySet<string> = new Set(VENTA_PERIODOS);
+
+/** Convierte el query param a VentaPeriodo válido o undefined si no es reconocido. */
+function toVentaPeriodo(value: unknown): VentaPeriodo | undefined {
+    return typeof value === 'string' && PERIODOS_SET.has(value) ? value as VentaPeriodo : undefined;
+}
 
 export class VentasController {
     constructor(private readonly ventasService: VentasService) {}
@@ -9,7 +16,7 @@ export class VentasController {
     getVentas = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const filtros: FiltrosVentas = {
-                periodo: (req.query.periodo as any) || undefined,
+                periodo: toVentaPeriodo(req.query.periodo),
                 fechaInicio: (req.query.fechaInicio as string) || undefined,
                 fechaFin: (req.query.fechaFin as string) || undefined,
                 mesaId: req.query.mesaId ? Number(req.query.mesaId) : undefined,

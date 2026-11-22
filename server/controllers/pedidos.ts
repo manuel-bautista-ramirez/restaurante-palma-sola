@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { PedidosService } from '@/services/pedidos.service';
-import { HTTP_STATUS } from '../constants/index.js';
+import { HTTP_STATUS, PEDIDO_MESSAGES } from '../constants/index.js';
 
 export class PedidosController {
     constructor(private readonly pedidosService: PedidosService) {}
@@ -37,7 +37,7 @@ export class PedidosController {
 
             const result = await this.pedidosService.create(mesa_id, mesero_id, items);
             if (result.isErr()) return next(result.error);
-            res.status(HTTP_STATUS.CREATED).json({ message: 'Pedido creado exitosamente', pedido: result.value });
+            res.status(HTTP_STATUS.CREATED).json({ message: PEDIDO_MESSAGES.CREATED, pedido: result.value });
         } catch (err) {
             next(err);
         }
@@ -51,7 +51,7 @@ export class PedidosController {
 
             const result = await this.pedidosService.updateItemEstado(pedidoId, itemId, estado);
             if (result.isErr()) return next(result.error);
-            res.json({ message: 'Estado de ítem actualizado correctamente.', ...result.value });
+            res.json({ message: PEDIDO_MESSAGES.ITEM_STATE_UPDATED, ...result.value });
         } catch (err) {
             next(err);
         }
@@ -64,7 +64,7 @@ export class PedidosController {
 
             const result = await this.pedidosService.marcarEntregado(pedidoId, itemId);
             if (result.isErr()) return next(result.error);
-            res.json({ message: 'Ítem marcado como entregado.', ...result.value });
+            res.json({ message: PEDIDO_MESSAGES.ITEM_DELIVERED, ...result.value });
         } catch (err) {
             next(err);
         }

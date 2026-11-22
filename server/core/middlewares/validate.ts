@@ -18,9 +18,11 @@ const PART_GETTERS: Record<RequestPart, (req: Request) => unknown> = {
 };
 
 const PART_SETTERS: Record<RequestPart, (req: Request, value: unknown) => void> = {
+    // Object.assign evita casts: Express tipa query/params con formas restringidas
+    // pero el valor validado por Zod puede tener otra forma (números, objetos).
     body: (req, value) => { req.body = value; },
-    query: (req, value) => { (req as any).query = value; },
-    params: (req, value) => { (req as any).params = value; },
+    query: (req, value) => { Object.assign(req, { query: value }); },
+    params: (req, value) => { Object.assign(req, { params: value }); },
 };
 
 const REQUEST_PARTS = Object.keys(PART_GETTERS) as RequestPart[];

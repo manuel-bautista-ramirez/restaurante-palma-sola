@@ -5,8 +5,12 @@ import { HTTP_STATUS, ERROR_CODES, PRODUCTO_MESSAGES } from '../constants/index.
 
 // Respuesta de dominio: duplicado de código único.
 // El resto de errores inesperados los maneja la cadena centralizada (next(err)).
-const esDuplicado = (err: any) =>
-    err?.code === ERROR_CODES.ER_DUP_ENTRY || err?.message?.includes('UNIQUE constraint failed');
+const esDuplicado = (err: unknown): boolean => {
+    if (!err || typeof err !== 'object') return false;
+    const e = err as { code?: unknown; message?: unknown };
+    return e.code === ERROR_CODES.ER_DUP_ENTRY ||
+        (typeof e.message === 'string' && e.message.includes('UNIQUE constraint failed'));
+};
 
 export class ProductosController {
     constructor(private readonly productosService: ProductosService) {}
@@ -17,7 +21,7 @@ export class ProductosController {
     }
 
     /** Traduce violaciones de unicidad a 409; el resto va a la cadena centralizada. */
-    private handleDuplicado(err: any, res: Response, next: NextFunction, mensaje: string) {
+    private handleDuplicado(err: unknown, res: Response, next: NextFunction, mensaje: string) {
         if (esDuplicado(err)) {
             return res.status(HTTP_STATUS.CONFLICT).json({ error: mensaje });
         }
@@ -65,10 +69,10 @@ export class ProductosController {
             eventBus.emitEvent('producto:actualizado', { producto: nuevoProducto.value });
 
             res.status(HTTP_STATUS.CREATED).json({
-                message: 'Producto creado exitosamente',
+                message: PRODUCTO_MESSAGES.CREATED,
                 producto: nuevoProducto.value
             });
-        } catch (err: any) {
+        } catch (err) {
             return this.handleDuplicado(err, res, next, PRODUCTO_MESSAGES.DUPLICATE_CODE);
         }
     };
@@ -86,8 +90,8 @@ export class ProductosController {
             // Emitir evento WebSocket para notificar cambios en tiempo real
             eventBus.emitEvent('producto:actualizado', { producto: producto.value });
 
-            res.json({ message: 'Producto actualizado exitosamente.', producto: producto.value });
-        } catch (err: any) {
+            res.json({ message: PRODUCTO_MESSAGES.UPDATED, producto: producto.value });
+        } catch (err) {
             return this.handleDuplicado(err, res, next, PRODUCTO_MESSAGES.DUPLICATE_CODE_OTHER);
         }
     };
@@ -125,8 +129,8 @@ export class ProductosController {
             }
             const result = await this.productosService.createCategoria(nombre, descripcion);
             if (result.isErr()) return next(result.error);
-            res.status(HTTP_STATUS.CREATED).json({ message: 'Categoría creada exitosamente.', categoria: result.value });
-        } catch (err: any) {
+            res.status(HTTP_STATUS.CREATED).json({ message: PRODUCTO_MESSAGES.CATEGORY_CREATED, categoria: result.value });
+        } catch (err) {
             return this.handleDuplicado(err, res, next, PRODUCTO_MESSAGES.DUPLICATE_CATEGORY);
         }
     };

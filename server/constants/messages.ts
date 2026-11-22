@@ -32,6 +32,9 @@ export const PEDIDO_MESSAGES = {
     ITEM_DELETED: (nombre: string | undefined) => `"${nombre}" eliminado del pedido.`,
     ITEM_CHANGED: (nombre: string | undefined) => `Platillo cambiado exitosamente por "${nombre}".`,
     CANCELLED_SUCCESS: (id: number) => `Pedido #${id} cancelado exitosamente.`,
+    CREATED: 'Pedido creado exitosamente',
+    ITEM_STATE_UPDATED: 'Estado de ítem actualizado correctamente.',
+    ITEM_DELIVERED: 'Ítem marcado como entregado.',
 } as const;
 
 export const PRODUCTO_MESSAGES = {
@@ -46,6 +49,9 @@ export const PRODUCTO_MESSAGES = {
     CATEGORIA_NAME_REQUIRED: 'El nombre de la categoría es obligatorio.',
     DUPLICATE_CATEGORY: 'Ya existe una categoría con ese nombre.',
     DELETE_OK: 'Producto eliminado correctamente.',
+    CREATED: 'Producto creado exitosamente',
+    UPDATED: 'Producto actualizado exitosamente.',
+    CATEGORY_CREATED: 'Categoría creada exitosamente.',
 } as const;
 
 export const INVENTARIO_MESSAGES = {
@@ -75,6 +81,9 @@ export const MESA_MESSAGES = {
     CANNOT_RESERVE_FOS: 'No se puede reservar una mesa fuera de servicio. Primero actívela.',
     STATE_UPDATE_FAILED: 'No se pudo actualizar el estado de la mesa.',
     ONLY_DELETE_WHEN_AVAILABLE: 'Solo se pueden eliminar mesas que estén en estado "disponible".',
+    CREATED: 'Mesa creada exitosamente',
+    UPDATED: 'Mesa actualizada exitosamente',
+    STATE_UPDATED: 'Estado de mesa actualizado',
 } as const;
 
 export const PAGO_MESSAGES = {
@@ -89,6 +98,9 @@ export const PAGO_MESSAGES = {
         `El monto total abonado ($${suma.toFixed(2)}) no cubre el saldo de la cuenta ($${total.toFixed(2)}).`,
     OVERPAY: (suma: number, total: number) =>
         `El monto total abonado ($${suma.toFixed(2)}) excede el total de la cuenta ($${total.toFixed(2)}). Ajuste los montos divididos.`,
+    PROCESSED_PENDING: 'Pago procesado exitosamente. Por favor entregue el dinero a caja.',
+    CONFIRMED: 'Pago confirmado exitosamente',
+    PROCESSED: 'Pago procesado exitosamente',
 } as const;
 
 export const AUTH_MESSAGES = {
@@ -98,6 +110,27 @@ export const AUTH_MESSAGES = {
     CANNOT_REMOVE_OWN_ADMIN: 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.',
     CANNOT_DELETE_OWN_ADMIN: 'No puedes eliminar tu propia cuenta de administrador.',
     ACCESS_DENIED_ROLES: (roles: string) => `Acceso denegado. Se requiere uno de los roles: ${roles}`,
+    // Validaciones de entrada (BAD_REQUEST)
+    LOGIN_REQUIRED: 'Usuario y contraseña son requeridos.',
+    REGISTER_REQUIRED: 'Todos los campos son requeridos.',
+    NAME_INVALID: 'Nombre inválido. Debe tener entre 2 y 100 caracteres.',
+    PHOTO_URL_INVALID: 'URL de foto inválida.',
+    PHOTO_NOT_BASE64: 'La foto debe ser una imagen en formato base64.',
+    PHOTO_TOO_LARGE: 'La imagen es muy grande. Máximo 4MB.',
+    INVALID_USER_ID: 'ID de usuario inválido.',
+    UNAUTHORIZED_SIMPLE: 'No autorizado.',
+    USER_NO_PHOTO: 'El usuario no tiene foto de perfil.',
+    PHOTO_FORMAT_INVALID: 'Formato de foto no válido.',
+    INVALID_USER_DATA: 'Datos de usuario inválidos.',
+    // Respuestas de éxito
+    LOGIN_SUCCESS: 'Inicio de sesión exitoso',
+    REGISTER_SUCCESS: 'Usuario registrado exitosamente',
+    PROFILE_UPDATED: 'Perfil actualizado correctamente.',
+    PHOTO_UPDATED: 'Foto de perfil actualizada correctamente.',
+    LOGOUT_SUCCESS: 'Sesión cerrada exitosamente.',
+    USER_UPDATED: 'Usuario actualizado correctamente.',
+    USER_SOFT_DELETED: 'El usuario cuenta con registros históricos asociados (pedidos o ventas). Ha sido desactivado del sistema en lugar de eliminarse por completo para preservar el historial.',
+    USER_DELETED: 'Usuario eliminado correctamente.',
 } as const;
 
 export const SOCKET_MESSAGES = {
@@ -148,6 +181,7 @@ export const CUENTA_MESSAGES = {
 
 export const CONFIG_MESSAGES = {
     UPDATE_FAILED: 'No se pudo actualizar la configuración.',
+    UPDATED: 'Configuración actualizada exitosamente.',
     JWT_SECRET_MISSING: '[Auth] JWT_SECRET no está definido en las variables de entorno. El servidor no puede arrancar sin él.',
 } as const;
 

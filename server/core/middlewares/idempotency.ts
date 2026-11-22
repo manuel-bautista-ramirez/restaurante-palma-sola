@@ -1,10 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
-import { HTTP_STATUS, RESPONSE_STATUS } from '../../constants/index.js';
+import { HTTP_STATUS, RESPONSE_STATUS, IDEMPOTENCY_MESSAGES } from '../../constants/index.js';
 
 interface IdempotencyRecord {
     status: 'in-flight' | 'completed';
     statusCode?: number;
-    body?: any;
+    body?: unknown;
     createdAt: number;
 }
 
@@ -35,7 +35,7 @@ class IdempotencyStore {
         });
     }
 
-    setCompleted(key: string, statusCode: number, body: any): void {
+    setCompleted(key: string, statusCode: number, body: unknown): void {
         this.store.set(key, {
             status: 'completed',
             statusCode,
@@ -74,7 +74,7 @@ export const idempotency = (store: IdempotencyStore = defaultIdempotencyStore) =
             return res.status(HTTP_STATUS.CONFLICT).json({
                 status: RESPONSE_STATUS.ERROR,
                 statusCode: HTTP_STATUS.CONFLICT,
-                message: 'Una operación idéntica con esta clave de idempotencia aún está en proceso.'
+                message: IDEMPOTENCY_MESSAGES.IN_FLIGHT
             });
         }
 
@@ -88,7 +88,7 @@ export const idempotency = (store: IdempotencyStore = defaultIdempotencyStore) =
 
         // Interceptar la respuesta para cachearla cuando termine
         const originalJson = res.json.bind(res);
-        res.json = ((body: any) => {
+        res.json = ((body: unknown) => {
             // Solo cachear respuestas controladas (2xx-4xx); el resto libera la clave
             if (res.statusCode >= 200 && res.statusCode < 500) {
                 store.setCompleted(key, res.statusCode, body);
@@ -96,7 +96,7 @@ export const idempotency = (store: IdempotencyStore = defaultIdempotencyStore) =
                 store.delete(key);
             }
             return originalJson(body);
-        }) as any;
+        }) as typeof res.json;
 
         next();
     };
