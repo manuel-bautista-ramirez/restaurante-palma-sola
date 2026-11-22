@@ -46,7 +46,11 @@ class SocketService {
         autoConnect: true,
         reconnection: true,
         reconnectionAttempts: Infinity,
+        // Backoff exponencial: 1s → hasta 30s entre reintentos.
+        // Evita que pestañas con sesión inválida inunden la consola y el servidor.
         reconnectionDelay: 1000,
+        reconnectionDelayMax: 30000,
+        randomizationFactor: 0.5,
       });
 
       this.socket.on('connect', () => {

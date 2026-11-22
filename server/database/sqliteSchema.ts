@@ -1,5 +1,35 @@
 import Database from 'better-sqlite3';
 
+type SqliteDb = Database.Database;
+type ColumnDef = [column: string, definition: string];
+
+const getTableSql = (db: SqliteDb, table: string): string | undefined => {
+    const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?").get(table) as { sql?: string } | undefined;
+    return row?.sql;
+};
+
+const addColumnIfMissing = (db: SqliteDb, table: string, [column, definition]: ColumnDef): void => {
+    try {
+        db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    } catch (err: any) {
+        if (!String(err?.message).includes('duplicate column')) {
+            console.error(`Error al agregar columna ${column} a ${table}:`, err?.message ?? err);
+        }
+    }
+};
+
+const ensureColumns = (db: SqliteDb, table: string, columns: ColumnDef[], logLabel: string): void => {
+    const sql = getTableSql(db, table);
+    if (!sql) return;
+    const missing = columns.filter(([col]) => !sql.includes(col));
+    if (missing.length === 0) return;
+    console.log(`🔄 Agregando columnas a ${logLabel}: ${missing.map(([c]) => c).join(', ')}...`);
+    for (const col of missing) {
+        addColumnIfMissing(db, table, col);
+    }
+    console.log('✅ Columnas agregadas exitosamente.');
+};
+
 export const initSqliteSchema = (db: Database.Database): void => {
     // Habilitar claves foráneas y WAL mode para concurrencia y velocidad
     db.pragma('foreign_keys = ON');
@@ -253,23 +283,11 @@ export const initSqliteSchema = (db: Database.Database): void => {
     }
 
     // Migración: agregar columnas de timestamps si no existen
-    try {
-        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='detalle_pedido'").get() as { sql?: string } | undefined;
-        if (tableInfo?.sql && !tableInfo.sql.includes('fecha_inicio_preparacion')) {
-            console.log('🔄 Agregando columnas de timestamps a detalle_pedido...');
-            db.exec(`
-                ALTER TABLE detalle_pedido ADD COLUMN fecha_inicio_preparacion DATETIME;
-                ALTER TABLE detalle_pedido ADD COLUMN fecha_servido DATETIME;
-                ALTER TABLE detalle_pedido ADD COLUMN fecha_listo DATETIME;
-            `);
-            console.log('✅ Columnas de timestamps agregadas exitosamente.');
-        }
-    } catch (tsErr: any) {
-        // Las columnas ya existen, ignorar
-        if (!tsErr.message.includes('duplicate column')) {
-            console.error('Error al agregar timestamps:', tsErr.message);
-        }
-    }
+    ensureColumns(db, 'detalle_pedido', [
+        ['fecha_inicio_preparacion', 'DATETIME'],
+        ['fecha_servido', 'DATETIME'],
+        ['fecha_listo', 'DATETIME'],
+    ], 'detalle_pedido');
 
     // Migración: agregar estado 'pendiente_confirmacion' y columnas mesero_id, cajero_id a cuentas
     try {
@@ -311,27 +329,11 @@ export const initSqliteSchema = (db: Database.Database): void => {
                 console.log('✅ Migración de cuentas completada exitosamente.');
             } else {
                 // Solo agregar columnas si no existen
-                try {
-                    db.exec("ALTER TABLE cuentas ADD COLUMN mesero_id INTEGER");
-                } catch (e: any) {
-                    if (!e.message.includes('duplicate column')) {
-                        console.error('Error al agregar mesero_id:', e.message);
-                    }
-                }
-                try {
-                    db.exec("ALTER TABLE cuentas ADD COLUMN cajero_id INTEGER");
-                } catch (e: any) {
-                    if (!e.message.includes('duplicate column')) {
-                        console.error('Error al agregar cajero_id:', e.message);
-                    }
-                }
-                try {
-                    db.exec("ALTER TABLE cuentas ADD COLUMN pedido_ids TEXT");
-                } catch (e: any) {
-                    if (!e.message.includes('duplicate column')) {
-                        console.error('Error al agregar pedido_ids:', e.message);
-                    }
-                }
+                ensureColumns(db, 'cuentas', [
+                    ['mesero_id', 'INTEGER'],
+                    ['cajero_id', 'INTEGER'],
+                    ['pedido_ids', 'TEXT'],
+                ], 'cuentas');
             }
         }
     } catch (cuentasErr: any) {
@@ -378,54 +380,21 @@ export const initSqliteSchema = (db: Database.Database): void => {
     }
 
     // Migración: agregar columna 'eliminado' a productos para soft delete
+    ensureColumns(db, 'productos', [['eliminado', 'INTEGER DEFAULT 0']], 'productos');
     try {
-        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='productos'").get() as { sql?: string } | undefined;
-        if (tableInfo?.sql && !tableInfo.sql.includes('eliminado')) {
-            console.log('🔄 Agregando columna eliminado a productos para soft delete...');
-            db.exec("ALTER TABLE productos ADD COLUMN eliminado INTEGER DEFAULT 0");
-            console.log('✅ Columna eliminado agregada exitosamente.');
-        }
         db.exec("CREATE INDEX IF NOT EXISTS idx_productos_eliminado ON productos(eliminado)");
     } catch (prodErr: any) {
-        if (!prodErr.message.includes('duplicate column')) {
-            console.error('Error al agregar columna eliminado:', prodErr.message);
-        }
+        console.error('Error al crear índice idx_productos_eliminado:', prodErr?.message ?? prodErr);
     }
 
     // Migración: agregar columna foto_url a usuarios
-    try {
-        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='usuarios'").get() as { sql?: string } | undefined;
-        if (tableInfo?.sql && !tableInfo.sql.includes('foto_url')) {
-            console.log('🔄 Agregando columna foto_url a usuarios...');
-            db.exec("ALTER TABLE usuarios ADD COLUMN foto_url TEXT");
-            console.log('✅ Columna foto_url agregada exitosamente.');
-        }
-    } catch (fotoErr: any) {
-        if (!fotoErr.message.includes('duplicate column')) {
-            console.error('Error al agregar columna foto_url:', fotoErr.message);
-        }
-    }
+    ensureColumns(db, 'usuarios', [['foto_url', 'TEXT']], 'usuarios');
 
     // Migración: asegurar que mesas tenga zona y cliente_reserva
-    try {
-        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='mesas'").get() as { sql?: string } | undefined;
-        if (tableInfo?.sql) {
-            if (!tableInfo.sql.includes('zona')) {
-                console.log('🔄 Agregando columna zona a mesas...');
-                db.exec("ALTER TABLE mesas ADD COLUMN zona TEXT");
-                console.log('✅ Columna zona agregada exitosamente.');
-            }
-            if (!tableInfo.sql.includes('cliente_reserva')) {
-                console.log('🔄 Agregando columna cliente_reserva a mesas...');
-                db.exec("ALTER TABLE mesas ADD COLUMN cliente_reserva TEXT");
-                console.log('✅ Columna cliente_reserva agregada exitosamente.');
-            }
-        }
-    } catch (mesasColsErr: any) {
-        if (!mesasColsErr.message.includes('duplicate column')) {
-            console.error('Error al agregar columnas zona/cliente_reserva a mesas:', mesasColsErr.message);
-        }
-    }
+    ensureColumns(db, 'mesas', [
+        ['zona', 'TEXT'],
+        ['cliente_reserva', 'TEXT'],
+    ], 'mesas');
 
     // Migración: agregar estado 'fuera_de_servicio' a mesas
     try {
@@ -473,58 +442,14 @@ export const initSqliteSchema = (db: Database.Database): void => {
     }
 
     // Migración: agregar columna controla_inventario a productos
-    try {
-        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='productos'").get() as { sql?: string } | undefined;
-        if (tableInfo?.sql && !tableInfo.sql.includes('controla_inventario')) {
-            console.log('🔄 Agregando columna controla_inventario a productos...');
-            db.exec("ALTER TABLE productos ADD COLUMN controla_inventario INTEGER DEFAULT 0");
-            console.log('✅ Columna controla_inventario agregada exitosamente.');
-        }
-    } catch (prodErr: any) {
-        if (!prodErr.message.includes('duplicate column')) {
-            console.error('Error al agregar controla_inventario:', prodErr.message);
-        }
-    }
+    ensureColumns(db, 'productos', [['controla_inventario', 'INTEGER DEFAULT 0']], 'productos');
 
     // Migración: agregar columnas ingredientes, guarniciones y modificadores a productos
-    try {
-        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='productos'").get() as { sql?: string } | undefined;
-        if (tableInfo?.sql) {
-            if (!tableInfo.sql.includes('ingredientes')) {
-                console.log('🔄 Agregando columna ingredientes a productos...');
-                db.exec("ALTER TABLE productos ADD COLUMN ingredientes TEXT DEFAULT '[]'");
-                console.log('✅ Columna ingredientes agregada exitosamente.');
-            }
-            if (!tableInfo.sql.includes('guarniciones')) {
-                console.log('🔄 Agregando columna guarniciones a productos...');
-                db.exec("ALTER TABLE productos ADD COLUMN guarniciones TEXT DEFAULT '[]'");
-                console.log('✅ Columna guarniciones agregada exitosamente.');
-            }
-            if (!tableInfo.sql.includes('modificadores')) {
-                console.log('🔄 Agregando columna modificadores a productos...');
-                db.exec("ALTER TABLE productos ADD COLUMN modificadores TEXT DEFAULT '{}'");
-                console.log('✅ Columna modificadores agregada exitosamente.');
-            }
-        }
-    } catch (colsErr: any) {
-        if (!colsErr.message.includes('duplicate column')) {
-            console.error('Error al agregar columnas de personalización a productos:', colsErr.message);
-        }
-    }
-
-    // Migración: agregar columna zona a mesas
-    try {
-        const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='mesas'").get() as { sql?: string } | undefined;
-        if (tableInfo?.sql && !tableInfo.sql.includes('zona')) {
-            console.log('🔄 Agregando columna zona a mesas...');
-            db.exec("ALTER TABLE mesas ADD COLUMN zona TEXT");
-            console.log('✅ Columna zona agregada exitosamente.');
-        }
-    } catch (mesasErr: any) {
-        if (!mesasErr.message.includes('duplicate column')) {
-            console.error('Error al agregar columna zona a mesas:', mesasErr.message);
-        }
-    }
+    ensureColumns(db, 'productos', [
+        ['ingredientes', "TEXT DEFAULT '[]'"],
+        ['guarniciones', "TEXT DEFAULT '[]'"],
+        ['modificadores', "TEXT DEFAULT '{}'"],
+    ], 'productos');
 
     // Inicializar insumos_almacen con productos fríos y al tiempo si está vacía
     try {

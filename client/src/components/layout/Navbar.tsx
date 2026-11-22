@@ -81,8 +81,8 @@ export default function Navbar() {
     // Verificar conexión al montar
     checkConnection();
 
-    // Verificar conexión cada 5 segundos
-    const interval = setInterval(checkConnection, 5000);
+    // Verificar conexión cada 15 segundos
+    const interval = setInterval(checkConnection, 15000);
 
     return () => clearInterval(interval);
   }, []);

@@ -7,6 +7,21 @@ import type {
 } from './interfaces/ICuentaRepository.js';
 import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, ITEM_STATES } from '../constants/index.js';
 
+interface PedidoActivoRow {
+    pedido_id: number;
+    mesa_id: number;
+    mesero_id: number;
+}
+
+interface CuentaExistenteRow {
+    id: number;
+    estado?: string;
+    descuento?: number;
+    pedido_ids?: string | null;
+    pedido_id?: number | null;
+    mesero_id?: number | null;
+}
+
 /**
  * Repositorio portable de cuentas.
  * SQL compatible con ambos motores: `?`, IN (?) con arrays (expandido
@@ -14,101 +29,7 @@ import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, ITEM_STATES } from '../const
  */
 export class CuentasRepository implements ICuentaRepository {
     async findAll(): Promise<CuentaEntity[]> {
-        try {
-            // Sincronizar automáticamente cualquier pedido activo para que siempre tenga cuenta disponible
-            const pedidosActivos = await db.query<any[]>(`
-                SELECT p.id AS pedido_id, p.mesa_id, p.mesero_id
-                FROM pedidos p
-                JOIN mesas m ON p.mesa_id = m.id
-                WHERE p.estado != '${PEDIDO_STATES.CANCELLED}' AND m.estado != '${MESA_STATES.AVAILABLE}'
-                ORDER BY p.fecha_creacion ASC, p.id ASC
-            `);
-
-            for (const ped of (pedidosActivos || [])) {
-                const itemSumRows = await db.query<any[]>(
-                    'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
-                    [ped.pedido_id]
-                );
-                const subtotal = Number(itemSumRows[0]?.subtotal || 0);
-
-                // Primero verificar si el pedido ya está en alguna cuenta
-                const pedidoEnCuenta = await db.query<any[]>(
-                    "SELECT id, estado, pedido_ids FROM cuentas WHERE pedido_ids LIKE ?",
-                    [`%${ped.pedido_id}%`]
-                );
-
-                // Si el pedido ya está en una cuenta pagada, no hacer nada
-                if (pedidoEnCuenta.length > 0 && pedidoEnCuenta[0].estado === CUENTA_STATES.PAID) {
-                    continue;
-                }
-
-                // Buscar si ya existe una cuenta abierta para la mesa
-                const existente = await db.query<any[]>(
-                    `SELECT id, estado, descuento, pedido_ids, mesero_id FROM cuentas WHERE mesa_id = ? AND estado != '${CUENTA_STATES.PAID}'`,
-                    [ped.mesa_id]
-                );
-
-                if (existente.length === 0) {
-                    // Crear nueva cuenta para la mesa con el pedido_id en el campo pedido_ids y mesero_id
-                    await db.query(
-                        `INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids, mesero_id) VALUES (?, ?, ?, 0, ?, '${CUENTA_STATES.OPEN}', ?, ?)`,
-                        [ped.mesa_id, ped.pedido_id, subtotal, subtotal, ped.pedido_id.toString(), ped.mesero_id]
-                    );
-                } else {
-                    // Actualizar cuenta existente agregando el nuevo pedido_id y mesero_id
-                    const cuenta = existente[0];
-                    let pedidoIds = cuenta.pedido_ids ? cuenta.pedido_ids.split(',').map(Number) : [];
-                    if (!pedidoIds.includes(ped.pedido_id)) {
-                        pedidoIds.push(ped.pedido_id);
-                    }
-
-                    // Si habían cuentas secundarias abiertas para la misma mesa, fusionar sus pedido_ids
-                    if (existente.length > 1) {
-                        for (const extra of existente.slice(1)) {
-                            const extraPeds = extra.pedido_ids ? extra.pedido_ids.split(',').map(Number) : (extra.pedido_id ? [extra.pedido_id] : []);
-                            for (const p of extraPeds) {
-                                if (!pedidoIds.includes(p)) pedidoIds.push(p);
-                            }
-                        }
-                        const extraIds = existente.slice(1).map((e: any) => e.id);
-                        await db.query('DELETE FROM cuentas WHERE id IN (?)', [extraIds]);
-                    }
-
-                    // Recalcular total sumando todos los pedidos de la mesa
-                    const allPedidos = await db.query<any[]>(
-                        'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
-                        [pedidoIds]
-                    );
-                    const newSubtotal = Number(allPedidos[0]?.subtotal || 0);
-                    const desc = Number(cuenta.descuento || 0);
-                    const total = Math.max(0, newSubtotal - desc);
-                    const meseroIdFinal = cuenta.mesero_id || ped.mesero_id;
-
-                    await db.query(
-                        'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ?, mesero_id = ? WHERE id = ?',
-                        [newSubtotal, total, pedidoIds.join(','), meseroIdFinal, cuenta.id]
-                    );
-                }
-            }
-
-            // Asegurar que cualquier cuenta abierta sin mesero_id lo recupere del pedido
-            try {
-                await db.query(`
-                    UPDATE cuentas
-                    SET mesero_id = (
-                        SELECT p.mesero_id
-                        FROM pedidos p
-                        WHERE p.id = cuentas.pedido_id OR CONCAT(',', COALESCE(cuentas.pedido_ids, ''), ',') LIKE CONCAT('%,', p.id, ',%')
-                        LIMIT 1
-                    )
-                    WHERE mesero_id IS NULL AND estado != '${CUENTA_STATES.PAID}'
-                `);
-            } catch (fillErr: any) {
-                console.error('Error al actualizar mesero_id en cuentas:', fillErr.message);
-            }
-        } catch (syncErr: any) {
-            console.error('Error sincronizando cuentas activas:', syncErr.message);
-        }
+        await this.sincronizarCuentasActivas();
 
         // Obtener cuentas activas (una por mesa)
         const rows = await db.query<any[]>(`
@@ -146,11 +67,144 @@ export class CuentasRepository implements ICuentaRepository {
 
         if (rows.length === 0) return [];
 
-        try {
-            // Obtener todos los IDs de pedidos de las cuentas consolidadas
-            const pedidoIdsArray = rows.flatMap((r: any) => r.pedido_ids.split(',').map(Number));
+        await this.adjuntarItems(rows);
+        return rows as CuentaEntity[];
+    }
 
-            if (pedidoIdsArray.length === 0) return [];
+    /**
+     * Sincroniza las cuentas abiertas con los pedidos activos:
+     * crea la cuenta si la mesa no tiene una, o consolida pedidos
+     * nuevos en la cuenta existente de la mesa.
+     */
+    private async sincronizarCuentasActivas(): Promise<void> {
+        try {
+            const pedidosActivos = await db.query<PedidoActivoRow[]>(`
+                SELECT p.id AS pedido_id, p.mesa_id, p.mesero_id
+                FROM pedidos p
+                JOIN mesas m ON p.mesa_id = m.id
+                WHERE p.estado != '${PEDIDO_STATES.CANCELLED}' AND m.estado != '${MESA_STATES.AVAILABLE}'
+                ORDER BY p.fecha_creacion ASC, p.id ASC
+            `);
+
+            for (const ped of (pedidosActivos || [])) {
+                await this.sincronizarPedidoActivo(ped);
+            }
+
+            await this.repararMeserosNulos();
+        } catch (syncErr: any) {
+            console.error('Error sincronizando cuentas activas:', syncErr.message);
+        }
+    }
+
+    /** Sincroniza un pedido activo individual contra las cuentas de su mesa. */
+    private async sincronizarPedidoActivo(ped: PedidoActivoRow): Promise<void> {
+        // Si el pedido ya está en una cuenta pagada, no hacer nada
+        const pedidoEnCuenta = await db.query<CuentaExistenteRow[]>(
+            "SELECT id, estado, pedido_ids FROM cuentas WHERE pedido_ids LIKE ?",
+            [`%${ped.pedido_id}%`]
+        );
+        if (pedidoEnCuenta.length > 0 && pedidoEnCuenta[0].estado === CUENTA_STATES.PAID) {
+            return;
+        }
+
+        const existente = await db.query<CuentaExistenteRow[]>(
+            `SELECT id, estado, descuento, pedido_ids, mesero_id FROM cuentas WHERE mesa_id = ? AND estado != '${CUENTA_STATES.PAID}'`,
+            [ped.mesa_id]
+        );
+
+        if (existente.length === 0) {
+            // Crear nueva cuenta para la mesa con el pedido_id en pedido_ids y mesero_id
+            const subtotal = await this.subtotalPedido(ped.pedido_id);
+            await db.query(
+                `INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids, mesero_id) VALUES (?, ?, ?, 0, ?, '${CUENTA_STATES.OPEN}', ?, ?)`,
+                [ped.mesa_id, ped.pedido_id, subtotal, subtotal, ped.pedido_id.toString(), ped.mesero_id]
+            );
+            return;
+        }
+
+        await this.actualizarCuentaExistente(existente, ped);
+    }
+
+    /** Agrega el pedido a la cuenta abierta de la mesa, fusiona duplicadas y recalcula totales. */
+    private async actualizarCuentaExistente(existente: CuentaExistenteRow[], ped: PedidoActivoRow): Promise<void> {
+        const cuenta = existente[0];
+        const pedidoIds = this.parsePedidoIds(cuenta.pedido_ids);
+        if (!pedidoIds.includes(ped.pedido_id)) {
+            pedidoIds.push(ped.pedido_id);
+        }
+
+        if (existente.length > 1) {
+            await this.fusionarCuentasSecundarias(existente, pedidoIds);
+        }
+
+        // Recalcular total sumando todos los pedidos de la mesa
+        const newSubtotal = await this.subtotalPedidos(pedidoIds);
+        const desc = Number(cuenta.descuento || 0);
+        const total = Math.max(0, newSubtotal - desc);
+        const meseroIdFinal = cuenta.mesero_id || ped.mesero_id;
+
+        await db.query(
+            'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ?, mesero_id = ? WHERE id = ?',
+            [newSubtotal, total, pedidoIds.join(','), meseroIdFinal, cuenta.id]
+        );
+    }
+
+    /** Fusiona los pedido_ids de cuentas secundarias abiertas y las elimina. */
+    private async fusionarCuentasSecundarias(existente: CuentaExistenteRow[], pedidoIds: number[]): Promise<void> {
+        for (const extra of existente.slice(1)) {
+            for (const p of this.parsePedidoIds(extra.pedido_ids, extra.pedido_id)) {
+                if (!pedidoIds.includes(p)) pedidoIds.push(p);
+            }
+        }
+        const extraIds = existente.slice(1).map((e) => e.id);
+        await db.query('DELETE FROM cuentas WHERE id IN (?)', [extraIds]);
+    }
+
+    /** Parsea el campo CSV pedido_ids; si viene vacío usa pedido_id como fallback. */
+    private parsePedidoIds(raw?: string | null, fallbackId?: number | null): number[] {
+        if (raw) return raw.split(',').map(Number);
+        return fallbackId ? [fallbackId] : [];
+    }
+
+    private async subtotalPedido(pedidoId: number): Promise<number> {
+        const rows = await db.query<any[]>(
+            'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
+            [pedidoId]
+        );
+        return Number(rows[0]?.subtotal || 0);
+    }
+
+    private async subtotalPedidos(pedidoIds: number[]): Promise<number> {
+        const rows = await db.query<any[]>(
+            'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
+            [pedidoIds]
+        );
+        return Number(rows[0]?.subtotal || 0);
+    }
+
+    /** Recupera el mesero desde el pedido en cuentas abiertas que quedaron sin mesero_id. */
+    private async repararMeserosNulos(): Promise<void> {
+        try {
+            await db.query(`
+                UPDATE cuentas
+                SET mesero_id = (
+                    SELECT p.mesero_id
+                    FROM pedidos p
+                    WHERE p.id = cuentas.pedido_id OR CONCAT(',', COALESCE(cuentas.pedido_ids, ''), ',') LIKE CONCAT('%,', p.id, ',%')
+                    LIMIT 1
+                )
+                WHERE mesero_id IS NULL AND estado != '${CUENTA_STATES.PAID}'
+            `);
+        } catch (fillErr: any) {
+            console.error('Error al actualizar mesero_id en cuentas:', fillErr.message);
+        }
+    }
+
+    /** Adjunta los items de todos los pedidos de cada cuenta consolidada. */
+    private async adjuntarItems(rows: any[]): Promise<void> {
+        try {
+            const pedidoIdsArray = rows.flatMap((r: any) => r.pedido_ids.split(',').map(Number));
+            if (pedidoIdsArray.length === 0) return;
 
             const allItems = await db.query<any[]>(`
                 SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
@@ -180,8 +234,6 @@ export class CuentasRepository implements ICuentaRepository {
         } catch (itemErr: any) {
             console.error('Error cargando items de cuentas:', itemErr.message);
         }
-
-        return rows as CuentaEntity[];
     }
 
     async findById(id: number): Promise<CuentaEntity | null> {

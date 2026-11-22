@@ -8,30 +8,50 @@ interface RequestValidationSchemas {
     params?: ZodSchema;
 }
 
+type RequestPart = keyof RequestValidationSchemas;
+
+const PART_GETTERS: Record<RequestPart, (req: Request) => unknown> = {
+    body: (req) => req.body,
+    query: (req) => req.query,
+    params: (req) => req.params,
+};
+
+const PART_SETTERS: Record<RequestPart, (req: Request, value: unknown) => void> = {
+    body: (req, value) => { req.body = value; },
+    query: (req, value) => { (req as any).query = value; },
+    params: (req, value) => { (req as any).params = value; },
+};
+
+const REQUEST_PARTS = Object.keys(PART_GETTERS) as RequestPart[];
+
+const isSingleSchema = (schemas: RequestValidationSchemas | ZodSchema): schemas is ZodSchema =>
+    typeof (schemas as ZodSchema).parseAsync === 'function';
+
+const validatePart = async (req: Request, part: RequestPart, schema?: ZodSchema): Promise<void> => {
+    if (!schema) return;
+    PART_SETTERS[part](req, await schema.parseAsync(PART_GETTERS[part](req)));
+};
+
+const formatZodError = (error: ZodError) =>
+    error.issues.map(err => ({
+        field: err.path.join('.'),
+        message: err.message
+    }));
+
 export const validate = (schemas: RequestValidationSchemas | ZodSchema) => {
     return async (req: Request, _res: Response, next: NextFunction) => {
         try {
-            if ('parseAsync' in schemas) {
-                req.body = await schemas.parseAsync(req.body);
+            if (isSingleSchema(schemas)) {
+                await validatePart(req, 'body', schemas);
             } else {
-                if (schemas.body) {
-                    req.body = await schemas.body.parseAsync(req.body);
-                }
-                if (schemas.query) {
-                    (req as any).query = await schemas.query.parseAsync(req.query);
-                }
-                if (schemas.params) {
-                    (req as any).params = await schemas.params.parseAsync(req.params);
+                for (const part of REQUEST_PARTS) {
+                    await validatePart(req, part, schemas[part]);
                 }
             }
             next();
         } catch (error) {
             if (error instanceof ZodError) {
-                const formattedErrors = error.issues.map(err => ({
-                    field: err.path.join('.'),
-                    message: err.message
-                }));
-                return next(new ValidationError('Error en la validación de los datos enviados', formattedErrors));
+                return next(new ValidationError('Error en la validación de los datos enviados', formatZodError(error)));
             }
             next(error);
         }

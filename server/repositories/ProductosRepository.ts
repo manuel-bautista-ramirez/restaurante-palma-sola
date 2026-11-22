@@ -158,21 +158,26 @@ export class ProductosRepository implements IProductosRepository {
         }
 
         // Si actualizan stock o inventario
-        if (data.controla_inventario !== undefined && (data.stock !== undefined || data.existencia_actual !== undefined)) {
-            const stockActual = Number(data.stock ?? data.existencia_actual ?? 0);
-            const stockMinimo = Number(data.stock_minimo ?? data.existencia_minima ?? 5);
-
-            if (data.controla_inventario) {
-                const existing = await db.query<any[]>('SELECT id FROM inventario WHERE producto_id = ?', [id]);
-                if (existing && existing.length > 0) {
-                    await db.query('UPDATE inventario SET existencia_actual = ?, existencia_minima = ? WHERE producto_id = ?', [stockActual, stockMinimo, id]);
-                } else {
-                    await db.query('INSERT INTO inventario (producto_id, existencia_actual, existencia_minima) VALUES (?, ?, ?)', [id, stockActual, stockMinimo]);
-                }
-            }
-        }
+        await this.sincronizarInventario(id, data);
 
         return true;
+    }
+
+    /** Upsert del registro de inventario cuando el producto controla stock. */
+    private async sincronizarInventario(id: number, data: Partial<ProductoInput>): Promise<void> {
+        const tocaInventario = data.controla_inventario !== undefined
+            && (data.stock !== undefined || data.existencia_actual !== undefined);
+        if (!tocaInventario || !data.controla_inventario) return;
+
+        const stockActual = Number(data.stock ?? data.existencia_actual ?? 0);
+        const stockMinimo = Number(data.stock_minimo ?? data.existencia_minima ?? 5);
+
+        const existing = await db.query<any[]>('SELECT id FROM inventario WHERE producto_id = ?', [id]);
+        if (existing && existing.length > 0) {
+            await db.query('UPDATE inventario SET existencia_actual = ?, existencia_minima = ? WHERE producto_id = ?', [stockActual, stockMinimo, id]);
+        } else {
+            await db.query('INSERT INTO inventario (producto_id, existencia_actual, existencia_minima) VALUES (?, ?, ?)', [id, stockActual, stockMinimo]);
+        }
     }
 
     async delete(id: number) {

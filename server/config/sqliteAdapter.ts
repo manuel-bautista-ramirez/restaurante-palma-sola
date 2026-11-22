@@ -121,6 +121,17 @@ export class SqliteAdapter {
     const self = this;
     let inTransaction = false;
 
+    const rollbackIfActive = (contexto: string) => {
+      if (!inTransaction) return;
+      try {
+        self.db.exec('ROLLBACK');
+      } catch (rollbackErr) {
+        console.error(`CRÍTICO: Falló ROLLBACK (${contexto}):`, rollbackErr);
+      } finally {
+        inTransaction = false;
+      }
+    };
+
     return {
       async query<T = any>(sql: string, params: any[] = []): Promise<T> {
         return await self.query<T>(sql, params);
@@ -138,26 +149,10 @@ export class SqliteAdapter {
         }
       },
       async rollback() {
-        if (inTransaction) {
-          try {
-            self.db.exec('ROLLBACK');
-          } catch (rollbackErr) {
-            console.error('CRÍTICO: Falló ROLLBACK de transacción:', rollbackErr);
-            // Considerar logging a servicio externo o alerta administrativa
-          }
-          inTransaction = false;
-        }
+        rollbackIfActive('explícito');
       },
       release() {
-        if (inTransaction) {
-          try {
-            self.db.exec('ROLLBACK');
-          } catch (rollbackErr) {
-            console.error('CRÍTICO: Falló ROLLBACK en release de transacción:', rollbackErr);
-            // Considerar logging a servicio externo o alerta administrativa
-          }
-          inTransaction = false;
-        }
+        rollbackIfActive('release');
       }
     };
   }

@@ -11,6 +11,19 @@ const esDuplicado = (err: any) =>
 export class ProductosController {
     constructor(private readonly productosService: ProductosService) {}
 
+    /** Respuesta 404 estandarizada cuando el producto no existe. */
+    private notFound(res: Response) {
+        return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Producto no encontrado.' });
+    }
+
+    /** Traduce violaciones de unicidad a 409; el resto va a la cadena centralizada. */
+    private handleDuplicado(err: any, res: Response, next: NextFunction, mensaje: string) {
+        if (esDuplicado(err)) {
+            return res.status(HTTP_STATUS.CONFLICT).json({ error: mensaje });
+        }
+        return next(err);
+    }
+
     getAll = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const categoria_id = req.query.categoria_id ? Number(req.query.categoria_id) : undefined;
@@ -28,9 +41,7 @@ export class ProductosController {
         try {
             const producto = await this.productosService.getById(Number(req.params.id));
             if (producto.isErr()) return next(producto.error);
-            if (!producto.value) {
-                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Producto no encontrado.' });
-            }
+            if (!producto.value) return this.notFound(res);
             res.json(producto.value);
         } catch (err) {
             next(err);
@@ -58,10 +69,7 @@ export class ProductosController {
                 producto: nuevoProducto.value
             });
         } catch (err: any) {
-            if (esDuplicado(err)) {
-                return res.status(HTTP_STATUS.CONFLICT).json({ error: 'Ya existe un producto con ese código.' });
-            }
-            next(err);
+            return this.handleDuplicado(err, res, next, 'Ya existe un producto con ese código.');
         }
     };
 
@@ -70,9 +78,8 @@ export class ProductosController {
             const id = Number(req.params.id);
             const updated = await this.productosService.update(id, req.body);
             if (updated.isErr()) return next(updated.error);
-            if (!updated.value) {
-                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Producto no encontrado.' });
-            }
+            if (!updated.value) return this.notFound(res);
+
             const producto = await this.productosService.getById(id);
             if (producto.isErr()) return next(producto.error);
 
@@ -81,10 +88,7 @@ export class ProductosController {
 
             res.json({ message: 'Producto actualizado exitosamente.', producto: producto.value });
         } catch (err: any) {
-            if (esDuplicado(err)) {
-                return res.status(HTTP_STATUS.CONFLICT).json({ error: 'Ya existe otro producto con ese código.' });
-            }
-            next(err);
+            return this.handleDuplicado(err, res, next, 'Ya existe otro producto con ese código.');
         }
     };
 
@@ -123,10 +127,7 @@ export class ProductosController {
             if (result.isErr()) return next(result.error);
             res.status(HTTP_STATUS.CREATED).json({ message: 'Categoría creada exitosamente.', categoria: result.value });
         } catch (err: any) {
-            if (esDuplicado(err)) {
-                return res.status(HTTP_STATUS.CONFLICT).json({ error: 'Ya existe una categoría con ese nombre.' });
-            }
-            next(err);
+            return this.handleDuplicado(err, res, next, 'Ya existe una categoría con ese nombre.');
         }
     };
 }

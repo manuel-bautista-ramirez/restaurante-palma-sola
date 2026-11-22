@@ -70,19 +70,17 @@ export const idempotency = (store: IdempotencyStore = defaultIdempotencyStore) =
         const key = `${req.method}:${req.baseUrl || ''}${req.path}:${keyHeader.trim()}`;
         const existing = store.get(key);
 
-        if (existing) {
-            if (existing.status === 'in-flight') {
-                return res.status(HTTP_STATUS.CONFLICT).json({
-                    status: RESPONSE_STATUS.ERROR,
-                    statusCode: HTTP_STATUS.CONFLICT,
-                    message: 'Una operación idéntica con esta clave de idempotencia aún está en proceso.'
-                });
-            }
+        if (existing?.status === 'in-flight') {
+            return res.status(HTTP_STATUS.CONFLICT).json({
+                status: RESPONSE_STATUS.ERROR,
+                statusCode: HTTP_STATUS.CONFLICT,
+                message: 'Una operación idéntica con esta clave de idempotencia aún está en proceso.'
+            });
+        }
 
-            if (existing.status === 'completed' && existing.statusCode) {
-                res.setHeader('X-Cache-Lookup', 'HIT-IDEMPOTENT');
-                return res.status(existing.statusCode).json(existing.body);
-            }
+        if (existing?.status === 'completed' && existing.statusCode) {
+            res.setHeader('X-Cache-Lookup', 'HIT-IDEMPOTENT');
+            return res.status(existing.statusCode).json(existing.body);
         }
 
         // Marcar clave como en procesamiento
@@ -91,7 +89,7 @@ export const idempotency = (store: IdempotencyStore = defaultIdempotencyStore) =
         // Interceptar la respuesta para cachearla cuando termine
         const originalJson = res.json.bind(res);
         res.json = ((body: any) => {
-            // Solo cachear respuestas exitosas (2xx) o controladas
+            // Solo cachear respuestas controladas (2xx-4xx); el resto libera la clave
             if (res.statusCode >= 200 && res.statusCode < 500) {
                 store.setCompleted(key, res.statusCode, body);
             } else {

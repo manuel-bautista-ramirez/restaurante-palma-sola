@@ -56,39 +56,52 @@ export class SqliteBackupEngine implements BackupEngine {
           sqlite.prepare(`DELETE FROM ${this.quoteIdent(t)}`).run();
         }
         for (const t of tableNames) {
-          const cols = columnsByTable[t];
-          const rows = source[t];
-          if (!rows?.length) continue;
-          const usable = cols.filter((c) => Object.prototype.hasOwnProperty.call(rows[0], c));
-          if (!usable.length) continue;
-          const stmt = sqlite.prepare(
-            `INSERT INTO ${this.quoteIdent(t)} (${usable.map((c) => this.quoteIdent(c)).join(', ')}) VALUES (${usable.map(() => '?').join(', ')})`
-          );
-          for (const row of rows) {
-            stmt.run(usable.map((c) => normalizeValue(row[c])));
-            inserted++;
-          }
+          inserted += this.insertRows(t, source[t], columnsByTable[t]);
         }
-        // Reiniciar autoincrementos para que coincidan con los datos restaurados
-        const hasSeq = sqlite.prepare("SELECT name FROM sqlite_master WHERE name='sqlite_sequence'").get();
-        if (hasSeq) {
-          for (const t of tableNames) {
-            sqlite.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(t);
-            if (columnsByTable[t].includes('id')) {
-              const max = sqlite.prepare(`SELECT MAX(id) AS m FROM ${this.quoteIdent(t)}`).get() as { m: number | null };
-              if (max?.m) sqlite.prepare('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)').run(t, max.m);
-            }
-          }
-        }
-        const fkErrors = sqlite.pragma('foreign_key_check') as unknown[];
-        if (fkErrors.length) {
-          throw new BackupError(`El respaldo tiene ${fkErrors.length} referencia(s) rotas entre tablas. No se aplicó ningún cambio.`);
-        }
+        this.resetSequences(tableNames, columnsByTable);
+        this.assertNoBrokenForeignKeys(sqlite);
       })();
     } finally {
       sqlite.pragma('foreign_keys = ON');
     }
 
     return inserted;
+  }
+
+  /** Inserta las filas de una tabla usando solo las columnas presentes en el respaldo. */
+  private insertRows(table: string, rows: BackupRows[string] | undefined, cols: string[]): number {
+    if (!rows?.length) return 0;
+    const usable = cols.filter((c) => Object.prototype.hasOwnProperty.call(rows[0], c));
+    if (!usable.length) return 0;
+
+    const stmt = this.sqlite.prepare(
+      `INSERT INTO ${this.quoteIdent(table)} (${usable.map((c) => this.quoteIdent(c)).join(', ')}) VALUES (${usable.map(() => '?').join(', ')})`
+    );
+    for (const row of rows) {
+      stmt.run(usable.map((c) => normalizeValue(row[c])));
+    }
+    return rows.length;
+  }
+
+  /** Reinicia los autoincrementos de sqlite_sequence para que coincidan con los datos restaurados. */
+  private resetSequences(tableNames: string[], columnsByTable: Record<string, string[]>): void {
+    const sqlite = this.sqlite;
+    const hasSeq = sqlite.prepare("SELECT name FROM sqlite_master WHERE name='sqlite_sequence'").get();
+    if (!hasSeq) return;
+
+    for (const t of tableNames) {
+      sqlite.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(t);
+      if (!columnsByTable[t].includes('id')) continue;
+      const max = sqlite.prepare(`SELECT MAX(id) AS m FROM ${this.quoteIdent(t)}`).get() as { m: number | null };
+      if (max?.m) sqlite.prepare('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)').run(t, max.m);
+    }
+  }
+
+  /** Lanza BackupError si quedan referencias rotas entre tablas tras la restauración. */
+  private assertNoBrokenForeignKeys(sqlite: any): void {
+    const fkErrors = sqlite.pragma('foreign_key_check') as unknown[];
+    if (fkErrors.length) {
+      throw new BackupError(`El respaldo tiene ${fkErrors.length} referencia(s) rotas entre tablas. No se aplicó ningún cambio.`);
+    }
   }
 }

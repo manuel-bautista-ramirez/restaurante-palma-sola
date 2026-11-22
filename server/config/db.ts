@@ -63,36 +63,41 @@ if (useSqlite) {
 }
 
 // Verificar conexión al iniciar y sembrar datos si SQLite está vacío
-export const checkConnection = async (): Promise<string> => {
-    if (isUsingSqlite) {
-        const dbPath = getEnv('SQLITE_FILE') || join(__dirname, '..', 'database', 'dev_palma_sola.sqlite');
-        try {
-            // SqliteAdapter.query devuelve el array de rows directamente (no estilo MySQL [rows, fields])
-            const rows: any = await dbClient.query('SELECT COUNT(*) as count FROM usuarios');
-            const count = Array.isArray(rows) ? Number(rows[0]?.count ?? 0) : 0;
-            if (count === 0) {
-                console.log('  📦 Base de datos SQLite vacía. Inicializando datos de prueba...');
-                await runSeeder(dbClient);
-            }
-            return `SQLite · ${dbPath} · ${count} usuario(s)`;
-        } catch (err: any) {
-            console.error('❌ Error al verificar base de datos SQLite:', err.message);
-            return `SQLite · ${dbPath} · ⚠️  error: ${err.message}`;
+const checkSqliteConnection = async (): Promise<string> => {
+    const dbPath = getEnv('SQLITE_FILE') || join(__dirname, '..', 'database', 'dev_palma_sola.sqlite');
+    try {
+        // SqliteAdapter.query devuelve el array de rows directamente (no estilo MySQL [rows, fields])
+        const rows: any = await dbClient.query('SELECT COUNT(*) as count FROM usuarios');
+        const count = Array.isArray(rows) ? Number(rows[0]?.count ?? 0) : 0;
+        if (count === 0) {
+            console.log('  📦 Base de datos SQLite vacía. Inicializando datos de prueba...');
+            await runSeeder(dbClient);
         }
-    } else {
-        const host = getEnv('DB_HOST', 'localhost');
-        const port = getEnv('DB_PORT', '3306');
-        const name = getEnv('DB_NAME', 'restaurante_palma_sola');
-        const user = getEnv('DB_USER', 'root');
-        try {
-            const conn = await dbClient.getConnection();
-            conn.release();
-            return `MySQL · ${user}@${host}:${port}/${name}`;
-        } catch (err: any) {
-            console.error('❌ Error al conectar a MySQL:', err.message);
-            return `MySQL · ${user}@${host}:${port}/${name} · ⚠️  error: ${err.message}`;
-        }
+        return `SQLite · ${dbPath} · ${count} usuario(s)`;
+    } catch (err: any) {
+        console.error('❌ Error al verificar base de datos SQLite:', err.message);
+        return `SQLite · ${dbPath} · ⚠️  error: ${err.message}`;
     }
+};
+
+const checkMysqlConnection = async (): Promise<string> => {
+    const host = getEnv('DB_HOST', 'localhost');
+    const port = getEnv('DB_PORT', '3306');
+    const name = getEnv('DB_NAME', 'restaurante_palma_sola');
+    const user = getEnv('DB_USER', 'root');
+    const label = `MySQL · ${user}@${host}:${port}/${name}`;
+    try {
+        const conn = await dbClient.getConnection();
+        conn.release();
+        return label;
+    } catch (err: any) {
+        console.error('❌ Error al conectar a MySQL:', err.message);
+        return `${label} · ⚠️  error: ${err.message}`;
+    }
+};
+
+export const checkConnection = async (): Promise<string> => {
+    return isUsingSqlite ? checkSqliteConnection() : checkMysqlConnection();
 };
 
 export const isSqlite = () => isUsingSqlite;
