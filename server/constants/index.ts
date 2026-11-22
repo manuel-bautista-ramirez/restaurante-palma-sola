@@ -154,6 +154,19 @@ export type AlmacenCategoria = (typeof ALMACEN_CATEGORIAS)[keyof typeof ALMACEN_
 // Unidad de medida por defecto para insumos de almacén
 export const ALMACEN_DEFAULT_UNIDAD = 'unidades';
 
+// Etiquetas visibles de las categorías de almacén
+export const ALMACEN_CATEGORIA_ETIQUETAS: Record<AlmacenCategoria, string> = {
+  [ALMACEN_CATEGORIAS.COLD]: 'FRÍO',
+  [ALMACEN_CATEGORIAS.ROOM_TEMP]: 'AL TIEMPO',
+};
+
+// Motivos por defecto registrados en movimientos de inventario
+export const INVENTARIO_MOTIVOS = {
+  RESTOCK_MANUAL: 'Restock manual',
+  VENTA_AUTOMATICA: 'Venta automática',
+  VENTA_LIQUIDADA: (cuentaId: number) => `Venta liquidada - Cuenta #${cuentaId}`,
+} as const;
+
 // Tipos de movimiento en almacén
 export const ALMACEN_MOVIMIENTOS = {
   ENTRY: 'entrada',

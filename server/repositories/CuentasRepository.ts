@@ -136,7 +136,7 @@ export class CuentasRepository implements ICuentaRepository {
         if (existente.length === 0) {
             // Crear nueva cuenta para la mesa con el pedido_id en pedido_ids y mesero_id
             const subtotal = await this.subtotalPedido(ped.pedido_id);
-            await db.query(
+            await db.query<QueryWriteResult>(
                 `INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado, pedido_ids, mesero_id) VALUES (?, ?, ?, 0, ?, '${CUENTA_STATES.OPEN}', ?, ?)`,
                 [ped.mesa_id, ped.pedido_id, subtotal, subtotal, ped.pedido_id.toString(), ped.mesero_id]
             );
@@ -164,7 +164,7 @@ export class CuentasRepository implements ICuentaRepository {
         const total = Math.max(0, newSubtotal - desc);
         const meseroIdFinal = cuenta.mesero_id || ped.mesero_id;
 
-        await db.query(
+        await db.query<QueryWriteResult>(
             'UPDATE cuentas SET subtotal = ?, total = ?, pedido_ids = ?, mesero_id = ? WHERE id = ?',
             [newSubtotal, total, pedidoIds.join(','), meseroIdFinal, cuenta.id]
         );
@@ -178,7 +178,7 @@ export class CuentasRepository implements ICuentaRepository {
             }
         }
         const extraIds = existente.slice(1).map((e) => e.id);
-        await db.query('DELETE FROM cuentas WHERE id IN (?)', [extraIds]);
+        await db.query<QueryWriteResult>('DELETE FROM cuentas WHERE id IN (?)', [extraIds]);
     }
 
     /** Parsea el campo CSV pedido_ids; si viene vacío usa pedido_id como fallback. */
@@ -335,7 +335,7 @@ export class CuentasRepository implements ICuentaRepository {
             let cuentaId;
             if (existing.length > 0) {
                 cuentaId = existing[0].id;
-                await conn.query(
+                await conn.query<QueryWriteResult>(
                     `UPDATE cuentas SET subtotal = ?, descuento = ?, total = ?, estado = '${CUENTA_STATES.PRE_BILL}' WHERE id = ?`,
                     [subtotal, descuento, total, cuentaId]
                 );
@@ -347,7 +347,7 @@ export class CuentasRepository implements ICuentaRepository {
                 cuentaId = result.insertId;
             }
 
-            await conn.query(`UPDATE mesas SET estado = '${MESA_STATES.WAITING_PAYMENT}' WHERE id = ?`, [mesa_id]);
+            await conn.query<QueryWriteResult>(`UPDATE mesas SET estado = '${MESA_STATES.WAITING_PAYMENT}' WHERE id = ?`, [mesa_id]);
             await conn.commit();
 
             return { id: cuentaId, mesa_id, pedido_id, subtotal, descuento, total };

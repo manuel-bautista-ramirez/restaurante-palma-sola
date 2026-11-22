@@ -113,7 +113,7 @@ export class ProductosRepository implements IProductosRepository {
             const productoId = result.insertId;
 
             if (data.controla_inventario) {
-                await conn.query(
+                await conn.query<QueryWriteResult>(
                     'INSERT INTO inventario (producto_id, existencia_actual, existencia_minima) VALUES (?, ?, ?)',
                     [productoId, Number(data.existencia_inicial || data.stock || 0), Number(data.existencia_minima || data.stock_minimo || 5)]
                 );
@@ -194,15 +194,15 @@ export class ProductosRepository implements IProductosRepository {
 
         const existing = await db.query<{ id: number }[]>('SELECT id FROM inventario WHERE producto_id = ?', [id]);
         if (existing && existing.length > 0) {
-            await db.query('UPDATE inventario SET existencia_actual = ?, existencia_minima = ? WHERE producto_id = ?', [stockActual, stockMinimo, id]);
+            await db.query<QueryWriteResult>('UPDATE inventario SET existencia_actual = ?, existencia_minima = ? WHERE producto_id = ?', [stockActual, stockMinimo, id]);
         } else {
-            await db.query('INSERT INTO inventario (producto_id, existencia_actual, existencia_minima) VALUES (?, ?, ?)', [id, stockActual, stockMinimo]);
+            await db.query<QueryWriteResult>('INSERT INTO inventario (producto_id, existencia_actual, existencia_minima) VALUES (?, ?, ?)', [id, stockActual, stockMinimo]);
         }
     }
 
     async delete(id: number) {
         // Soft delete: marcar como eliminado para mantener historial en tablas con claves foráneas
-        await db.query('UPDATE productos SET eliminado = 1 WHERE id = ?', [id]);
+        await db.query<QueryWriteResult>('UPDATE productos SET eliminado = 1 WHERE id = ?', [id]);
         return { deleted: true, deactivated: false, message: PRODUCTO_MESSAGES.DELETE_OK };
     }
 

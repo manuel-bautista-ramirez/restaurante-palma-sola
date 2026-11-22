@@ -105,7 +105,7 @@ export class AlmacenRepository implements IAlmacenRepository {
         const changed = (result?.affectedRows ?? 0) > 0 || (result?.changes ?? 0) > 0;
         if (!changed) return false;
 
-        await db.query(
+        await db.query<QueryWriteResult>(
             `INSERT INTO movimientos_almacen (insumo_id, tipo_movimiento, cantidad, motivo, fecha)
              VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)`,
             [id, tipo, cantidad, motivo || MOTIVOS_MOVIMIENTO[tipo]]

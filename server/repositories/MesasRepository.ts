@@ -1,25 +1,24 @@
-import db from '@/config/db';
+import db, { type QueryWriteResult } from '@/config/db';
 import { IMesasRepository, MesaEntity } from './interfaces/IMesasRepository';
 import { MESA_STATES } from '@/constants/index';
 
 export class MesasRepository implements IMesasRepository {
     async findAll(): Promise<MesaEntity[]> {
-        const rows = await db.query('SELECT * FROM mesas ORDER BY numero ASC');
-        return rows as MesaEntity[];
+        return db.query<MesaEntity[]>('SELECT * FROM mesas ORDER BY numero ASC');
     }
 
     async findById(id: number): Promise<MesaEntity | null> {
-        const rows = await db.query('SELECT * FROM mesas WHERE id = ?', [id]);
-        return rows.length > 0 ? (rows[0] as MesaEntity) : null;
+        const rows = await db.query<MesaEntity[]>('SELECT * FROM mesas WHERE id = ?', [id]);
+        return rows.length > 0 ? rows[0] : null;
     }
 
     async findByNumero(numero: number): Promise<MesaEntity | null> {
-        const rows = await db.query('SELECT * FROM mesas WHERE numero = ?', [numero]);
-        return rows.length > 0 ? (rows[0] as MesaEntity) : null;
+        const rows = await db.query<MesaEntity[]>('SELECT * FROM mesas WHERE numero = ?', [numero]);
+        return rows.length > 0 ? rows[0] : null;
     }
 
     async create(numero: number, capacidad: number, zona?: string): Promise<number> {
-        const result = await db.query(
+        const result = await db.query<QueryWriteResult>(
             'INSERT INTO mesas (numero, capacidad, zona, estado) VALUES (?, ?, ?, ?)',
             [numero, capacidad, zona || null, MESA_STATES.AVAILABLE]
         );
@@ -27,26 +26,25 @@ export class MesasRepository implements IMesasRepository {
     }
 
     async update(id: number, numero?: number, capacidad?: number, zona?: string): Promise<boolean> {
-        const updates: string[] = [];
-        const values: any[] = [];
+        // Pares columna/valor; `undefined` marca "no actualizar" (zona vacía → null)
+        const pares: Array<[string, unknown]> = [
+            ['numero', numero],
+            ['capacidad', capacidad],
+            ['zona', zona === undefined ? undefined : zona || null],
+        ];
 
-        if (numero !== undefined) {
-            updates.push('numero = ?');
-            values.push(numero);
-        }
-        if (capacidad !== undefined) {
-            updates.push('capacidad = ?');
-            values.push(capacidad);
-        }
-        if (zona !== undefined) {
-            updates.push('zona = ?');
-            values.push(zona || null);
+        const updates: string[] = [];
+        const values: unknown[] = [];
+        for (const [campo, valor] of pares) {
+            if (valor === undefined) continue;
+            updates.push(`${campo} = ?`);
+            values.push(valor);
         }
 
         if (updates.length === 0) return false;
 
         values.push(id);
-        const result = await db.query(
+        const result = await db.query<QueryWriteResult>(
             `UPDATE mesas SET ${updates.join(', ')} WHERE id = ?`,
             values
         );
@@ -55,15 +53,15 @@ export class MesasRepository implements IMesasRepository {
 
     async updateEstado(id: number, estado: string, clienteReserva?: string): Promise<boolean> {
         const updates: string[] = ['estado = ?'];
-        const values: any[] = [estado];
-        
+        const values: unknown[] = [estado];
+
         if (clienteReserva !== undefined) {
             updates.push('cliente_reserva = ?');
             values.push(clienteReserva || null);
         }
-        
+
         values.push(id);
-        const result = await db.query(
+        const result = await db.query<QueryWriteResult>(
             `UPDATE mesas SET ${updates.join(', ')} WHERE id = ?`,
             values
         );
@@ -71,7 +69,7 @@ export class MesasRepository implements IMesasRepository {
     }
 
     async delete(id: number): Promise<boolean> {
-        const result = await db.query('DELETE FROM mesas WHERE id = ?', [id]);
+        const result = await db.query<QueryWriteResult>('DELETE FROM mesas WHERE id = ?', [id]);
         return result.affectedRows > 0;
     }
 }

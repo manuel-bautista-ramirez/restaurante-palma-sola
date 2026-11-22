@@ -8,7 +8,7 @@ export interface UserEntity {
     activo: boolean | number;
     foto_url?: string | null;
     fecha_creacion?: string;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 export interface UserWithPassword extends UserEntity {
