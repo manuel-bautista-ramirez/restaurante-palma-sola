@@ -1,23 +1,34 @@
-import db from '../config/db.js';
+import db, { type QueryWriteResult } from '../config/db.js';
 import type {
     IProductosRepository,
     ProductoEntity,
     ProductoInput,
+    ProductoModificadores,
     CategoriaEntity
 } from './interfaces/IProductosRepository.js';
-import { PRODUCT_AREAS } from '../constants/index.js';
+import { PRODUCT_AREAS, PRODUCTO_MESSAGES } from '../constants/index.js';
 
-function parseJsonField<T = any>(val: any, fallback: T): T {
+/** Fila cruda de la tabla productos (SELECT p.* + JOINs). */
+type ProductoRow = Record<string, unknown>;
+
+const MODIFICADORES_DEFAULT: ProductoModificadores = {
+    permite_doble_guarnicion: false,
+    precio_doble_guarnicion: 0,
+    permite_quitar_ingredientes: true,
+    permite_cambios: true,
+};
+
+function parseJsonField<T>(val: unknown, fallback: T): T {
     if (val === null || val === undefined) return fallback;
-    if (typeof val === 'object') return val;
+    if (typeof val === 'object') return val as T;
     try {
-        return JSON.parse(val);
+        return JSON.parse(String(val)) as T;
     } catch {
         return fallback;
     }
 }
 
-function normalizeProducto(row: any): ProductoEntity | null {
+function normalizeProducto(row: ProductoRow | undefined): ProductoEntity | null {
     if (!row) return null;
     return {
         ...row,
@@ -25,13 +36,8 @@ function normalizeProducto(row: any): ProductoEntity | null {
         controla_inventario: Boolean(row.controla_inventario),
         ingredientes: parseJsonField<string[]>(row.ingredientes, []),
         guarniciones: parseJsonField<string[]>(row.guarniciones, []),
-        modificadores: parseJsonField<Record<string, any>>(row.modificadores, {
-            permite_doble_guarnicion: false,
-            precio_doble_guarnicion: 0,
-            permite_quitar_ingredientes: true,
-            permite_cambios: true,
-        }),
-    };
+        modificadores: parseJsonField<ProductoModificadores>(row.modificadores, MODIFICADORES_DEFAULT),
+    } as ProductoEntity;
 }
 
 const SELECT_PRODUCTO = `
@@ -50,7 +56,7 @@ const SELECT_PRODUCTO = `
 export class ProductosRepository implements IProductosRepository {
     async findAll(categoria_id?: number, area?: string): Promise<ProductoEntity[]> {
         const conditions: string[] = ['p.eliminado = 0'];
-        const params: any[] = [];
+        const params: unknown[] = [];
 
         if (categoria_id) {
             conditions.push('p.categoria_id = ?');
@@ -61,15 +67,15 @@ export class ProductosRepository implements IProductosRepository {
             params.push(area);
         }
 
-        const rows = await db.query<any[]>(
+        const rows = await db.query<ProductoRow[]>(
             `${SELECT_PRODUCTO} WHERE ${conditions.join(' AND ')} ORDER BY c.id ASC, p.nombre ASC`,
             params
         );
-        return (rows || []).map((r: any) => normalizeProducto(r)!);
+        return (rows || []).map(r => normalizeProducto(r)!);
     }
 
     async findById(id: number): Promise<ProductoEntity | null> {
-        const rows = await db.query<any[]>(
+        const rows = await db.query<ProductoRow[]>(
             `${SELECT_PRODUCTO} WHERE p.id = ? AND p.eliminado = 0`,
             [id]
         );
@@ -81,10 +87,10 @@ export class ProductosRepository implements IProductosRepository {
         try {
             await conn.beginTransaction();
 
-            const stringify = (v: any, fallback: any) =>
+            const stringify = (v: unknown, fallback: unknown): string =>
                 typeof v === 'string' ? v : JSON.stringify(v ?? fallback);
 
-            const result = await conn.query<any>(
+            const result = await conn.query<QueryWriteResult>(
                 `INSERT INTO productos (
                     categoria_id, codigo, nombre, descripcion, precio, area, disponible,
                     controla_inventario, ingredientes, guarniciones, modificadores
@@ -100,7 +106,7 @@ export class ProductosRepository implements IProductosRepository {
                     data.controla_inventario ? 1 : 0,
                     stringify(data.ingredientes, []),
                     stringify(data.guarniciones, []),
-                    stringify(data.modificadores, {}),
+                    stringify(data.modificadores, MODIFICADORES_DEFAULT),
                 ]
             );
 
@@ -125,7 +131,7 @@ export class ProductosRepository implements IProductosRepository {
 
     async update(id: number, data: Partial<ProductoInput>): Promise<boolean> {
         const fields: string[] = [];
-        const values: any[] = [];
+        const values: unknown[] = [];
 
         const stringFields = ['categoria_id', 'codigo', 'nombre', 'descripcion', 'precio', 'area'] as const;
         for (const f of stringFields) {
@@ -162,9 +168,9 @@ export class ProductosRepository implements IProductosRepository {
     }
 
     /** Ejecuta el UPDATE dinámico y reporta si alguna fila fue afectada. */
-    private async aplicarUpdate(id: number, fields: string[], values: any[]): Promise<boolean> {
+    private async aplicarUpdate(id: number, fields: string[], values: unknown[]): Promise<boolean> {
         values.push(id);
-        const result = await db.query<any>(
+        const result = await db.query<QueryWriteResult>(
             `UPDATE productos SET ${fields.join(', ')} WHERE id = ? AND eliminado = 0`,
             values
         );
@@ -173,7 +179,7 @@ export class ProductosRepository implements IProductosRepository {
 
     /** Verifica existencia cuando el payload no trae campos de la tabla productos. */
     private async existeProducto(id: number): Promise<boolean> {
-        const rows = await db.query<any[]>('SELECT id FROM productos WHERE id = ? AND eliminado = 0', [id]);
+        const rows = await db.query<{ id: number }[]>('SELECT id FROM productos WHERE id = ? AND eliminado = 0', [id]);
         return Array.isArray(rows) && rows.length > 0;
     }
 
@@ -186,7 +192,7 @@ export class ProductosRepository implements IProductosRepository {
         const stockActual = Number(data.stock ?? data.existencia_actual ?? 0);
         const stockMinimo = Number(data.stock_minimo ?? data.existencia_minima ?? 5);
 
-        const existing = await db.query<any[]>('SELECT id FROM inventario WHERE producto_id = ?', [id]);
+        const existing = await db.query<{ id: number }[]>('SELECT id FROM inventario WHERE producto_id = ?', [id]);
         if (existing && existing.length > 0) {
             await db.query('UPDATE inventario SET existencia_actual = ?, existencia_minima = ? WHERE producto_id = ?', [stockActual, stockMinimo, id]);
         } else {
@@ -197,16 +203,16 @@ export class ProductosRepository implements IProductosRepository {
     async delete(id: number) {
         // Soft delete: marcar como eliminado para mantener historial en tablas con claves foráneas
         await db.query('UPDATE productos SET eliminado = 1 WHERE id = ?', [id]);
-        return { deleted: true, deactivated: false, message: 'Producto eliminado correctamente.' };
+        return { deleted: true, deactivated: false, message: PRODUCTO_MESSAGES.DELETE_OK };
     }
 
     async findCategorias(): Promise<CategoriaEntity[]> {
-        const rows = await db.query<any[]>('SELECT * FROM categorias ORDER BY id ASC');
+        const rows = await db.query<CategoriaEntity[]>('SELECT * FROM categorias ORDER BY id ASC');
         return rows || [];
     }
 
     async createCategoria(nombre: string, descripcion?: string): Promise<CategoriaEntity> {
-        const res = await db.query<any>(
+        const res = await db.query<QueryWriteResult>(
             'INSERT INTO categorias (nombre, descripcion, activa) VALUES (?, ?, 1)',
             [nombre.trim(), descripcion?.trim() || null]
         );

@@ -1,148 +1,52 @@
-import express, { Router, Request, Response } from 'express';
+import { Router } from 'express';
+import express from 'express';
 import { verificarToken, autorizarRol } from '../middleware/auth';
-import { USER_ROLES, HTTP_STATUS, BACKUP_MESSAGES } from '../constants/index.js';
+import { USER_ROLES, BACKUP_DEFAULTS } from '../constants/index.js';
 import { getEnv } from '@/config/env';
-import {
-  BackupError,
-  buildFileName,
-  createBackupDocument,
-  deleteStoredBackup,
-  listStoredBackups,
-  readStoredBackup,
-  resolveStoredFile,
-  restoreBackupDocument,
-  saveBackupToDisk,
-  summarize,
-  validateBackup,
-} from '../services/backup.service.js';
+import { container } from '@/core/container';
 
 /**
  * Rutas de respaldos — solo administradores.
  * Se montan ANTES del express.json() global para poder aceptar archivos grandes.
  */
 const router = Router();
-
-// Todos los errores (BackupError es AppError) fluyen por la cadena
-// centralizada de error handlers registrada en app.ts.
-const handle =
-  (fn: (req: Request, res: Response) => Promise<unknown> | unknown) =>
-  async (req: Request, res: Response, next: (err?: any) => void) => {
-    try {
-      await fn(req, res);
-    } catch (err) {
-      next(err);
-    }
-  };
+const controller = container.backupController;
 
 router.use(verificarToken, autorizarRol(USER_ROLES.ADMIN));
 
 // Rutas de respaldo por archivo: el cuerpo llega crudo y el servidor lo parsea
-// una sola vez. Así el navegador no necesita cargar ni serializar el JSON completo.
-const rawBodyParser = express.raw({ limit: getEnv('BACKUP_MAX_SIZE', '100mb'), type: () => true });
+// una sola vez (ver BackupController.parseRawBackup). Así el navegador no
+// necesita cargar ni serializar el JSON completo.
+const rawBodyParser = express.raw({ limit: getEnv('BACKUP_MAX_SIZE', BACKUP_DEFAULTS.MAX_SIZE), type: () => true });
 
-const parseRawBackup = (req: Request): unknown => {
-  try {
-    return JSON.parse(req.body.toString('utf8'));
-  } catch {
-    throw new BackupError(BACKUP_MESSAGES.INVALID_JSON, HTTP_STATUS.BAD_REQUEST);
-  }
-};
+router.post('/preview-file', rawBodyParser, controller.previewFile);
+router.post('/restore-file', rawBodyParser, controller.restoreFile);
 
-// POST /api/admin/backups/preview-file — valida y resume un respaldo subido como cuerpo crudo
-router.post(
-  '/preview-file',
-  rawBodyParser,
-  handle((req, res) => {
-    const doc = parseRawBackup(req);
-    validateBackup(doc);
-    res.json(summarize(doc));
-  })
-);
-
-// POST /api/admin/backups/restore-file — restaura desde un respaldo subido como cuerpo crudo
-router.post(
-  '/restore-file',
-  rawBodyParser,
-  handle(async (req, res) => {
-    const doc = parseRawBackup(req);
-    validateBackup(doc);
-    const result = await restoreBackupDocument(doc);
-    res.json({ message: 'Respaldo restaurado correctamente.', ...result });
-  })
-);
-
-// Límite específico para backups: 100MB (reducido de 200MB)
-router.use(express.json({ limit: getEnv('BACKUP_MAX_SIZE', '100mb') }));
+// Límite específico para backups
+router.use(express.json({ limit: getEnv('BACKUP_MAX_SIZE', BACKUP_DEFAULTS.MAX_SIZE) }));
 
 // GET /api/admin/backups — lista de respaldos guardados en el servidor
-router.get('/', handle((_req, res) => res.json(listStoredBackups())));
+router.get('/', controller.list);
 
 // POST /api/admin/backups — crea y guarda un respaldo en el servidor
-router.post(
-  '/',
-  handle(async (req, res) => {
-    const info = await saveBackupToDisk('respaldo', typeof req.body?.label === 'string' ? req.body.label : undefined);
-    res.status(HTTP_STATUS.CREATED).json(info);
-  })
-);
+router.post('/', controller.create);
 
 // GET /api/admin/backups/export — descarga un respaldo al momento
-router.get(
-  '/export',
-  handle(async (_req, res) => {
-    const doc = await createBackupDocument('Descarga manual');
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${buildFileName()}"`);
-    res.send(JSON.stringify(doc));
-  })
-);
+router.get('/export', controller.exportBackup);
 
 // POST /api/admin/backups/preview — valida un archivo y devuelve su resumen (sin aplicar)
-router.post(
-  '/preview',
-  handle((req, res) => {
-    validateBackup(req.body);
-    res.json(summarize(req.body));
-  })
-);
+router.post('/preview', controller.preview);
 
 // POST /api/admin/backups/import — restaura desde un archivo subido
-router.post(
-  '/import',
-  handle(async (req, res) => {
-    validateBackup(req.body);
-    const result = await restoreBackupDocument(req.body);
-    res.json({ message: 'Respaldo restaurado correctamente.', ...result });
-  })
-);
+router.post('/import', controller.importBackup);
 
 // GET /api/admin/backups/:file/download
-router.get(
-  '/:file/download',
-  handle((req, res) => {
-    const full = resolveStoredFile(String(req.params.file));
-    res.download(full, String(req.params.file));
-  })
-);
+router.get('/:file/download', controller.download);
 
 // POST /api/admin/backups/:file/restore
-router.post(
-  '/:file/restore',
-  handle(async (req, res) => {
-    const doc = readStoredBackup(String(req.params.file));
-    validateBackup(doc);
-    const result = await restoreBackupDocument(doc);
-    res.json({ message: 'Respaldo restaurado correctamente.', ...result });
-  })
-);
+router.post('/:file/restore', controller.restoreStored);
 
 // DELETE /api/admin/backups/:file
-router.delete(
-  '/:file',
-  handle((req, res) => {
-    deleteStoredBackup(String(req.params.file));
-    res.json({ message: 'Respaldo eliminado.' });
-  })
-);
+router.delete('/:file', controller.remove);
 
 export default router;

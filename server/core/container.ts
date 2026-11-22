@@ -35,6 +35,7 @@ import { AuthService } from '@/services/auth.service';
 import { AuthController } from '@/controllers/auth';
 import { PrintController } from '@/controllers/print';
 import { PrintTicketService } from '@/services/printTicket.service';
+import { BackupController } from '@/controllers/backup';
 
 /**
  * Contenedor de Inversión de Control (IoC) y Dependency Injection (DI)
@@ -84,6 +85,7 @@ export class DIContainer {
     readonly cuentasController = new CuentasController(this.cuentasService);
     readonly authController = new AuthController(this.authService);
     readonly printController = new PrintController(this.printTicketService);
+    readonly backupController = new BackupController();
 }
 
 export const container = new DIContainer();

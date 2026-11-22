@@ -11,8 +11,15 @@ const __dirname = dirname(__filename);
 
 const useSqlite = getEnv('DB_CLIENT') === 'sqlite' || (!isProduction && getEnv('DB_CLIENT') !== 'mysql');
 
+/** Resultado normalizado de INSERT/UPDATE/DELETE en ambos adaptadores. */
+export interface QueryWriteResult {
+    insertId: number;
+    affectedRows: number;
+    changes: number;
+}
+
 export interface DbConnection {
-    query<T = any>(sql: string, params?: any): Promise<T>;
+    query<T = any>(sql: string, params?: unknown[]): Promise<T>;
     beginTransaction(): Promise<void>;
     commit(): Promise<void>;
     rollback(): Promise<void>;
@@ -21,7 +28,7 @@ export interface DbConnection {
 }
 
 export interface DbClient {
-    query<T = any>(sql: string, params?: any): Promise<any>;
+    query<T = any>(sql: string, params?: unknown[]): Promise<T>;
     getConnection(): Promise<DbConnection>;
     [key: string]: any;
 }

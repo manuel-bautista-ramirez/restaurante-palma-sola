@@ -1,10 +1,11 @@
-import db from '../config/db.js';
+import db, { type QueryWriteResult } from '../config/db.js';
 import type {
     ICuentaRepository,
     CuentaEntity,
     PrecuentaInput,
     PrecuentaResult
 } from './interfaces/ICuentaRepository.js';
+import type { DetallePedidoEntity } from './interfaces/IPedidosRepository.js';
 import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, ITEM_STATES } from '../constants/index.js';
 
 interface PedidoActivoRow {
@@ -22,6 +23,26 @@ interface CuentaExistenteRow {
     mesero_id?: number | null;
 }
 
+/** Fila del listado de cuentas activas (JOIN cuentas + mesas + pedidos + usuarios). */
+interface CuentaListRow {
+    mesa_id: number;
+    mesa_numero?: number;
+    mesa_zona?: string | null;
+    cuenta_id: number;
+    subtotal?: number;
+    descuento?: number;
+    total?: number;
+    estado?: string;
+    pedido_ids: string;
+    mesero_id?: number | null;
+    mesero_nombre?: string | null;
+    cajero_nombre?: string | null;
+}
+
+interface SubtotalRow {
+    subtotal: number | null;
+}
+
 /**
  * Repositorio portable de cuentas.
  * SQL compatible con ambos motores: `?`, IN (?) con arrays (expandido
@@ -32,7 +53,7 @@ export class CuentasRepository implements ICuentaRepository {
         await this.sincronizarCuentasActivas();
 
         // Obtener cuentas activas (una por mesa)
-        const rows = await db.query<any[]>(`
+        const rows = await db.query<CuentaListRow[]>(`
             SELECT
                 c.mesa_id,
                 m.numero AS mesa_numero,
@@ -68,7 +89,7 @@ export class CuentasRepository implements ICuentaRepository {
         if (rows.length === 0) return [];
 
         await this.adjuntarItems(rows);
-        return rows as CuentaEntity[];
+        return rows as unknown as CuentaEntity[];
     }
 
     /**
@@ -91,8 +112,8 @@ export class CuentasRepository implements ICuentaRepository {
             }
 
             await this.repararMeserosNulos();
-        } catch (syncErr: any) {
-            console.error('Error sincronizando cuentas activas:', syncErr.message);
+        } catch (syncErr: unknown) {
+            console.error('Error sincronizando cuentas activas:', syncErr instanceof Error ? syncErr.message : syncErr);
         }
     }
 
@@ -167,7 +188,7 @@ export class CuentasRepository implements ICuentaRepository {
     }
 
     private async subtotalPedido(pedidoId: number): Promise<number> {
-        const rows = await db.query<any[]>(
+        const rows = await db.query<SubtotalRow[]>(
             'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id = ?',
             [pedidoId]
         );
@@ -175,7 +196,7 @@ export class CuentasRepository implements ICuentaRepository {
     }
 
     private async subtotalPedidos(pedidoIds: number[]): Promise<number> {
-        const rows = await db.query<any[]>(
+        const rows = await db.query<SubtotalRow[]>(
             'SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)',
             [pedidoIds]
         );
@@ -195,18 +216,18 @@ export class CuentasRepository implements ICuentaRepository {
                 )
                 WHERE mesero_id IS NULL AND estado != '${CUENTA_STATES.PAID}'
             `);
-        } catch (fillErr: any) {
-            console.error('Error al actualizar mesero_id en cuentas:', fillErr.message);
+        } catch (fillErr: unknown) {
+            console.error('Error al actualizar mesero_id en cuentas:', fillErr instanceof Error ? fillErr.message : fillErr);
         }
     }
 
     /** Adjunta los items de todos los pedidos de cada cuenta consolidada. */
-    private async adjuntarItems(rows: any[]): Promise<void> {
+    private async adjuntarItems(rows: Array<CuentaListRow & { items?: DetallePedidoEntity[] }>): Promise<void> {
         try {
-            const pedidoIdsArray = rows.flatMap((r: any) => r.pedido_ids.split(',').map(Number));
+            const pedidoIdsArray = rows.flatMap(r => r.pedido_ids.split(',').map(Number));
             if (pedidoIdsArray.length === 0) return;
 
-            const allItems = await db.query<any[]>(`
+            const allItems = await db.query<DetallePedidoEntity[]>(`
                 SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
                 FROM detalle_pedido dp
                 JOIN productos pr ON dp.producto_id = pr.id
@@ -214,7 +235,7 @@ export class CuentasRepository implements ICuentaRepository {
                 ORDER BY dp.id ASC
             `, [pedidoIdsArray]);
 
-            const itemsByPedido = new Map<number, any[]>();
+            const itemsByPedido = new Map<number, DetallePedidoEntity[]>();
             for (const item of (allItems || [])) {
                 if (!itemsByPedido.has(item.pedido_id)) {
                     itemsByPedido.set(item.pedido_id, []);
@@ -231,13 +252,13 @@ export class CuentasRepository implements ICuentaRepository {
                     cuenta.items.push(...items);
                 }
             }
-        } catch (itemErr: any) {
-            console.error('Error cargando items de cuentas:', itemErr.message);
+        } catch (itemErr: unknown) {
+            console.error('Error cargando items de cuentas:', itemErr instanceof Error ? itemErr.message : itemErr);
         }
     }
 
     async findById(id: number): Promise<CuentaEntity | null> {
-        const rows = await db.query<any[]>(`
+        const rows = await db.query<CuentaEntity[]>(`
             SELECT c.*, m.numero AS mesa_numero, m.zona AS mesa_zona,
                    COALESCE(c.mesero_id, p.mesero_id) AS mesero_id,
                    COALESCE(u.nombre, up.nombre) AS mesero_nombre
@@ -252,7 +273,7 @@ export class CuentasRepository implements ICuentaRepository {
         if (rows.length === 0) return null;
         const cuenta = rows[0];
 
-        const items = await db.query<any[]>(`
+        const items = await db.query<DetallePedidoEntity[]>(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
@@ -260,11 +281,11 @@ export class CuentasRepository implements ICuentaRepository {
         `, [cuenta.pedido_id]);
 
         cuenta.items = items;
-        return cuenta as CuentaEntity;
+        return cuenta;
     }
 
     async findByMesaId(mesaId: number): Promise<CuentaEntity | null> {
-        const rows = await db.query<any[]>(`
+        const rows = await db.query<CuentaEntity[]>(`
             SELECT c.*, m.numero AS mesa_numero, m.zona AS mesa_zona,
                    COALESCE(c.mesero_id, p.mesero_id) AS mesero_id,
                    COALESCE(u.nombre, up.nombre) AS mesero_nombre
@@ -281,7 +302,7 @@ export class CuentasRepository implements ICuentaRepository {
         if (rows.length === 0) return null;
         const cuenta = rows[0];
 
-        const items = await db.query<any[]>(`
+        const items = await db.query<DetallePedidoEntity[]>(`
             SELECT dp.*, pr.nombre AS producto_nombre, pr.codigo
             FROM detalle_pedido dp
             JOIN productos pr ON dp.producto_id = pr.id
@@ -289,7 +310,7 @@ export class CuentasRepository implements ICuentaRepository {
         `, [cuenta.pedido_id]);
 
         cuenta.items = items;
-        return cuenta as CuentaEntity;
+        return cuenta;
     }
 
     async generarPrecuenta(input: PrecuentaInput): Promise<PrecuentaResult> {
@@ -298,7 +319,7 @@ export class CuentasRepository implements ICuentaRepository {
         try {
             await conn.beginTransaction();
 
-            const items = await conn.query<any[]>(
+            const items = await conn.query<{ cantidad: number; precio_unitario: number }[]>(
                 'SELECT cantidad, precio_unitario FROM detalle_pedido WHERE pedido_id = ?',
                 [pedido_id]
             );
@@ -306,7 +327,7 @@ export class CuentasRepository implements ICuentaRepository {
             const subtotal = items.reduce((sum, i) => sum + (i.cantidad * i.precio_unitario), 0);
             const total = Math.max(0, subtotal - descuento);
 
-            const existing = await conn.query<any[]>(
+            const existing = await conn.query<{ id: number }[]>(
                 'SELECT id FROM cuentas WHERE pedido_id = ?',
                 [pedido_id]
             );
@@ -319,7 +340,7 @@ export class CuentasRepository implements ICuentaRepository {
                     [subtotal, descuento, total, cuentaId]
                 );
             } else {
-                const result = await conn.query<any>(
+                const result = await conn.query<QueryWriteResult>(
                     `INSERT INTO cuentas (mesa_id, pedido_id, subtotal, descuento, total, estado) VALUES (?, ?, ?, ?, ?, '${CUENTA_STATES.PRE_BILL}')`,
                     [mesa_id, pedido_id, subtotal, descuento, total]
                 );

@@ -1,3 +1,11 @@
+export interface ProductoModificadores {
+    permite_doble_guarnicion?: boolean;
+    precio_doble_guarnicion?: number;
+    permite_quitar_ingredientes?: boolean;
+    permite_cambios?: boolean;
+    [key: string]: unknown;
+}
+
 export interface ProductoEntity {
     id: number;
     categoria_id: number;
@@ -9,13 +17,13 @@ export interface ProductoEntity {
     area?: string;
     disponible?: boolean | number;
     controla_inventario?: boolean | number;
-    ingredientes?: any;
-    guarniciones?: any;
-    modificadores?: any;
+    ingredientes?: string[];
+    guarniciones?: string[];
+    modificadores?: ProductoModificadores;
     stock?: number;
     stock_minimo?: number;
     eliminado?: number;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 export interface ProductoInput {
@@ -27,14 +35,15 @@ export interface ProductoInput {
     area?: string;
     disponible?: boolean;
     controla_inventario?: boolean;
-    ingredientes?: any;
-    guarniciones?: any;
-    modificadores?: any;
+    /** Acepta array (se serializa) o string JSON ya serializado. */
+    ingredientes?: string[] | string;
+    guarniciones?: string[] | string;
+    modificadores?: ProductoModificadores | string;
     existencia_inicial?: number;
     existencia_minima?: number;
     stock?: number;
     stock_minimo?: number;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 export interface CategoriaEntity {

@@ -151,6 +151,9 @@ export const ALMACEN_CATEGORIAS = {
 } as const;
 export type AlmacenCategoria = (typeof ALMACEN_CATEGORIAS)[keyof typeof ALMACEN_CATEGORIAS];
 
+// Unidad de medida por defecto para insumos de almacén
+export const ALMACEN_DEFAULT_UNIDAD = 'unidades';
+
 // Tipos de movimiento en almacén
 export const ALMACEN_MOVIMIENTOS = {
   ENTRY: 'entrada',
@@ -217,6 +220,13 @@ export const DEFAULT_BUSINESS_NAME = 'RESTAURANTE LA PALMA SOLA';
 
 // Prefijo de sala personal en Socket.IO (user_<id>)
 export const SOCKET_USER_PREFIX = 'user_';
+
+// Valores por defecto del dominio de respaldos
+export const BACKUP_DEFAULTS = {
+  MAX_SIZE: '100mb',
+  EXPORT_LABEL: 'Descarga manual',
+  FILE_PREFIX: 'respaldo',
+} as const;
 
 // Orígenes locales permitidos por CORS en desarrollo
 export const LOCAL_CORS_ORIGINS = [

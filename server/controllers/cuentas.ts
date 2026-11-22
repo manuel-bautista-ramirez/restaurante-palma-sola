@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { CuentasService } from '../services/cuentas.service';
-import { USER_ROLES, HTTP_STATUS } from '../constants/index.js';
+import { USER_ROLES, HTTP_STATUS, CUENTA_MESSAGES } from '../constants/index.js';
 
 export class CuentasController {
     constructor(private readonly cuentasService: CuentasService) {}
@@ -29,7 +29,7 @@ export class CuentasController {
             const result = await this.cuentasService.getById(Number(req.params.id));
             if (result.isErr()) return next(result.error);
             if (!result.value) {
-                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Cuenta no encontrada.' });
+                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: CUENTA_MESSAGES.NOT_FOUND });
             }
             res.json(result.value);
         } catch (err) {
@@ -42,7 +42,7 @@ export class CuentasController {
             const result = await this.cuentasService.getByMesaId(Number(req.params.mesaId));
             if (result.isErr()) return next(result.error);
             if (!result.value) {
-                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'No hay cuenta activa para esta mesa.' });
+                return res.status(HTTP_STATUS.NOT_FOUND).json({ error: CUENTA_MESSAGES.ACTIVE_NOT_FOUND });
             }
             res.json(result.value);
         } catch (err) {
@@ -60,7 +60,7 @@ export class CuentasController {
             });
             if (result.isErr()) return next(result.error);
             res.status(HTTP_STATUS.CREATED).json({
-                message: 'Pre-cuenta generada',
+                message: CUENTA_MESSAGES.PRECUENTA_GENERATED,
                 cuenta: result.value
             });
         } catch (err) {

@@ -1,3 +1,5 @@
+import type { DetallePedidoEntity } from './IPedidosRepository.js';
+
 export interface CuentaEntity {
     id: number;
     mesa_id: number;
@@ -12,8 +14,8 @@ export interface CuentaEntity {
     mesero_id?: number | null;
     mesero_nombre?: string | null;
     cajero_nombre?: string | null;
-    items?: any[];
-    [key: string]: any;
+    items?: DetallePedidoEntity[];
+    [key: string]: unknown;
 }
 
 export interface PrecuentaInput {

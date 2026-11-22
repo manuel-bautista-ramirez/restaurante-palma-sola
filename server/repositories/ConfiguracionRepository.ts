@@ -1,5 +1,13 @@
-import db from '../config/db.js';
+import db, { type QueryWriteResult } from '../config/db.js';
 import type { ConfiguracionRestaurante, ConfiguracionUpdate, IConfiguracionRepository } from './interfaces/IConfiguracionRepository.js';
+
+/** Campos editables de configuración (columna = clave del DTO). */
+const CAMPOS_EDITABLES = [
+    'nombre_comercial',
+    'telefono',
+    'direccion',
+    'horario_atencion',
+] as const satisfies ReadonlyArray<keyof ConfiguracionUpdate>;
 
 const CONFIG_DEFAULT: ConfiguracionRestaurante = {
     id: 1,
@@ -18,7 +26,7 @@ const CONFIG_DEFAULT: ConfiguracionRestaurante = {
  */
 export class ConfiguracionRepository implements IConfiguracionRepository {
     async get(): Promise<ConfiguracionRestaurante> {
-        const rows = await db.query<any[]>('SELECT * FROM configuracion_restaurante WHERE id = 1');
+        const rows = await db.query<ConfiguracionRestaurante[]>('SELECT * FROM configuracion_restaurante WHERE id = 1');
         if (rows.length > 0) {
             return rows[0] as ConfiguracionRestaurante;
         }
@@ -27,23 +35,13 @@ export class ConfiguracionRepository implements IConfiguracionRepository {
 
     async update(data: ConfiguracionUpdate): Promise<boolean> {
         const updates: string[] = [];
-        const values: any[] = [];
+        const values: Array<string | number | null> = [];
 
-        if (data.nombre_comercial !== undefined) {
-            updates.push('nombre_comercial = ?');
-            values.push(data.nombre_comercial);
-        }
-        if (data.telefono !== undefined) {
-            updates.push('telefono = ?');
-            values.push(data.telefono);
-        }
-        if (data.direccion !== undefined) {
-            updates.push('direccion = ?');
-            values.push(data.direccion);
-        }
-        if (data.horario_atencion !== undefined) {
-            updates.push('horario_atencion = ?');
-            values.push(data.horario_atencion);
+        for (const campo of CAMPOS_EDITABLES) {
+            const valor = data[campo];
+            if (valor === undefined) continue;
+            updates.push(`${campo} = ?`);
+            values.push(valor);
         }
 
         if (updates.length === 0) return false;
@@ -52,7 +50,7 @@ export class ConfiguracionRepository implements IConfiguracionRepository {
         values.push(new Date().toISOString());
         values.push(1); // id
 
-        const result = await db.query<any>(
+        const result = await db.query<QueryWriteResult>(
             `UPDATE configuracion_restaurante SET ${updates.join(', ')} WHERE id = ?`,
             values
         );

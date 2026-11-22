@@ -2,7 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { container } from '@/core/container';
 import { verificarToken, autorizarRol } from '../middleware/auth.js';
-import { USER_ROLES } from '../constants/index.js';
+import { USER_ROLES, AUTH_MESSAGES } from '../constants/index.js';
 
 const router = Router();
 const controller = container.authController;
@@ -13,7 +13,7 @@ const loginLimiter = rateLimit({
     max: 10,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { error: 'Demasiados intentos de inicio de sesión. Por favor, intente de nuevo en 15 minutos.' },
+    message: { error: AUTH_MESSAGES.LOGIN_RATE_LIMIT },
     skipSuccessfulRequests: true, // No contar intentos exitosos contra el límite
 });
 

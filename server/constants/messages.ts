@@ -45,6 +45,7 @@ export const PRODUCTO_MESSAGES = {
     PLATILLO_NOT_AVAILABLE: (nombre: string) => `El platillo "${nombre}" no está disponible.`,
     CATEGORIA_NAME_REQUIRED: 'El nombre de la categoría es obligatorio.',
     DUPLICATE_CATEGORY: 'Ya existe una categoría con ese nombre.',
+    DELETE_OK: 'Producto eliminado correctamente.',
 } as const;
 
 export const INVENTARIO_MESSAGES = {
@@ -92,6 +93,7 @@ export const PAGO_MESSAGES = {
 
 export const AUTH_MESSAGES = {
     INVALID_ROLE: (rolesValidos: string) => `Rol inválido. Roles válidos: ${rolesValidos}`,
+    LOGIN_RATE_LIMIT: 'Demasiados intentos de inicio de sesión. Por favor, intente de nuevo en 15 minutos.',
     USERNAME_IN_USE: 'El nombre de usuario ya está en uso.',
     CANNOT_REMOVE_OWN_ADMIN: 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.',
     CANNOT_DELETE_OWN_ADMIN: 'No puedes eliminar tu propia cuenta de administrador.',
@@ -111,6 +113,8 @@ export const PRINT_MESSAGES = {
     PRINT_OK: (folio: string, printerName: string) => `Ticket ${folio} impreso correctamente en "${printerName}"`,
     UNEXPECTED_RESPONSE: (out: string) => `Respuesta inesperada: ${out}`,
     UNKNOWN_ERROR: 'Error desconocido al imprimir.',
+    LIST_ERROR: 'Error al obtener impresoras',
+    INTERNAL_ERROR: 'Error interno al imprimir.',
 } as const;
 
 export const BACKUP_MESSAGES = {
@@ -126,6 +130,8 @@ export const BACKUP_MESSAGES = {
     DAMAGED_FILE: 'El archivo de respaldo está dañado.',
     INVALID_JSON: 'El archivo está dañado o no es JSON válido.',
     BROKEN_REFERENCES: (count: number) => `El respaldo tiene ${count} referencia(s) rotas entre tablas. No se aplicó ningún cambio.`,
+    RESTORE_OK: 'Respaldo restaurado correctamente.',
+    DELETE_OK: 'Respaldo eliminado.',
 } as const;
 
 export const VENTA_MESSAGES = {
@@ -134,6 +140,9 @@ export const VENTA_MESSAGES = {
 
 export const CUENTA_MESSAGES = {
     REQUIRED_FIELDS: 'mesa_id y pedido_id son requeridos.',
+    NOT_FOUND: 'Cuenta no encontrada.',
+    ACTIVE_NOT_FOUND: 'No hay cuenta activa para esta mesa.',
+    PRECUENTA_GENERATED: 'Pre-cuenta generada',
 } as const;
 
 export const CONFIG_MESSAGES = {

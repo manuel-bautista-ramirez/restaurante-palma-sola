@@ -1,7 +1,10 @@
 import type { Request, Response, NextFunction } from 'express';
 import { AppError } from '@/core/errors/AppError';
-import { HTTP_STATUS } from '@/constants/index';
+import { HTTP_STATUS, PRINT_MESSAGES } from '@/constants/index';
 import type { PrintTicketService } from '@/services/printTicket.service';
+
+const errorMessage = (error: unknown, fallback: string): string =>
+    error instanceof Error ? error.message : fallback;
 
 /**
  * Controlador de impresión.
@@ -10,19 +13,19 @@ import type { PrintTicketService } from '@/services/printTicket.service';
 export class PrintController {
     constructor(private readonly printService: PrintTicketService) {}
 
-    async printers(_req: Request, res: Response): Promise<void> {
+    printers = async (_req: Request, res: Response): Promise<void> => {
         try {
             const printers = await this.printService.listarImpresoras();
             res.json({ ok: true, data: printers });
-        } catch (error: any) {
+        } catch (error) {
             res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
                 ok: false,
-                message: error?.message ?? 'Error al obtener impresoras',
+                message: errorMessage(error, PRINT_MESSAGES.LIST_ERROR),
             });
         }
-    }
+    };
 
-    async ticket(req: Request, res: Response, _next: NextFunction): Promise<void> {
+    ticket = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
         try {
             const { ticket, printerName, paperWidth } = req.body;
             const result = await this.printService.imprimir(ticket, printerName, paperWidth);
@@ -31,7 +34,7 @@ export class PrintController {
                 ok: result.ok,
                 message: result.message,
             });
-        } catch (error: any) {
+        } catch (error) {
             if (error instanceof AppError) {
                 res.status(error.statusCode).json({ ok: false, message: error.message });
                 return;
@@ -39,8 +42,8 @@ export class PrintController {
             console.error('[PrintController] Error:', error);
             res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
                 ok: false,
-                message: error?.message ?? 'Error interno al imprimir.',
+                message: errorMessage(error, PRINT_MESSAGES.INTERNAL_ERROR),
             });
         }
-    }
+    };
 }
