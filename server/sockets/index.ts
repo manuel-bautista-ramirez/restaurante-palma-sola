@@ -1,9 +1,45 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
-import { eventBus } from '../core/events/eventBus.js';
+import { eventBus, type DomainEvents } from '../core/events/eventBus.js';
 import { verificarTokenPayload, JwtUserPayload } from '../middleware/auth.js';
-import { SOCKET_ROOMS, PRODUCT_AREAS, ITEM_STATES, SOCKET_USER_PREFIX } from '../constants/index.js';
+import { SOCKET_ROOMS, PRODUCT_AREAS, ITEM_STATES, SOCKET_USER_PREFIX, SOCKET_MESSAGES } from '../constants/index.js';
 import { buildAllowedOrigins, isOriginAllowed, corsRejectionError } from '../config/cors.js';
+import { MesasEnTiempoRealTracker } from './mesasTracker.js';
+import type { PedidoEntity, DetallePedidoEntity } from '../repositories/interfaces/IPedidosRepository.js';
+import type { ItemState } from '../constants/index.js';
+
+/** Extrae el JWT del handshake: auth.token > Authorization header > cookie httpOnly > query. */
+const extractAuthToken = (socket: Socket): string | null => {
+    const authToken = socket.handshake.auth?.token;
+    const headerToken = socket.handshake.headers?.authorization;
+    const queryToken = socket.handshake.query?.token;
+    const cookieHeader = socket.handshake.headers?.cookie || '';
+    const cookieMatch = cookieHeader.match(/(?:^|;\s*)token=([^;]+)/);
+    const cookieToken = cookieMatch ? decodeURIComponent(cookieMatch[1]) : null;
+
+    return (typeof authToken === 'string' && authToken)
+        || (typeof headerToken === 'string' && headerToken.replace(/^Bearer\s+/i, ''))
+        || cookieToken
+        || (typeof queryToken === 'string' && queryToken)
+        || null;
+};
+
+/** Payload de comanda compartido por cocina y bar (solo cambia la lista de items). */
+const buildComandaPayload = (pedido: PedidoEntity, items: DetallePedidoEntity[]) => ({
+    pedido_id: pedido.id,
+    mesa_numero: pedido.mesa_numero,
+    mesero_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
+    mesero_responsable_id: pedido.mesa_mesero_id ?? pedido.mesero_id,
+    mesero_responsable_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
+    mesero_ayudante_nombre: pedido.mesero_id !== (pedido.mesa_mesero_id ?? pedido.mesero_id)
+        ? pedido.mesero_nombre
+        : null,
+    items,
+    hora: pedido.fecha_creacion
+});
+
+const salaPorArea = (area?: string) =>
+    area === PRODUCT_AREAS.KITCHEN ? SOCKET_ROOMS.COOK : SOCKET_ROOMS.BARTENDER;
 
 export function setupSockets(httpServer: HttpServer): SocketIOServer {
     // Misma política de orígenes que Express (config/cors.ts)
@@ -26,37 +62,27 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
         }
     });
 
+    const mesasTracker = new MesasEnTiempoRealTracker(io);
+
     // ==========================================
     // AUTENTICACIÓN DE CONEXIONES WEBSOCKET
     // ==========================================
     io.use(async (socket, next) => {
         try {
-            const authToken = socket.handshake.auth?.token;
-            const headerToken = socket.handshake.headers?.authorization;
-            const queryToken = socket.handshake.query?.token;
-            // La cookie httpOnly 'token' es la vía principal de autenticación
-            const cookieHeader = socket.handshake.headers?.cookie || '';
-            const cookieMatch = cookieHeader.match(/(?:^|;\s*)token=([^;]+)/);
-            const cookieToken = cookieMatch ? decodeURIComponent(cookieMatch[1]) : null;
-            const token = (typeof authToken === 'string' && authToken)
-                || (typeof headerToken === 'string' && headerToken.replace(/^Bearer\s+/i, ''))
-                || cookieToken
-                || (typeof queryToken === 'string' && queryToken)
-                || null;
-
+            const token = extractAuthToken(socket);
             if (!token) {
-                return next(new Error('Autenticación requerida'));
+                return next(new Error(SOCKET_MESSAGES.AUTH_REQUIRED));
             }
 
             const payload = await verificarTokenPayload(token);
             if (!payload) {
-                return next(new Error('Token inválido o sesión expirada'));
+                return next(new Error(SOCKET_MESSAGES.TOKEN_INVALID_OR_EXPIRED));
             }
 
             socket.data.user = payload;
             next();
-        } catch (err) {
-            next(new Error('Error de autenticación'));
+        } catch {
+            next(new Error(SOCKET_MESSAGES.AUTH_ERROR));
         }
     });
 
@@ -66,133 +92,45 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
 
     // 1. Cuando se crea una nueva comanda
     eventBus.onEvent('pedido:creado', ({ pedido }) => {
-        const itemsCocina = pedido.items?.filter(
-            (i: any) => i.area === PRODUCT_AREAS.KITCHEN
-        ) || [];
+        const itemsCocina = pedido.items?.filter(i => i.area === PRODUCT_AREAS.KITCHEN) || [];
+        const itemsBar = pedido.items?.filter(i => i.area === PRODUCT_AREAS.BAR) || [];
 
-        const itemsBar = pedido.items?.filter(
-            (i: any) => i.area === PRODUCT_AREAS.BAR
-        ) || [];
-
-        // Enviar comanda a cocina
         if (itemsCocina.length > 0) {
-            io.to(SOCKET_ROOMS.COOK).emit('comanda_cocina', {
-                pedido_id: pedido.id,
-                mesa_numero: pedido.mesa_numero,
-                mesero_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
-                mesero_responsable_id: pedido.mesa_mesero_id ?? pedido.mesero_id,
-                mesero_responsable_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
-                mesero_ayudante_nombre: pedido.mesero_id !== (pedido.mesa_mesero_id ?? pedido.mesero_id)
-                    ? pedido.mesero_nombre
-                    : null,
-                items: itemsCocina,
-                hora: pedido.fecha_creacion
-            });
+            io.to(SOCKET_ROOMS.COOK).emit('comanda_cocina', buildComandaPayload(pedido, itemsCocina));
         }
-
-        // Enviar comanda a bar
         if (itemsBar.length > 0) {
-            io.to(SOCKET_ROOMS.BARTENDER).emit('comanda_bar', {
-                pedido_id: pedido.id,
-                mesa_numero: pedido.mesa_numero,
-                mesero_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
-                mesero_responsable_id: pedido.mesa_mesero_id ?? pedido.mesero_id,
-                mesero_responsable_nombre: pedido.mesa_mesero_nombre || pedido.mesero_nombre,
-                mesero_ayudante_nombre: pedido.mesero_id !== (pedido.mesa_mesero_id ?? pedido.mesero_id)
-                    ? pedido.mesero_nombre
-                    : null,
-                items: itemsBar,
-                hora: pedido.fecha_creacion
-            });
+            io.to(SOCKET_ROOMS.BARTENDER).emit('comanda_bar', buildComandaPayload(pedido, itemsBar));
         }
 
-        // Notificar a meseros
+        // Notificar a meseros y administradores
         io.to(SOCKET_ROOMS.WAITER).emit('comanda_creada', pedido);
-
-        // Notificar a administradores
         io.to(SOCKET_ROOMS.ADMIN).emit('comanda_creada', pedido);
     });
 
     // 2. Cuando cambia el estado de un item
     eventBus.onEvent('item:estado_cambiado', (data) => {
-        console.log('Evento item:estado_cambiado recibido:', data);
-        console.log('mesero_id:', data.mesero_id);
-        console.log('Todos los rooms disponibles:', Array.from(io.sockets.adapter.rooms.keys()));
-
-        // Siempre notificar al área de cocina/bar correspondiente para mantener su vista actualizada
-        const salaArea = data.area === PRODUCT_AREAS.KITCHEN ? SOCKET_ROOMS.COOK : SOCKET_ROOMS.BARTENDER;
+        const salaArea = salaPorArea(data.area);
         io.to(salaArea).emit('item_estado_cambiado_area', data);
-        console.log(`Notificación enviada al área ${salaArea} para actualización local`);
 
         if (data.estado === ITEM_STATES.READY) {
-            // Notificación específica para cuando sale a barra
-            io.to(salaArea).emit('item_listo_area', {
-                pedido_id: data.pedidoId,
-                item_id: data.itemId,
-                nombre: data.productoNombre,
-                area: data.area,
-                mesa_numero: data.mesaNumero
-            });
-            console.log(`📡 Notificación de listo enviada al área ${salaArea}`);
-
-            const meseroResponsableId = Number(data.mesero_responsable_id ?? data.mesero_id) || null;
-            const meseroAyudanteId = Number(data.mesero_id) || null;
-            const destinatarios = Array.from(new Set(
-                [meseroResponsableId, meseroAyudanteId].filter((id): id is number => id !== null)
-            ));
-
-            for (const meseroId of destinatarios) {
-                const esResponsable = meseroId === meseroResponsableId;
-                io.to(`${SOCKET_USER_PREFIX}${meseroId}`).emit('item_listo', {
-                    pedido_id: data.pedidoId,
-                    item_id: data.itemId,
-                    nombre: data.productoNombre,
-                    area: data.area,
-                    mesa_numero: data.mesaNumero,
-                    destinatario_id: meseroId,
-                    es_responsable: esResponsable,
-                    mesero_responsable_id: meseroResponsableId,
-                    mesero_responsable_nombre: data.mesero_responsable_nombre,
-                    mesero_ayudante_id: meseroAyudanteId !== meseroResponsableId ? meseroAyudanteId : null,
-                    mesero_ayudante_nombre: data.mesero_ayudante_nombre
-                });
-            }
-
-            // Notifica a administradores y meseros para actualizar la barra de pase
-            console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: listo)');
-            io.emit('item_estado_actualizado', data);
-        } else if (data.estado === ITEM_STATES.DELIVERED) {
-            console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: entregado)');
-            io.emit('item_estado_actualizado', data);
-        } else if (data.estado === ITEM_STATES.SERVED) {
-            // Notificar a todos cuando el platillo pasa a 'servido' (Sirviendo en cocina)
-            console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: servido)');
-            io.emit('item_estado_actualizado', data);
-        } else if (data.estado === ITEM_STATES.IN_PREPARATION) {
-            // Notificar a todos cuando el platillo inicia preparación
-            console.log('Emitiendo item_estado_actualizado a todos los clientes (estado: en_preparacion)');
-            io.emit('item_estado_actualizado', data);
-        } else {
-            console.log(`Estado ${data.estado} procesado`);
-            io.emit('item_estado_actualizado', data);
+            notificarItemListo(io, data, salaArea);
         }
+
+        // Todos los estados notifican a todos los clientes para actualizar vistas
+        io.emit('item_estado_actualizado', data);
     });
 
     // Cuando se elimina un item de un pedido antes de prepararlo
     eventBus.onEvent('item:eliminado', (data) => {
-        console.log('Evento item:eliminado emitido por socket:', data);
-        const salaArea = data.area === PRODUCT_AREAS.KITCHEN ? SOCKET_ROOMS.COOK : SOCKET_ROOMS.BARTENDER;
-        io.to(salaArea).emit('item_eliminado', data);
-        io.emit('item_estado_actualizado', { ...data, estado: 'eliminado' });
+        io.to(salaPorArea(data.area)).emit('item_eliminado', data);
+        io.emit('item_estado_actualizado', { ...data, estado: ITEM_EVENT_STATES.ELIMINADO });
         io.emit('comanda_creada', data);
     });
 
     // Cuando se cambia un item de un pedido por otro platillo
     eventBus.onEvent('item:cambiado', (data) => {
-        console.log('Evento item:cambiado emitido por socket:', data);
-        const salaArea = data.area === PRODUCT_AREAS.KITCHEN ? SOCKET_ROOMS.COOK : SOCKET_ROOMS.BARTENDER;
-        io.to(salaArea).emit('item_cambiado', data);
-        io.emit('item_estado_actualizado', { ...data, estado: 'cambiado' });
+        io.to(salaPorArea(data.area)).emit('item_cambiado', data);
+        io.emit('item_estado_actualizado', { ...data, estado: ITEM_EVENT_STATES.CAMBIADO });
         io.emit('comanda_creada', data);
     });
 
@@ -209,72 +147,28 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     // 7. Cuando un usuario es desactivado o eliminado por el administrador
     eventBus.onEvent('usuario:desactivado', (data) => {
         console.log(`Cerrando sesión forzosa por WebSockets para usuario ${data.userId}: ${data.motivo}`);
-        console.log(`Sala objetivo: user_${data.userId}`);
-        console.log(`Rooms disponibles:`, Array.from(io.sockets.adapter.rooms.keys()));
-        const room = io.sockets.adapter.rooms.get(`user_${data.userId}`);
-        console.log(`Sala user_${data.userId} existe:`, !!room);
-        console.log(`Clientes en sala:`, room ? Array.from(room) : 'Ninguno');
-        io.to(`user_${data.userId}`).emit('sesion_cerrada', data);
+        io.to(`${SOCKET_USER_PREFIX}${data.userId}`).emit('sesion_cerrada', data);
         io.emit('usuario_inactivo', data);
     });
 
     // 8. Cuando se actualiza un producto (suspende/activa)
     eventBus.onEvent('producto:actualizado', (data) => {
-        console.log('Evento producto:actualizado recibido:', data);
         io.emit('producto_actualizado', data);
     });
 
     // 9. Cuando se actualiza la foto de perfil de un usuario
     eventBus.onEvent('usuario:foto_actualizada', (data) => {
-        console.log('Evento usuario:foto_actualizada recibido:', data);
         io.emit('usuario_foto_actualizada', data);
     });
 
-    // ==========================================
-    // ==========================================
-    // CONTROL DE MESAS ATENDIDAS EN TIEMPO REAL
-    // ==========================================
-    interface MesaAtendidaInfo {
-        mesaId: number;
-        meseroId: number;
-        meseroNombre: string;
-        socketId: string;
-        iniciadoEn: string;
-    }
-
-    const mesasAtendidas = new Map<number, MesaAtendidaInfo>();
-    const mesasEnCaptura = new Map<number, MesaAtendidaInfo>();
-
-    const obtenerEstadoMesas = (mesas: Map<number, MesaAtendidaInfo>) =>
-        Array.from(mesas.values()).map(m => ({
-            mesaId: m.mesaId,
-            meseroId: m.meseroId,
-            meseroNombre: m.meseroNombre,
-            iniciadoEn: m.iniciadoEn
-        }));
-
-    const emitirMesasAtendidas = () => {
-        const lista = obtenerEstadoMesas(mesasAtendidas);
-        io.emit('mesas_atendidas_actualizadas', lista);
-    };
-
-    const emitirMesasEnCaptura = () => {
-        io.emit('mesas_en_captura_actualizadas', obtenerEstadoMesas(mesasEnCaptura));
-    };
-
-    const liberarMesaAtendida = (mesaId?: number) => {
-        if (mesaId && mesasAtendidas.delete(Number(mesaId))) {
-            emitirMesasAtendidas();
-        }
-    };
-
+    // Pagos que liberan la mesa atendida
     eventBus.onEvent('pago:procesado', (data) => {
-        liberarMesaAtendida(data?.mesaId);
+        mesasTracker.liberarMesa(data.mesaId);
         io.emit('pago_procesado', data);
     });
 
     eventBus.onEvent('pago:confirmado', (data) => {
-        liberarMesaAtendida(data?.mesaId);
+        mesasTracker.liberarMesa(data.mesaId);
         io.emit('pago_confirmado', data);
     });
 
@@ -285,7 +179,6 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
     io.on('connection', (socket: Socket) => {
         console.log(`🔌 Cliente conectado: ${socket.id} desde ${socket.handshake.headers.origin}`);
 
-        // Mensaje de bienvenida
         socket.emit('welcome', {
             status: 'connected',
             service: 'Restaurante La Palma Sola WebSocket',
@@ -294,126 +187,99 @@ export function setupSockets(httpServer: HttpServer): SocketIOServer {
             timestamp: new Date().toISOString()
         });
 
-        // Enviar estado actual de mesas que están siendo atendidas
-        socket.emit('mesas_atendidas_actualizadas', Array.from(mesasAtendidas.values()).map(m => ({
-            mesaId: m.mesaId,
-            meseroId: m.meseroId,
-            meseroNombre: m.meseroNombre,
-            iniciadoEn: m.iniciadoEn
-        })));
-        socket.emit('mesas_en_captura_actualizadas', obtenerEstadoMesas(mesasEnCaptura));
+        // Estado actual de mesas atendidas y en captura
+        socket.emit('mesas_atendidas_actualizadas', mesasTracker.listarAtendidas());
+        socket.emit('mesas_en_captura_actualizadas', mesasTracker.listarCaptura());
 
-        // Solicitar lista activa de mesas atendidas
         socket.on('obtener_mesas_atendidas', () => {
-            socket.emit('mesas_atendidas_actualizadas', Array.from(mesasAtendidas.values()).map(m => ({
-                mesaId: m.mesaId,
-                meseroId: m.meseroId,
-                meseroNombre: m.meseroNombre,
-                iniciadoEn: m.iniciadoEn
-            })));
+            socket.emit('mesas_atendidas_actualizadas', mesasTracker.listarAtendidas());
         });
 
         socket.on('obtener_mesas_en_captura', () => {
-            socket.emit('mesas_en_captura_actualizadas', obtenerEstadoMesas(mesasEnCaptura));
+            socket.emit('mesas_en_captura_actualizadas', mesasTracker.listarCaptura());
         });
 
         socket.on('mesa:iniciar_captura', (
             data: { mesaId: number },
             acknowledge?: (response: { ok: boolean; meseroNombre?: string }) => void
         ) => {
-            const user = socket.data.user as JwtUserPayload | undefined;
-            if (!user || !data || !Number(data.mesaId)) {
+            const user = getSocketUser(socket);
+            if (!user || !data?.mesaId) {
                 acknowledge?.({ ok: false });
                 return;
             }
-
-            const mesaId = Number(data.mesaId);
-            const capturaActual = mesasEnCaptura.get(mesaId);
-            if (capturaActual && capturaActual.socketId !== socket.id) {
-                acknowledge?.({ ok: false, meseroNombre: capturaActual.meseroNombre });
-                return;
-            }
-
-            mesasEnCaptura.set(mesaId, {
-                mesaId,
-                meseroId: user.id,
-                meseroNombre: user.nombre,
-                socketId: socket.id,
-                iniciadoEn: new Date().toISOString()
-            });
-            emitirMesasEnCaptura();
-            acknowledge?.({ ok: true });
+            acknowledge?.(mesasTracker.iniciarCaptura(user, Number(data.mesaId), socket.id));
         });
 
         socket.on('mesa:terminar_captura', (data: { mesaId: number }) => {
-            if (!data || !data.mesaId) return;
-            const mesaId = Number(data.mesaId);
-            if (mesasEnCaptura.get(mesaId)?.socketId === socket.id) {
-                mesasEnCaptura.delete(mesaId);
-                emitirMesasEnCaptura();
-            }
+            if (!data?.mesaId) return;
+            mesasTracker.terminarCaptura(Number(data.mesaId), socket.id);
         });
 
-        // El primer mesero que registra un pedido queda como responsable de la mesa.
         socket.on('mesa:iniciar_atencion', (data: { mesaId: number }) => {
-            const user = socket.data.user as JwtUserPayload | undefined;
-            if (!user || !data || !data.mesaId) return;
-            const mesaId = Number(data.mesaId);
-            if (!mesasAtendidas.has(mesaId)) {
-                console.log(`Mesero "${user.nombre}" (#${user.id}) quedó como responsable de la Mesa #${mesaId}`);
-                mesasAtendidas.set(mesaId, {
-                    mesaId,
-                    meseroId: user.id,
-                    meseroNombre: user.nombre,
-                    socketId: socket.id,
-                    iniciadoEn: new Date().toISOString()
-                });
-
-                emitirMesasAtendidas();
-            }
+            const user = getSocketUser(socket);
+            if (!user || !data?.mesaId) return;
+            mesasTracker.iniciarAtencion(user, Number(data.mesaId), socket.id);
         });
 
-        // Un mesero sale de la comanda o termina el pedido
         socket.on('mesa:terminar_atencion', (data: { mesaId: number }) => {
-            if (!data || !data.mesaId) return;
-            const mesaId = Number(data.mesaId);
-            if (mesasAtendidas.get(mesaId)?.socketId === socket.id) {
-                console.log(`Mesa #${mesaId} liberada de atención`);
-                mesasAtendidas.delete(mesaId);
-                emitirMesasAtendidas();
-            }
+            if (!data?.mesaId) return;
+            mesasTracker.terminarAtencion(Number(data.mesaId), socket.id);
         });
 
-        // Unirse a una sala según el rol
-        // FIX: El rol se toma del token JWT verificado, no del payload declarado por el cliente
-        socket.on('unirse_sala', (_data?: unknown) => {
-            const tokenUser = socket.data.user;
+        // Unirse a sala por rol verificado en el token (nunca por payload del cliente)
+        socket.on('unirse_sala', () => {
+            const tokenUser = socket.data.user as JwtUserPayload | undefined;
             if (!tokenUser) return;
 
-            const rol = tokenUser.rol;
-            const userId = tokenUser.id;
-
-            // Unirse a sala por rol verificado en el token
-            socket.join(rol);
-            socket.join(`user_${userId}`);
-            console.log(`  └─ ${socket.id} unido a sala: ${rol} y user_${userId}`);
+            socket.join(tokenUser.rol);
+            socket.join(`${SOCKET_USER_PREFIX}${tokenUser.id}`);
+            console.log(`  └─ ${socket.id} unido a sala: ${tokenUser.rol} y ${SOCKET_USER_PREFIX}${tokenUser.id}`);
         });
 
-        // La responsabilidad de la mesa permanece hasta que se liquide la cuenta.
         socket.on('disconnect', () => {
             console.log(`🔌 Cliente desconectado: ${socket.id}`);
-            let huboCapturas = false;
-            for (const [mesaId, info] of mesasEnCaptura.entries()) {
-                if (info.socketId === socket.id) {
-                    mesasEnCaptura.delete(mesaId);
-                    huboCapturas = true;
-                }
-            }
-            if (huboCapturas) {
-                emitirMesasEnCaptura();
-            }
+            mesasTracker.liberarPorSocket(socket.id);
         });
     });
 
     return io;
+}
+
+const getSocketUser = (socket: Socket): JwtUserPayload | undefined =>
+    socket.data.user as JwtUserPayload | undefined;
+
+type ItemEstadoData = DomainEvents['item:estado_cambiado'];
+
+/** Notifica al área y a los meseros responsables/ayudantes cuando un item está listo. */
+function notificarItemListo(io: SocketIOServer, data: ItemEstadoData, salaArea: string): void {
+    io.to(salaArea).emit('item_listo_area', {
+        pedido_id: data.pedidoId,
+        item_id: data.itemId,
+        nombre: data.productoNombre,
+        area: data.area,
+        mesa_numero: data.mesaNumero
+    });
+
+    const meseroResponsableId = Number(data.mesero_responsable_id ?? data.mesero_id) || null;
+    const meseroAyudanteId = Number(data.mesero_id) || null;
+    const destinatarios = Array.from(new Set(
+        [meseroResponsableId, meseroAyudanteId].filter((id): id is number => id !== null)
+    ));
+
+    for (const meseroId of destinatarios) {
+        io.to(`${SOCKET_USER_PREFIX}${meseroId}`).emit('item_listo', {
+            pedido_id: data.pedidoId,
+            item_id: data.itemId,
+            nombre: data.productoNombre,
+            area: data.area,
+            mesa_numero: data.mesaNumero,
+            destinatario_id: meseroId,
+            es_responsable: meseroId === meseroResponsableId,
+            mesero_responsable_id: meseroResponsableId,
+            mesero_responsable_nombre: data.mesero_responsable_nombre,
+            mesero_ayudante_id: meseroAyudanteId !== meseroResponsableId ? meseroAyudanteId : null,
+            mesero_ayudante_nombre: data.mesero_ayudante_nombre
+        });
+    }
 }

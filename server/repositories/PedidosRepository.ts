@@ -206,7 +206,7 @@ export class PedidosRepository implements IPedidosRepository {
     async updateItemEstado(pedidoId: number, itemId: number, estado: string): Promise<boolean> {
         // 'entregado' tiene su propio método dedicado: marcarEntregado()
         if (estado === ITEM_STATES.DELIVERED) {
-            throw new BadRequestError(PEDIDO_MESSAGES.MUST_USE_MARK_DELIVERED);
+            throw new BadRequestError(PEDIDO_MESSAGES.MUST_USE_MARK_DELIVERED());
         }
 
         // Determinar qué campo de timestamp actualizar según el nuevo estado

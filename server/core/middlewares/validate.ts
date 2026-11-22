@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodSchema, ZodError } from 'zod';
 import { ValidationError } from '../errors/AppError.js';
+import { VALIDATION_MESSAGES } from '../../constants/index.js';
 
 interface RequestValidationSchemas {
     body?: ZodSchema;
@@ -51,7 +52,7 @@ export const validate = (schemas: RequestValidationSchemas | ZodSchema) => {
             next();
         } catch (error) {
             if (error instanceof ZodError) {
-                return next(new ValidationError('Error en la validación de los datos enviados', formatZodError(error)));
+                return next(new ValidationError(VALIDATION_MESSAGES.INVALID_DATA, formatZodError(error)));
             }
             next(error);
         }

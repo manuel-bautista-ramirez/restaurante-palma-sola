@@ -26,7 +26,7 @@ export const PEDIDO_MESSAGES = {
         `No se puede cambiar el platillo "${nombre}" porque ya se encuentra en estado '${estado}' (solo se puede cambiar antes de iniciar su preparación).`,
     CANNOT_CHANGE_ITEM_NO_NAME: (estado: string) =>
         `No se puede cambiar el platillo porque ya se encuentra en estado '${estado}' (solo se puede cambiar antes de iniciar su preparación).`,
-    MUST_USE_MARK_DELIVERED: `Use marcarEntregado() para establecer el estado '${ITEM_STATES.DELIVERED}'.`,
+    MUST_USE_MARK_DELIVERED: () => `Use marcarEntregado() para establecer el estado '${ITEM_STATES.DELIVERED}'.`,
     ALREADY_CANCELLED: 'El pedido ya está cancelado.',
     CANNOT_CANCEL_PAID: 'No se puede cancelar un pedido cuya cuenta ya ha sido pagada/liquidada.',
     ITEM_DELETED: (nombre: string | undefined) => `"${nombre}" eliminado del pedido.`,
@@ -84,6 +84,10 @@ export const PAGO_MESSAGES = {
     NOT_PENDING_CONFIRMATION: 'La cuenta no está pendiente de confirmación.',
     NOT_PENDING_CONFIRMATION_SIMPLE: 'La cuenta no está en estado pendiente de confirmación',
     ALREADY_SETTLED: 'Esta cuenta ya ha sido liquidada previamente.',
+    UNDERPAY: (suma: number, total: number) =>
+        `El monto total abonado ($${suma.toFixed(2)}) no cubre el saldo de la cuenta ($${total.toFixed(2)}).`,
+    OVERPAY: (suma: number, total: number) =>
+        `El monto total abonado ($${suma.toFixed(2)}) excede el total de la cuenta ($${total.toFixed(2)}). Ajuste los montos divididos.`,
 } as const;
 
 export const AUTH_MESSAGES = {
@@ -102,6 +106,11 @@ export const SOCKET_MESSAGES = {
 export const PRINT_MESSAGES = {
     INVALID_TICKET_DATA: 'Datos del ticket inválidos o incompletos.',
     INVALID_PRINTER_NAME: 'Nombre de impresora inválido o no seguro.',
+    NO_PRINTER_AVAILABLE: 'No se encontró ninguna impresora disponible.',
+    PRINTER_ERROR: (err: unknown) => `Error de impresora: ${err}`,
+    PRINT_OK: (folio: string, printerName: string) => `Ticket ${folio} impreso correctamente en "${printerName}"`,
+    UNEXPECTED_RESPONSE: (out: string) => `Respuesta inesperada: ${out}`,
+    UNKNOWN_ERROR: 'Error desconocido al imprimir.',
 } as const;
 
 export const BACKUP_MESSAGES = {
@@ -140,4 +149,5 @@ export const VALIDATION_MESSAGES = {
 export const FALLBACK_NAMES = {
     CAJERO: 'Cajero',
     MESERO: 'Mesero',
+    NOT_AVAILABLE: 'N/A',
 } as const;

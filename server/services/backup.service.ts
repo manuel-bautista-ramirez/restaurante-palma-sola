@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { getBackupEngine } from './backup/engine.js';
 import { getEnv } from '@/config/env';
 import { BackupError, type BackupDocument, type BackupFileInfo } from './backup/types.js';
+import { BACKUP_MESSAGES } from '../constants/index.js';
 
 // Re-exportar para compatibilidad con rutas que importan desde este módulo
 export { BackupError };
@@ -63,20 +64,29 @@ export function buildFileName(prefix = 'respaldo') {
 // VALIDAR
 // ==========================================
 
-export function validateBackup(doc: any): asserts doc is BackupDocument {
-  if (!doc || typeof doc !== 'object') throw new BackupError('El archivo no es un respaldo válido.');
-  if (doc.format !== BACKUP_FORMAT) throw new BackupError('El archivo no corresponde a un respaldo de La Palma Sola.');
-  if (typeof doc.version !== 'number' || doc.version > BACKUP_VERSION) {
-    throw new BackupError('La versión del respaldo no es compatible con este sistema.');
+export function validateBackup(doc: unknown): asserts doc is BackupDocument {
+  if (!doc || typeof doc !== 'object') throw new BackupError(BACKUP_MESSAGES.INVALID_FILE);
+
+  const candidate = doc as Record<string, unknown>;
+
+  if (candidate.format !== BACKUP_FORMAT) throw new BackupError(BACKUP_MESSAGES.WRONG_FORMAT);
+  if (typeof candidate.version !== 'number' || candidate.version > BACKUP_VERSION) {
+    throw new BackupError(BACKUP_MESSAGES.INCOMPATIBLE_VERSION);
   }
-  if (!doc.tables || typeof doc.tables !== 'object' || Array.isArray(doc.tables)) {
-    throw new BackupError('El respaldo no contiene tablas.');
+
+  const tables = candidate.tables;
+  if (!tables || typeof tables !== 'object' || Array.isArray(tables)) {
+    throw new BackupError(BACKUP_MESSAGES.NO_TABLES);
   }
-  for (const [name, rows] of Object.entries(doc.tables)) {
-    if (!Array.isArray(rows)) throw new BackupError(`La tabla "${name}" del respaldo está dañada.`);
+
+  const tablesMap = tables as Record<string, unknown>;
+  for (const [name, rows] of Object.entries(tablesMap)) {
+    if (!Array.isArray(rows)) throw new BackupError(BACKUP_MESSAGES.DAMAGED_TABLE(name));
   }
-  if (!Array.isArray(doc.tables.usuarios) || doc.tables.usuarios.length === 0) {
-    throw new BackupError('El respaldo no contiene usuarios; restaurarlo dejaría el sistema sin acceso.');
+
+  const usuarios = tablesMap.usuarios;
+  if (!Array.isArray(usuarios) || usuarios.length === 0) {
+    throw new BackupError(BACKUP_MESSAGES.NO_USERS);
   }
 }
 
@@ -131,7 +141,7 @@ export async function saveBackupToDisk(prefix = 'respaldo', label?: string): Pro
   if (!fs.existsSync(fullPath) || stat.size === 0) {
     // Si algo falló al escribir, lanzar error sin tocar los respaldos anteriores
     try { fs.unlinkSync(fullPath); } catch { /* ignorar */ }
-    throw new BackupError('El respaldo no se pudo escribir correctamente en disco.', 500);
+    throw new BackupError(BACKUP_MESSAGES.WRITE_FAILED, 500);
   }
 
   // 4. Solo después de confirmar que el nuevo respaldo está completo,
@@ -176,9 +186,9 @@ export function listStoredBackups(): BackupFileInfo[] {
 }
 
 export function resolveStoredFile(file: string) {
-  if (!FILE_RE.test(file)) throw new BackupError('Nombre de archivo inválido.');
+  if (!FILE_RE.test(file)) throw new BackupError(BACKUP_MESSAGES.INVALID_FILENAME);
   const full = path.join(BACKUP_DIR, path.basename(file));
-  if (!fs.existsSync(full)) throw new BackupError('El respaldo no existe.', 404);
+  if (!fs.existsSync(full)) throw new BackupError(BACKUP_MESSAGES.NOT_FOUND, 404);
   return full;
 }
 
@@ -187,7 +197,7 @@ export function readStoredBackup(file: string): BackupDocument {
   try {
     return JSON.parse(fs.readFileSync(full, 'utf8'));
   } catch {
-    throw new BackupError('El archivo de respaldo está dañado.');
+    throw new BackupError(BACKUP_MESSAGES.DAMAGED_FILE);
   }
 }
 

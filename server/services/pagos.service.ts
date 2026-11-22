@@ -1,14 +1,14 @@
-import { IPagosRepository, PagoEntity } from '@/repositories/interfaces/IPagosRepository';
+import { IPagosRepository, PagoEntity, CuentaEntity, PagoListItemEntity } from '@/repositories/interfaces/IPagosRepository';
 import { AppError, NotFoundError, BadRequestError } from '@/core/errors/AppError';
 import { eventBus } from '@/core/events/eventBus';
 import { ItemPagoDTO } from '@/schemas/pagos.schema';
 import { Result, ok, err } from '@/core/result/Result';
-import { CUENTA_STATES, MESA_STATES, PAYMENT_TOLERANCE } from '@/constants/index.js';
+import { CUENTA_STATES, MESA_STATES, PAYMENT_TOLERANCE, PAGO_MESSAGES } from '@/constants/index.js';
 
 export class PagosService {
     constructor(private readonly pagosRepo: IPagosRepository) {}
 
-    async getAll(): Promise<Result<any[], AppError>> {
+    async getAll(): Promise<Result<PagoListItemEntity[], AppError>> {
         const pagos = await this.pagosRepo.findAll();
         return ok(pagos);
     }
@@ -18,28 +18,24 @@ export class PagosService {
      * la cuenta debe existir, no estar liquidada, y la suma de pagos
      * debe cubrir el total dentro de las tolerancias definidas.
      */
-    private async obtenerCuentaParaPago(cuenta_id: number): Promise<Result<any, AppError>> {
+    private async obtenerCuentaParaPago(cuenta_id: number): Promise<Result<CuentaEntity, AppError>> {
         const cuenta = await this.pagosRepo.findCuentaById(cuenta_id);
         if (!cuenta) {
-            return err(new NotFoundError(`La cuenta #${cuenta_id} no existe.`));
+            return err(new NotFoundError(PAGO_MESSAGES.CUENTA_NOT_FOUND(cuenta_id)));
         }
         return ok(cuenta);
     }
 
-    private validarSumaPagos(cuenta: any, pagos: ItemPagoDTO[]): BadRequestError | null {
-        const totalCuenta = parseFloat(cuenta.total as any);
+    private validarSumaPagos(cuenta: CuentaEntity, pagos: ItemPagoDTO[]): BadRequestError | null {
+        const totalCuenta = Number(cuenta.total);
         const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
 
         if (sumaPagos < totalCuenta - PAYMENT_TOLERANCE.UNDERPAY) {
-            return new BadRequestError(
-                `El monto total abonado ($${sumaPagos.toFixed(2)}) no cubre el saldo de la cuenta ($${totalCuenta.toFixed(2)}).`
-            );
+            return new BadRequestError(PAGO_MESSAGES.UNDERPAY(sumaPagos, totalCuenta));
         }
 
         if (sumaPagos > totalCuenta + PAYMENT_TOLERANCE.OVERPAY) {
-            return new BadRequestError(
-                `El monto total abonado ($${sumaPagos.toFixed(2)}) excede el total de la cuenta ($${totalCuenta.toFixed(2)}). Ajuste los montos divididos.`
-            );
+            return new BadRequestError(PAGO_MESSAGES.OVERPAY(sumaPagos, totalCuenta));
         }
 
         return null;
@@ -47,13 +43,13 @@ export class PagosService {
 
     private validarPagosNoVacios(pagos: ItemPagoDTO[] | undefined): BadRequestError | null {
         if (!pagos || pagos.length === 0) {
-            return new BadRequestError('Debe registrar al menos un método de pago.');
+            return new BadRequestError(PAGO_MESSAGES.AT_LEAST_ONE_METHOD);
         }
         return null;
     }
 
     async procesarPagoPendiente(cuenta_id: number, mesero_id: number, pagos: ItemPagoDTO[]): Promise<Result<{
-        cuenta: any;
+        cuenta: CuentaEntity;
         pagos: PagoEntity[];
     }, AppError>> {
         const errorPagos = this.validarPagosNoVacios(pagos);
@@ -64,7 +60,7 @@ export class PagosService {
         const cuenta = cuentaResult.value;
 
         if (cuenta.estado === CUENTA_STATES.PAID || cuenta.estado === CUENTA_STATES.PENDING_CONFIRMATION) {
-            return err(new BadRequestError('Esta cuenta ya está siendo procesada o ha sido liquidada.'));
+            return err(new BadRequestError(PAGO_MESSAGES.ACCOUNT_IN_PROCESS));
         }
 
         const errorSuma = this.validarSumaPagos(cuenta, pagos);
@@ -94,20 +90,20 @@ export class PagosService {
                 cuenta: { ...cuenta, estado: CUENTA_STATES.PENDING_CONFIRMATION },
                 pagos: pagosRegistrados
             });
-        } catch (dbErr: any) {
-            return err(dbErr);
+        } catch (dbErr) {
+            return err(dbErr as AppError);
         }
     }
 
     async confirmarPago(cuenta_id: number, cajero_id: number): Promise<Result<{
-        cuenta: any;
+        cuenta: CuentaEntity;
     }, AppError>> {
         const cuentaResult = await this.obtenerCuentaParaPago(cuenta_id);
         if (cuentaResult.isErr()) return err(cuentaResult.error);
         const cuenta = cuentaResult.value;
 
         if (cuenta.estado !== CUENTA_STATES.PENDING_CONFIRMATION) {
-            return err(new BadRequestError('La cuenta no está pendiente de confirmación.'));
+            return err(new BadRequestError(PAGO_MESSAGES.NOT_PENDING_CONFIRMATION));
         }
 
         try {
@@ -128,13 +124,13 @@ export class PagosService {
             return ok({
                 cuenta: cuentaActualizada
             });
-        } catch (dbErr: any) {
-            return err(dbErr);
+        } catch (dbErr) {
+            return err(dbErr as AppError);
         }
     }
 
     async procesarPago(cuenta_id: number, cajero_id: number, pagos: ItemPagoDTO[]): Promise<Result<{
-        cuenta: any;
+        cuenta: CuentaEntity;
         pagos: PagoEntity[];
     }, AppError>> {
         const errorPagos = this.validarPagosNoVacios(pagos);
@@ -145,7 +141,7 @@ export class PagosService {
         const cuenta = cuentaResult.value;
 
         if (cuenta.estado === CUENTA_STATES.PAID) {
-            return err(new BadRequestError('Esta cuenta ya ha sido liquidada previamente.'));
+            return err(new BadRequestError(PAGO_MESSAGES.ALREADY_SETTLED));
         }
 
         const errorSuma = this.validarSumaPagos(cuenta, pagos);
@@ -174,8 +170,8 @@ export class PagosService {
                 cuenta,
                 pagos: pagosRegistrados
             });
-        } catch (dbErr: any) {
-            return err(dbErr);
+        } catch (dbErr) {
+            return err(dbErr as AppError);
         }
     }
 }

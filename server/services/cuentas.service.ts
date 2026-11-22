@@ -6,6 +6,7 @@ import {
 } from '../repositories/interfaces/ICuentaRepository';
 import { AppError, BadRequestError } from '../core/errors/AppError';
 import { Result, ok, err } from '../core/result/Result';
+import { CUENTA_MESSAGES } from '@/constants/index.js';
 
 export class CuentasService {
     constructor(private readonly cuentasRepo: ICuentaRepository) {}
@@ -29,7 +30,7 @@ export class CuentasService {
 
     async generarPrecuenta(input: PrecuentaInput): Promise<Result<PrecuentaResult, AppError>> {
         if (!input.mesa_id || !input.pedido_id) {
-            return err(new BadRequestError('mesa_id y pedido_id son requeridos.'));
+            return err(new BadRequestError(CUENTA_MESSAGES.REQUIRED_FIELDS));
         }
         return ok(await this.cuentasRepo.generarPrecuenta({
             ...input,

@@ -1,5 +1,7 @@
+import Database from 'better-sqlite3';
 import db from '../../config/db.js';
 import { BackupError, normalizeValue, type BackupEngine, type BackupRows } from './types.js';
+import { BACKUP_MESSAGES } from '../../constants/index.js';
 
 /**
  * Motor de respaldos para SQLite (better-sqlite3).
@@ -9,8 +11,8 @@ import { BackupError, normalizeValue, type BackupEngine, type BackupRows } from 
 export class SqliteBackupEngine implements BackupEngine {
   readonly engineName = 'sqlite' as const;
 
-  private get sqlite(): any {
-    return (db as any).db;
+  private get sqlite(): Database.Database {
+    return (db as unknown as { db: Database.Database }).db;
   }
 
   private quoteIdent(name: string): string {
@@ -34,7 +36,7 @@ export class SqliteBackupEngine implements BackupEngine {
     // Lectura consistente: todas las tablas dentro de la misma transacción de lectura
     this.sqlite.transaction(() => {
       for (const t of tables) {
-        data[t] = this.sqlite.prepare(`SELECT * FROM ${this.quoteIdent(t)}`).all();
+        data[t] = this.sqlite.prepare(`SELECT * FROM ${this.quoteIdent(t)}`).all() as Record<string, unknown>[];
       }
     })();
     return data;
@@ -98,10 +100,10 @@ export class SqliteBackupEngine implements BackupEngine {
   }
 
   /** Lanza BackupError si quedan referencias rotas entre tablas tras la restauración. */
-  private assertNoBrokenForeignKeys(sqlite: any): void {
+  private assertNoBrokenForeignKeys(sqlite: Database.Database): void {
     const fkErrors = sqlite.pragma('foreign_key_check') as unknown[];
     if (fkErrors.length) {
-      throw new BackupError(`El respaldo tiene ${fkErrors.length} referencia(s) rotas entre tablas. No se aplicó ningún cambio.`);
+      throw new BackupError(BACKUP_MESSAGES.BROKEN_REFERENCES(fkErrors.length));
     }
   }
 }

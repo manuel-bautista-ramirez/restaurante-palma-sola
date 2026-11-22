@@ -1,10 +1,10 @@
 import jwt from 'jsonwebtoken';
-import type { UserRole } from '../constants/index.js';
+import { CONFIG_MESSAGES, type UserRole } from '../constants/index.js';
 import { getEnv } from './env.js';
 
 const JWT_SECRET = getEnv('JWT_SECRET');
 if (!JWT_SECRET) {
-    throw new Error('[Auth] JWT_SECRET no está definido en las variables de entorno. El servidor no puede arrancar sin él.');
+    throw new Error(CONFIG_MESSAGES.JWT_SECRET_MISSING);
 }
 export const JWT_EXPIRES_IN = getEnv('JWT_EXPIRES_IN', '8h');
 

@@ -2,7 +2,7 @@ import { IMesasRepository, MesaEntity } from '@/repositories/interfaces/IMesasRe
 import { AppError, NotFoundError, BadRequestError, ConflictError } from '@/core/errors/AppError';
 import { eventBus } from '@/core/events/eventBus';
 import { Result, ok, err } from '@/core/result/Result';
-import { MESA_STATES, type MesaState } from '@/constants/index.js';
+import { MESA_STATES, MESA_MESSAGES, type MesaState } from '@/constants/index.js';
 
 export class MesasService {
     constructor(private readonly mesasRepo: IMesasRepository) {}
@@ -15,7 +15,7 @@ export class MesasService {
     async getById(id: number): Promise<Result<MesaEntity, NotFoundError>> {
         const mesa = await this.mesasRepo.findById(id);
         if (!mesa) {
-            return err(new NotFoundError(`Mesa con ID ${id} no encontrada.`));
+            return err(new NotFoundError(MESA_MESSAGES.NOT_FOUND(id)));
         }
         return ok(mesa);
     }
@@ -23,7 +23,7 @@ export class MesasService {
     async create(numero: number, capacidad = 4, zona?: string): Promise<Result<MesaEntity, ConflictError>> {
         const existente = await this.mesasRepo.findByNumero(numero);
         if (existente) {
-            return err(new ConflictError(`Ya existe una mesa con el número ${numero}.`));
+            return err(new ConflictError(MESA_MESSAGES.DUPLICATE_NUMBER(numero)));
         }
 
         const id = await this.mesasRepo.create(numero, capacidad, zona);
@@ -47,20 +47,20 @@ export class MesasService {
 
         // Validación: solo se puede editar si está disponible
         if (mesa.estado !== MESA_STATES.AVAILABLE) {
-            return err(new BadRequestError('Solo se pueden editar mesas que estén en estado "disponible".'));
+            return err(new BadRequestError(MESA_MESSAGES.ONLY_EDIT_WHEN_AVAILABLE));
         }
 
         // Si se cambia el número, verificar que no exista otra mesa con ese número
         if (numero !== undefined && numero !== mesa.numero) {
             const existente = await this.mesasRepo.findByNumero(numero);
             if (existente) {
-                return err(new ConflictError(`Ya existe una mesa con el número ${numero}.`));
+                return err(new ConflictError(MESA_MESSAGES.DUPLICATE_NUMBER(numero)));
             }
         }
 
         const updated = await this.mesasRepo.update(id, numero, capacidad, zona);
         if (!updated) {
-            return err(new BadRequestError('No se pudo actualizar la mesa.'));
+            return err(new BadRequestError(MESA_MESSAGES.UPDATE_FAILED));
         }
 
         return ok(true);
@@ -76,12 +76,12 @@ export class MesasService {
 
         // Validación: no se puede poner fuera de servicio si está reservada
         if (mesa.estado === MESA_STATES.RESERVED && estado === MESA_STATES.OUT_OF_SERVICE) {
-            return err(new BadRequestError('No se puede poner fuera de servicio una mesa reservada. Primero libere la reserva.'));
+            return err(new BadRequestError(MESA_MESSAGES.CANNOT_FOS_RESERVED));
         }
 
         // Validación: no se puede reservar si está fuera de servicio
         if (mesa.estado === MESA_STATES.OUT_OF_SERVICE && estado === MESA_STATES.RESERVED) {
-            return err(new BadRequestError('No se puede reservar una mesa fuera de servicio. Primero actívela.'));
+            return err(new BadRequestError(MESA_MESSAGES.CANNOT_RESERVE_FOS));
         }
 
         // Si el estado ya es el deseado, retornar éxito sin actualizar (idempotencia)
@@ -95,7 +95,7 @@ export class MesasService {
 
         const updated = await this.mesasRepo.updateEstado(id, estado, clienteReserva);
         if (!updated) {
-            return err(new BadRequestError('No se pudo actualizar el estado de la mesa.'));
+            return err(new BadRequestError(MESA_MESSAGES.STATE_UPDATE_FAILED));
         }
 
         eventBus.emitEvent('mesa:estado_cambiado', {
@@ -119,7 +119,7 @@ export class MesasService {
 
         const mesa = mesaResult.value;
         if (mesa.estado !== MESA_STATES.AVAILABLE) {
-            return err(new BadRequestError('Solo se pueden eliminar mesas que estén en estado "disponible".'));
+            return err(new BadRequestError(MESA_MESSAGES.ONLY_DELETE_WHEN_AVAILABLE));
         }
 
         await this.mesasRepo.delete(id);

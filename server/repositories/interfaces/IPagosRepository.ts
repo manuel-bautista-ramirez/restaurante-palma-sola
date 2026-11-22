@@ -24,8 +24,16 @@ export interface PagoEntity {
     fecha_pago: string | Date;
 }
 
+/** Pago enriquecido con datos de la cuenta, mesa y cajero (JOIN de listado). */
+export interface PagoListItemEntity extends PagoEntity {
+    cuenta_total: number;
+    mesa_numero: number;
+    mesa_zona?: string | null;
+    cajero_nombre?: string;
+}
+
 export interface IPagosRepository {
-    findAll(): Promise<any[]>;
+    findAll(): Promise<PagoListItemEntity[]>;
     findCuentaById(id: number): Promise<CuentaEntity | null>;
     findCuentasByMesaId(mesa_id: number): Promise<CuentaEntity[]>;
     findPagosByMesaId(mesa_id: number): Promise<PagoEntity[]>;

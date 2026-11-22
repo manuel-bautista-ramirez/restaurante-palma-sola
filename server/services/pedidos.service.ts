@@ -58,8 +58,8 @@ export class PedidosService {
             });
 
             return ok(nuevoPedido);
-        } catch (dbErr: any) {
-            return err(dbErr);
+        } catch (dbErr) {
+            return err(dbErr as AppError);
         }
     }
 
@@ -293,8 +293,8 @@ export class PedidosService {
                 ...resultado,
                 message: PEDIDO_MESSAGES.ITEM_DELETED(item.producto_nombre)
             });
-        } catch (elimErr: any) {
-            return err(elimErr instanceof AppError ? elimErr : new BadRequestError(elimErr.message));
+        } catch (elimErr) {
+            return err(elimErr instanceof AppError ? elimErr : new BadRequestError(elimErr instanceof Error ? elimErr.message : String(elimErr)));
         }
     }
 
@@ -343,8 +343,8 @@ export class PedidosService {
                 mesa_id: resultado.mesa_id,
                 item: resultado.item
             });
-        } catch (cambioErr: any) {
-            return err(cambioErr instanceof AppError ? cambioErr : new BadRequestError(cambioErr.message));
+        } catch (cambioErr) {
+            return err(cambioErr instanceof AppError ? cambioErr : new BadRequestError(cambioErr instanceof Error ? cambioErr.message : String(cambioErr)));
         }
     }
 
@@ -365,8 +365,8 @@ export class PedidosService {
             });
 
             return ok({ success: true, message: PEDIDO_MESSAGES.CANCELLED_SUCCESS(id) });
-        } catch (cancelErr: any) {
-            return err(cancelErr);
+        } catch (cancelErr) {
+            return err(cancelErr as AppError);
         }
     }
 }

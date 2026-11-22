@@ -6,6 +6,7 @@ import {
     type TicketData,
     type PrintOptions,
 } from './print.service';
+import { PRINT_MESSAGES } from '@/constants/index.js';
 
 // Nombre de impresora seguro para interpolar en el script PowerShell
 const SAFE_PRINTER_NAME_RE = /^[\w\s\-\.()[\]]+$/;
@@ -33,7 +34,7 @@ export class PrintTicketService {
         paperWidth?: number
     ): Promise<{ ok: boolean; message: string }> {
         if (!ticket || !ticket.folio) {
-            throw new BadRequestError('Datos del ticket inválidos o incompletos.');
+            throw new BadRequestError(PRINT_MESSAGES.INVALID_TICKET_DATA);
         }
 
         // Validar printerName antes de pasarlo al script PowerShell
@@ -43,7 +44,7 @@ export class PrintTicketService {
                 !SAFE_PRINTER_NAME_RE.test(printerName) ||
                 printerName.length > MAX_PRINTER_NAME_LENGTH
             ) {
-                throw new BadRequestError('Nombre de impresora inválido o no seguro.');
+                throw new BadRequestError(PRINT_MESSAGES.INVALID_PRINTER_NAME);
             }
         }
 

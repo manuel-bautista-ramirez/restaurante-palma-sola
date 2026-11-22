@@ -7,7 +7,7 @@ import {
 } from '@/repositories/interfaces/IInventarioRepository';
 import { AppError, NotFoundError, BadRequestError } from '@/core/errors/AppError';
 import { Result, ok, err } from '@/core/result/Result';
-import { INVENTARIO_TIPOS } from '@/constants/index.js';
+import { INVENTARIO_TIPOS, INVENTARIO_MESSAGES } from '@/constants/index.js';
 
 export class InventarioService {
     constructor(private readonly inventarioRepo: IInventarioRepository) {}
@@ -20,7 +20,7 @@ export class InventarioService {
     async getByProductoId(productoId: number): Promise<Result<InventarioEntity, NotFoundError>> {
         const inventario = await this.inventarioRepo.findByProductoId(productoId);
         if (!inventario) {
-            return err(new NotFoundError(`Inventario del producto con ID ${productoId} no encontrado.`));
+            return err(new NotFoundError(INVENTARIO_MESSAGES.INVENTORY_NOT_FOUND(productoId)));
         }
         return ok(inventario);
     }
@@ -29,12 +29,12 @@ export class InventarioService {
         const { producto_id, cantidad, motivo } = input;
 
         if (!cantidad || cantidad <= 0) {
-            return err(new BadRequestError('La cantidad debe ser mayor a 0.'));
+            return err(new BadRequestError(INVENTARIO_MESSAGES.QUANTITY_POSITIVE));
         }
 
         const inventario = await this.inventarioRepo.findByProductoId(producto_id);
         if (!inventario) {
-            return err(new NotFoundError('Producto no encontrado en inventario.'));
+            return err(new NotFoundError(INVENTARIO_MESSAGES.NOT_FOUND_INVENTORY));
         }
 
         await this.inventarioRepo.restock(producto_id, cantidad, motivo);
@@ -50,16 +50,16 @@ export class InventarioService {
 
         const tiposValidos = [INVENTARIO_TIPOS.WASTE_EXIT, INVENTARIO_TIPOS.ADJUSTMENT];
         if (!tiposValidos.includes(tipo)) {
-            return err(new BadRequestError(`Tipo inválido. Válidos: ${tiposValidos.join(', ')}`));
+            return err(new BadRequestError(INVENTARIO_MESSAGES.INVALID_TYPE(tiposValidos.join(', '))));
         }
 
         if (!cantidad || !motivo) {
-            return err(new BadRequestError('Cantidad y motivo son requeridos.'));
+            return err(new BadRequestError(INVENTARIO_MESSAGES.QUANTITY_AND_REASON_REQUIRED));
         }
 
         const inventario = await this.inventarioRepo.findByProductoId(producto_id);
         if (!inventario) {
-            return err(new NotFoundError('Producto no encontrado en inventario.'));
+            return err(new NotFoundError(INVENTARIO_MESSAGES.NOT_FOUND_INVENTORY));
         }
 
         await this.inventarioRepo.ajuste(producto_id, tipo, cantidad, motivo);

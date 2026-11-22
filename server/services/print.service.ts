@@ -4,9 +4,12 @@ import { writeFile, unlink } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
-import { PAYMENT_METHODS, BUSINESS_TIMEZONE, DEFAULT_BUSINESS_NAME } from '@/constants/index';
+import { PAYMENT_METHODS, BUSINESS_TIMEZONE, DEFAULT_BUSINESS_NAME, FALLBACK_NAMES, PRINT_MESSAGES } from '@/constants/index';
 
 const execAsync = promisify(exec);
+
+/** Estado por defecto que reporta Windows cuando la impresora no expone PrinterStatus. */
+const PRINTER_STATUS_NORMAL = 'Normal';
 
 // ============================================================
 // ESC/POS Comandos básicos para impresoras térmicas
@@ -172,8 +175,8 @@ function generarEscPos(ticket: TicketData, colWidth = 48): string {
   buf += padBetween(`TICKET: ${ticket.folio}`, `MESA: #${ticket.mesa_numero}`) + '\n';
   buf += CMD.BOLD_OFF;
   buf += padBetween(`FECHA: ${fecha}`, '') + '\n';
-  buf += padBetween(`MESERO: ${norm(stripRole(ticket.mesero_nombre || 'N/A'))}`, '') + '\n';
-  buf += padBetween(`CAJERO: ${norm(stripRole(ticket.cajero_nombre || 'Cajero'))}`, '') + '\n';
+  buf += padBetween(`MESERO: ${norm(stripRole(ticket.mesero_nombre || FALLBACK_NAMES.NOT_AVAILABLE))}`, '') + '\n';
+  buf += padBetween(`CAJERO: ${norm(stripRole(ticket.cajero_nombre || FALLBACK_NAMES.CAJERO))}`, '') + '\n';
   buf += divider + '\n';
 
   // Productos
@@ -241,10 +244,10 @@ export async function getPrinters(): Promise<{ name: string; isDefault: boolean;
     const raw = JSON.parse(stdout.trim());
     const arr = Array.isArray(raw) ? raw : [raw];
 
-    return arr.map((p: any) => ({
-      name: p.Name,
+    return arr.map((p: { Name?: string; Default?: boolean; PrinterStatus?: unknown }) => ({
+      name: p.Name ?? '',
       isDefault: p.Default === true,
-      status: p.PrinterStatus?.toString() ?? 'Normal',
+      status: p.PrinterStatus?.toString() ?? PRINTER_STATUS_NORMAL,
     }));
   } catch (e) {
     console.error('[PrintService] Error al obtener impresoras:', e);
@@ -368,7 +371,7 @@ export async function imprimirTicket(
     }
 
     if (!printerName) {
-      return { ok: false, message: 'No se encontró ninguna impresora disponible.' };
+      return { ok: false, message: PRINT_MESSAGES.NO_PRINTER_AVAILABLE };
     }
 
     console.log(`[PrintService] Enviando a impresora: "${printerName}"`);
@@ -387,20 +390,21 @@ export async function imprimirTicket(
 
     if (err) {
       console.error('[PrintService] PowerShell error:', err);
-      return { ok: false, message: `Error de impresora: ${err}` };
+      return { ok: false, message: PRINT_MESSAGES.PRINTER_ERROR(err) };
     }
 
     if (out.startsWith('OK')) {
       const bytes = out.split(':')[1] ?? '?';
       console.log(`[PrintService] ✅ Impreso: ${bytes} bytes → "${printerName}"`);
-      return { ok: true, message: `Ticket ${ticket.folio} impreso correctamente en "${printerName}"` };
+      return { ok: true, message: PRINT_MESSAGES.PRINT_OK(ticket.folio, printerName) };
     }
 
-    return { ok: false, message: `Respuesta inesperada: ${out}` };
+    return { ok: false, message: PRINT_MESSAGES.UNEXPECTED_RESPONSE(out) };
 
-  } catch (error: any) {
-    console.error('[PrintService] Excepción:', error?.message);
-    return { ok: false, message: error?.message ?? 'Error desconocido al imprimir.' };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : PRINT_MESSAGES.UNKNOWN_ERROR;
+    console.error('[PrintService] Excepción:', message);
+    return { ok: false, message };
   } finally {
     try { await unlink(tmpBin); } catch { /* ok */ }
     try { await unlink(tmpPs); } catch { /* ok */ }

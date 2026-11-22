@@ -1,6 +1,6 @@
 import express, { Router, Request, Response } from 'express';
 import { verificarToken, autorizarRol } from '../middleware/auth';
-import { USER_ROLES, HTTP_STATUS } from '../constants/index.js';
+import { USER_ROLES, HTTP_STATUS, BACKUP_MESSAGES } from '../constants/index.js';
 import { getEnv } from '@/config/env';
 import {
   BackupError,
@@ -44,7 +44,7 @@ const parseRawBackup = (req: Request): unknown => {
   try {
     return JSON.parse(req.body.toString('utf8'));
   } catch {
-    throw new BackupError('El archivo está dañado o no es JSON válido.', HTTP_STATUS.BAD_REQUEST);
+    throw new BackupError(BACKUP_MESSAGES.INVALID_JSON, HTTP_STATUS.BAD_REQUEST);
   }
 };
 

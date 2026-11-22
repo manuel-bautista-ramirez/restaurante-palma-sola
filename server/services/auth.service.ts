@@ -4,10 +4,10 @@ import { signAuthToken, AuthTokenPayload } from '../config/jwt';
 import { eventBus } from '../core/events/eventBus';
 import { AppError, BadRequestError, UnauthorizedError, ForbiddenError, NotFoundError, ConflictError } from '../core/errors/AppError';
 import { Result, ok, err } from '../core/result/Result';
-import { HTTP_STATUS, ERROR_MESSAGES, USER_ROLES } from '../constants/index.js';
+import { HTTP_STATUS, ERROR_MESSAGES, USER_ROLES, AUTH_MESSAGES } from '../constants/index.js';
 import { Request } from 'express';
 
-const ROLES_VALIDOS = Object.values(USER_ROLES);
+const ROLES_VALIDOS: readonly string[] = Object.values(USER_ROLES);
 
 export interface LoginResult {
     token: string;
@@ -73,13 +73,13 @@ export class AuthService {
     }
 
     async register(input: RegisterInput): Promise<Result<{ id: number; nombre: string; usuario: string; rol: string }, AppError>> {
-        if (!ROLES_VALIDOS.includes(input.rol as any)) {
-            return err(new BadRequestError(`Rol inválido. Roles válidos: ${ROLES_VALIDOS.join(', ')}`));
+        if (!ROLES_VALIDOS.includes(input.rol)) {
+            return err(new BadRequestError(AUTH_MESSAGES.INVALID_ROLE(ROLES_VALIDOS.join(', '))));
         }
 
         const exists = await this.authRepo.checkUserExists(input.usuario);
         if (exists) {
-            return err(new ConflictError('El nombre de usuario ya está en uso.'));
+            return err(new ConflictError(AUTH_MESSAGES.USERNAME_IN_USE));
         }
 
         const password_hash = await bcrypt.hash(input.password, 10);
@@ -144,7 +144,7 @@ export class AuthService {
 
     async updateUser(id: number, input: UpdateUserInput, currentUserId?: number): Promise<Result<void, AppError>> {
         if (currentUserId === id && (input.rol !== USER_ROLES.ADMIN || !input.activo)) {
-            return err(new BadRequestError('No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.'));
+            return err(new BadRequestError(AUTH_MESSAGES.CANNOT_REMOVE_OWN_ADMIN));
         }
 
         const passwordHash = input.password ? await bcrypt.hash(input.password, 10) : undefined;
@@ -167,7 +167,7 @@ export class AuthService {
 
     async deleteUser(id: number, currentUserId?: number): Promise<Result<DeleteUserResult, AppError>> {
         if (currentUserId === id) {
-            return err(new BadRequestError('No puedes eliminar tu propia cuenta de administrador.'));
+            return err(new BadRequestError(AUTH_MESSAGES.CANNOT_DELETE_OWN_ADMIN));
         }
 
         const result = await this.authRepo.deleteUser(id);
