@@ -149,18 +149,32 @@ export class ProductosRepository implements IProductosRepository {
             }
         }
 
-        if (fields.length > 0) {
-            values.push(id);
-            await db.query(
-                `UPDATE productos SET ${fields.join(', ')} WHERE id = ? AND eliminado = 0`,
-                values
-            );
-        }
+        const existe = fields.length > 0
+            ? await this.aplicarUpdate(id, fields, values)
+            : await this.existeProducto(id);
+
+        if (!existe) return false;
 
         // Si actualizan stock o inventario
         await this.sincronizarInventario(id, data);
 
         return true;
+    }
+
+    /** Ejecuta el UPDATE dinámico y reporta si alguna fila fue afectada. */
+    private async aplicarUpdate(id: number, fields: string[], values: any[]): Promise<boolean> {
+        values.push(id);
+        const result = await db.query<any>(
+            `UPDATE productos SET ${fields.join(', ')} WHERE id = ? AND eliminado = 0`,
+            values
+        );
+        return Number(result?.affectedRows ?? 0) > 0;
+    }
+
+    /** Verifica existencia cuando el payload no trae campos de la tabla productos. */
+    private async existeProducto(id: number): Promise<boolean> {
+        const rows = await db.query<any[]>('SELECT id FROM productos WHERE id = ? AND eliminado = 0', [id]);
+        return Array.isArray(rows) && rows.length > 0;
     }
 
     /** Upsert del registro de inventario cuando el producto controla stock. */

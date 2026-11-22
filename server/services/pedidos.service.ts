@@ -1,13 +1,14 @@
 import {
     IPedidosRepository,
     PedidoEntity,
+    DetallePedidoEntity,
     ItemComandaInput
 } from '@/repositories/interfaces/IPedidosRepository';
 import { IMesasRepository } from '@/repositories/interfaces/IMesasRepository';
 import { AppError, NotFoundError, BadRequestError } from '@/core/errors/AppError';
 import { eventBus } from '@/core/events/eventBus';
 import { Result, ok, err } from '@/core/result/Result';
-import { MESA_STATES, ITEM_STATES, type ItemState } from '@/constants/index.js';
+import { MESA_STATES, ITEM_STATES, PEDIDO_MESSAGES, type ItemState, type MesaState } from '@/constants/index.js';
 
 export class PedidosService {
     constructor(
@@ -23,19 +24,19 @@ export class PedidosService {
     async getById(id: number): Promise<Result<PedidoEntity, NotFoundError>> {
         const pedido = await this.pedidosRepo.findById(id);
         if (!pedido) {
-            return err(new NotFoundError(`El pedido #${id} no fue encontrado.`));
+            return err(new NotFoundError(PEDIDO_MESSAGES.NOT_FOUND(id)));
         }
         return ok(pedido);
     }
 
     async create(mesa_id: number, mesero_id: number, items: ItemComandaInput[]): Promise<Result<PedidoEntity, AppError>> {
         if (!items || items.length === 0) {
-            return err(new BadRequestError('El pedido debe incluir al menos un producto.'));
+            return err(new BadRequestError(PEDIDO_MESSAGES.EMPTY_ITEMS));
         }
 
         const mesa = await this.mesasRepo.findById(mesa_id);
         if (!mesa) {
-            return err(new NotFoundError(`La mesa con ID ${mesa_id} no existe.`));
+            return err(new NotFoundError(PEDIDO_MESSAGES.MESA_NOT_FOUND(mesa_id)));
         }
 
         try {
@@ -78,7 +79,7 @@ export class PedidosService {
         const item = pedido.items?.find(i => i.id === itemId);
 
         if (!item) {
-            return err(new NotFoundError(`Ítem #${itemId} no encontrado en el pedido #${pedidoId}.`));
+            return err(new NotFoundError(PEDIDO_MESSAGES.ITEM_NOT_FOUND(itemId, pedidoId)));
         }
 
         // Idempotencia: si ya tiene el estado solicitado, responder con éxito
@@ -94,46 +95,10 @@ export class PedidosService {
 
         const updated = await this.pedidosRepo.updateItemEstado(pedidoId, itemId, nuevoEstado);
         if (!updated) {
-            return err(new BadRequestError('No se pudo actualizar el estado del ítem.'));
+            return err(new BadRequestError(PEDIDO_MESSAGES.ITEM_STATE_UPDATE_FAILED));
         }
 
-        // Si el estado es 'en_preparacion', notificar cambio de estado de mesa a 'en_proceso' (Preparando)
-        if (nuevoEstado === ITEM_STATES.IN_PREPARATION && pedido.mesa_id) {
-            await this.mesasRepo.updateEstado(pedido.mesa_id, MESA_STATES.IN_PROGRESS);
-            eventBus.emitEvent('mesa:estado_cambiado', {
-                mesaId: pedido.mesa_id,
-                estado: MESA_STATES.IN_PROGRESS,
-                mesaNumero: pedido.mesa_numero
-            });
-        }
-
-        // Si el estado es 'servido', solo pasar la mesa a 'servido' si ya se completaron TODOS los platillos
-        if (nuevoEstado === ITEM_STATES.SERVED && pedido.mesa_id) {
-            const pedidoActualizado = await this.getById(pedidoId);
-            if (pedidoActualizado.isOk()) {
-                const itemsIncompletos = (pedidoActualizado.value.items || []).filter(
-                    (i: any) => i.estado_item === ITEM_STATES.PENDING || i.estado_item === ITEM_STATES.IN_PREPARATION
-                );
-
-                if (itemsIncompletos.length === 0) {
-                    // Todos los platillos fueron preparados/servidos -> la mesa completa pasa a 'servido'
-                    await this.mesasRepo.updateEstado(pedido.mesa_id, MESA_STATES.SERVED);
-                    eventBus.emitEvent('mesa:estado_cambiado', {
-                        mesaId: pedido.mesa_id,
-                        estado: MESA_STATES.SERVED,
-                        mesaNumero: pedido.mesa_numero
-                    });
-                } else {
-                    // Aún hay platillos pendientes o en preparación -> la mesa sigue en 'en_proceso' (Preparando)
-                    await this.mesasRepo.updateEstado(pedido.mesa_id, MESA_STATES.IN_PROGRESS);
-                    eventBus.emitEvent('mesa:estado_cambiado', {
-                        mesaId: pedido.mesa_id,
-                        estado: MESA_STATES.IN_PROGRESS,
-                        mesaNumero: pedido.mesa_numero
-                    });
-                }
-            }
-        }
+        await this.sincronizarEstadoMesa(pedidoId, pedido, nuevoEstado);
 
         eventBus.emitEvent('item:estado_cambiado', {
             pedidoId,
@@ -160,6 +125,61 @@ export class PedidosService {
         });
     }
 
+    /**
+     * Sincroniza el estado de la mesa según el estado del ítem:
+     * - en_preparacion → mesa 'en_proceso'
+     * - servido → mesa 'servido' solo si ya no quedan ítems pendientes/en preparación
+     */
+    private async sincronizarEstadoMesa(
+        pedidoId: number,
+        pedido: PedidoEntity,
+        nuevoEstado: ItemState
+    ): Promise<void> {
+        if (!pedido.mesa_id) return;
+
+        if (nuevoEstado === ITEM_STATES.IN_PREPARATION) {
+            await this.cambiarEstadoMesa(pedido.mesa_id, MESA_STATES.IN_PROGRESS, pedido.mesa_numero);
+            return;
+        }
+
+        if (nuevoEstado !== ITEM_STATES.SERVED) return;
+
+        const pedidoActualizado = await this.getById(pedidoId);
+        if (pedidoActualizado.isErr()) return;
+
+        const itemsIncompletos = (pedidoActualizado.value.items || []).filter(
+            (i) => i.estado_item === ITEM_STATES.PENDING || i.estado_item === ITEM_STATES.IN_PREPARATION
+        );
+
+        // Todos los platillos servidos → mesa 'servido'; si no, sigue 'en_proceso'
+        const estadoMesa = itemsIncompletos.length === 0 ? MESA_STATES.SERVED : MESA_STATES.IN_PROGRESS;
+        await this.cambiarEstadoMesa(pedido.mesa_id, estadoMesa, pedido.mesa_numero);
+    }
+
+    private async cambiarEstadoMesa(mesaId: number, estado: MesaState, mesaNumero?: number): Promise<void> {
+        await this.mesasRepo.updateEstado(mesaId, estado);
+        eventBus.emitEvent('mesa:estado_cambiado', { mesaId, estado, mesaNumero });
+    }
+
+    /** Pasa la mesa a 'esperando_pago' cuando todos los ítems del pedido fueron entregados. */
+    private async marcarPagoPendienteSiTodoEntregado(
+        pedidoId: number,
+        pedido: PedidoEntity
+    ): Promise<void> {
+        if (!pedido.mesa_id) return;
+
+        const pedidoPostEntrega = await this.getById(pedidoId);
+        if (pedidoPostEntrega.isErr()) return;
+
+        const noEntregados = (pedidoPostEntrega.value.items || []).filter(
+            (i) => i.estado_item !== ITEM_STATES.DELIVERED
+        );
+
+        if (noEntregados.length === 0) {
+            await this.cambiarEstadoMesa(pedido.mesa_id, MESA_STATES.WAITING_PAYMENT, pedido.mesa_numero);
+        }
+    }
+
     async marcarEntregado(pedidoId: number, itemId: number): Promise<Result<{
         pedidoId: number;
         itemId: number;
@@ -176,7 +196,7 @@ export class PedidosService {
         const item = pedido.items?.find(i => i.id === itemId);
 
         if (!item) {
-            return err(new NotFoundError(`Ítem #${itemId} no encontrado en el pedido #${pedidoId}.`));
+            return err(new NotFoundError(PEDIDO_MESSAGES.ITEM_NOT_FOUND(itemId, pedidoId)));
         }
 
         // Si ya está entregado (por ejemplo, doble clic o concurrencia), responder con éxito idempotentemente
@@ -191,12 +211,12 @@ export class PedidosService {
         }
 
         if (item.estado_item !== ITEM_STATES.READY && item.estado_item !== ITEM_STATES.IN_DELIVERY) {
-            return err(new BadRequestError(`El ítem debe estar en estado '${ITEM_STATES.READY}' o '${ITEM_STATES.IN_DELIVERY}' para poder entregarlo. Estado actual: '${item.estado_item}'.`));
+            return err(new BadRequestError(PEDIDO_MESSAGES.ITEM_DELIVERY_STATE(item.estado_item)));
         }
 
         const updated = await this.pedidosRepo.marcarEntregado(pedidoId, itemId);
         if (!updated) {
-            return err(new BadRequestError('No se pudo marcar el ítem como entregado.'));
+            return err(new BadRequestError(PEDIDO_MESSAGES.ITEM_DELIVER_FAILED));
         }
 
         // Emitir evento para que el socket notifique a todos los clientes
@@ -216,21 +236,8 @@ export class PedidosService {
                 : null
         });
 
-        // Verificar si todos los ítems fueron entregados para actualizar estado de mesa a 'servido'
-        const pedidoPostEntrega = await this.getById(pedidoId);
-        if (pedidoPostEntrega.isOk()) {
-            const noEntregados = (pedidoPostEntrega.value.items || []).filter(
-                (i: any) => i.estado_item !== ITEM_STATES.DELIVERED
-            );
-            if (noEntregados.length === 0 && pedido.mesa_id) {
-                await this.mesasRepo.updateEstado(pedido.mesa_id, MESA_STATES.WAITING_PAYMENT);
-                eventBus.emitEvent('mesa:estado_cambiado', {
-                    mesaId: pedido.mesa_id,
-                    estado: MESA_STATES.WAITING_PAYMENT,
-                    mesaNumero: pedido.mesa_numero
-                });
-            }
-        }
+        // Si ya no quedan ítems sin entregar, la mesa pasa a 'esperando_pago'
+        await this.marcarPagoPendienteSiTodoEntregado(pedidoId, pedido);
 
         return ok({
             pedidoId,
@@ -251,16 +258,16 @@ export class PedidosService {
         try {
             const pedido = await this.pedidosRepo.findById(pedidoId);
             if (!pedido) {
-                return err(new NotFoundError(`El pedido #${pedidoId} no existe.`));
+                return err(new NotFoundError(PEDIDO_MESSAGES.NOT_FOUND_SIMPLE(pedidoId)));
             }
 
             const item = (pedido.items || []).find(i => i.id === itemId);
             if (!item) {
-                return err(new NotFoundError(`El ítem #${itemId} no pertenece al pedido #${pedidoId}.`));
+                return err(new NotFoundError(PEDIDO_MESSAGES.ITEM_NOT_IN_PEDIDO(itemId, pedidoId)));
             }
 
             if (item.estado_item !== ITEM_STATES.PENDING) {
-                return err(new BadRequestError(`No se puede eliminar el producto "${item.producto_nombre}" porque ya se encuentra en estado '${item.estado_item}' (solo se puede eliminar antes de iniciar su preparación).`));
+                return err(new BadRequestError(PEDIDO_MESSAGES.CANNOT_DELETE_ITEM(item.producto_nombre, item.estado_item)));
             }
 
             const resultado = await this.pedidosRepo.eliminarItem(pedidoId, itemId);
@@ -284,7 +291,7 @@ export class PedidosService {
 
             return ok({
                 ...resultado,
-                message: `"${item.producto_nombre}" eliminado del pedido.`
+                message: PEDIDO_MESSAGES.ITEM_DELETED(item.producto_nombre)
             });
         } catch (elimErr: any) {
             return err(elimErr instanceof AppError ? elimErr : new BadRequestError(elimErr.message));
@@ -295,20 +302,20 @@ export class PedidosService {
         pedidoId: number,
         itemId: number,
         data: { nuevo_producto_id: number; cantidad?: number; observaciones?: string }
-    ): Promise<Result<{ success: boolean; message: string; mesa_id: number; item: any }, AppError>> {
+    ): Promise<Result<{ success: boolean; message: string; mesa_id: number; item: DetallePedidoEntity }, AppError>> {
         try {
             const pedido = await this.pedidosRepo.findById(pedidoId);
             if (!pedido) {
-                return err(new NotFoundError(`El pedido #${pedidoId} no existe.`));
+                return err(new NotFoundError(PEDIDO_MESSAGES.NOT_FOUND_SIMPLE(pedidoId)));
             }
 
             const item = (pedido.items || []).find(i => i.id === itemId);
             if (!item) {
-                return err(new NotFoundError(`El ítem #${itemId} no pertenece al pedido #${pedidoId}.`));
+                return err(new NotFoundError(PEDIDO_MESSAGES.ITEM_NOT_IN_PEDIDO(itemId, pedidoId)));
             }
 
             if (item.estado_item !== ITEM_STATES.PENDING) {
-                return err(new BadRequestError(`No se puede cambiar el platillo "${item.producto_nombre}" porque ya se encuentra en estado '${item.estado_item}' (solo se puede cambiar antes de iniciar su preparación).`));
+                return err(new BadRequestError(PEDIDO_MESSAGES.CANNOT_CHANGE_ITEM(item.producto_nombre, item.estado_item)));
             }
 
             const resultado = await this.pedidosRepo.cambiarItem(
@@ -332,7 +339,7 @@ export class PedidosService {
 
             return ok({
                 success: true,
-                message: `Platillo cambiado exitosamente por "${resultado.item.producto_nombre}".`,
+                message: PEDIDO_MESSAGES.ITEM_CHANGED(resultado.item.producto_nombre),
                 mesa_id: resultado.mesa_id,
                 item: resultado.item
             });
@@ -357,7 +364,7 @@ export class PedidosService {
                 mesaId: resultado.mesa_id
             });
 
-            return ok({ success: true, message: `Pedido #${id} cancelado exitosamente.` });
+            return ok({ success: true, message: PEDIDO_MESSAGES.CANCELLED_SUCCESS(id) });
         } catch (cancelErr: any) {
             return err(cancelErr);
         }

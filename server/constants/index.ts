@@ -215,3 +215,5 @@ export const LOCAL_CORS_ORIGINS = [
   `http://localhost:${PORTS.VITE_DEV}`,
   `http://localhost:${PORTS.VITE_DEV_SECONDARY}`,
 ] as const;
+
+export * from "./messages.js";

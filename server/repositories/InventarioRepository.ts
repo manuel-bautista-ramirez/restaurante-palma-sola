@@ -5,7 +5,7 @@ import {
     MovimientoInventarioEntity
 } from './interfaces/IInventarioRepository';
 import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
-import { STOCK_STATES, INVENTARIO_TIPOS, ALMACEN_CATEGORIAS, INVENTARIO_ORIGEN } from '@/constants/index';
+import { STOCK_STATES, INVENTARIO_TIPOS, ALMACEN_CATEGORIAS, INVENTARIO_ORIGEN, INVENTARIO_MESSAGES } from '@/constants/index';
 
 export class InventarioRepository implements IInventarioRepository {
     async findAll(): Promise<InventarioEntity[]> {
@@ -55,7 +55,7 @@ export class InventarioRepository implements IInventarioRepository {
             ) as any;
 
             if (result.affectedRows === 0) {
-                throw new NotFoundError('Producto no encontrado en inventario.');
+                throw new NotFoundError(INVENTARIO_MESSAGES.NOT_FOUND_INVENTORY);
             }
 
             const inv = await conn.query(
@@ -155,7 +155,7 @@ export class InventarioRepository implements IInventarioRepository {
             ) as any[];
 
             if (prod.length === 0) {
-                throw new NotFoundError('Producto no encontrado.');
+                throw new NotFoundError(INVENTARIO_MESSAGES.PRODUCTO_NOT_FOUND);
             }
 
             // Solo reducir inventario si controla_inventario = 1
@@ -180,7 +180,7 @@ export class InventarioRepository implements IInventarioRepository {
         ) as any;
 
         if (result.affectedRows === 0) {
-            throw new NotFoundError('Producto no encontrado en inventario.');
+            throw new NotFoundError(INVENTARIO_MESSAGES.NOT_FOUND_INVENTORY);
         }
 
         const inv = await conn.query(

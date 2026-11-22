@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ProductosService } from '../services/productos.service';
 import { eventBus } from '../core/events/eventBus.js';
-import { HTTP_STATUS, ERROR_CODES } from '../constants/index.js';
+import { HTTP_STATUS, ERROR_CODES, PRODUCTO_MESSAGES } from '../constants/index.js';
 
 // Respuesta de dominio: duplicado de código único.
 // El resto de errores inesperados los maneja la cadena centralizada (next(err)).
@@ -13,7 +13,7 @@ export class ProductosController {
 
     /** Respuesta 404 estandarizada cuando el producto no existe. */
     private notFound(res: Response) {
-        return res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Producto no encontrado.' });
+        return res.status(HTTP_STATUS.NOT_FOUND).json({ error: PRODUCTO_MESSAGES.NOT_FOUND });
     }
 
     /** Traduce violaciones de unicidad a 409; el resto va a la cadena centralizada. */
@@ -53,7 +53,7 @@ export class ProductosController {
             const { categoria_id, codigo, nombre, precio, area } = req.body;
 
             if (!categoria_id || !codigo || !nombre || precio === undefined || !area) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Campos requeridos: categoria_id, codigo, nombre, precio, area.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: PRODUCTO_MESSAGES.REQUIRED_FIELDS });
             }
 
             const insertId = await this.productosService.create(req.body);
@@ -69,7 +69,7 @@ export class ProductosController {
                 producto: nuevoProducto.value
             });
         } catch (err: any) {
-            return this.handleDuplicado(err, res, next, 'Ya existe un producto con ese código.');
+            return this.handleDuplicado(err, res, next, PRODUCTO_MESSAGES.DUPLICATE_CODE);
         }
     };
 
@@ -88,7 +88,7 @@ export class ProductosController {
 
             res.json({ message: 'Producto actualizado exitosamente.', producto: producto.value });
         } catch (err: any) {
-            return this.handleDuplicado(err, res, next, 'Ya existe otro producto con ese código.');
+            return this.handleDuplicado(err, res, next, PRODUCTO_MESSAGES.DUPLICATE_CODE_OTHER);
         }
     };
 
@@ -121,13 +121,13 @@ export class ProductosController {
         try {
             const { nombre, descripcion } = req.body;
             if (!nombre || !nombre.trim()) {
-                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'El nombre de la categoría es obligatorio.' });
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: PRODUCTO_MESSAGES.CATEGORIA_NAME_REQUIRED });
             }
             const result = await this.productosService.createCategoria(nombre, descripcion);
             if (result.isErr()) return next(result.error);
             res.status(HTTP_STATUS.CREATED).json({ message: 'Categoría creada exitosamente.', categoria: result.value });
         } catch (err: any) {
-            return this.handleDuplicado(err, res, next, 'Ya existe una categoría con ese nombre.');
+            return this.handleDuplicado(err, res, next, PRODUCTO_MESSAGES.DUPLICATE_CATEGORY);
         }
     };
 }

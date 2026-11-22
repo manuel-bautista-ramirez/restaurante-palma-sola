@@ -1,0 +1,143 @@
+import { ITEM_STATES } from './index.js';
+
+/**
+ * Mensajes de dominio centralizados.
+ * Las funciones permiten interpolar IDs/nombres sin duplicar literales en services y repositories.
+ * OCP: agregar un mensaje nuevo = una entrada aquí, cero cambios en los consumidores.
+ */
+
+export const PEDIDO_MESSAGES = {
+    EMPTY_ITEMS: 'El pedido debe incluir al menos un producto.',
+    NOT_FOUND: (id: number) => `El pedido #${id} no fue encontrado.`,
+    NOT_FOUND_SIMPLE: (id: number) => `El pedido #${id} no existe.`,
+    MESA_NOT_FOUND: (id: number) => `La mesa con ID ${id} no existe.`,
+    ITEM_NOT_FOUND: (itemId: number, pedidoId: number) => `Ítem #${itemId} no encontrado en el pedido #${pedidoId}.`,
+    ITEM_NOT_IN_PEDIDO: (itemId: number, pedidoId: number) => `El ítem #${itemId} no pertenece al pedido #${pedidoId}.`,
+    ITEM_NOT_EXISTS_IN_PEDIDO: (itemId: number, pedidoId: number) => `El ítem #${itemId} no existe en el pedido #${pedidoId}.`,
+    ITEM_STATE_UPDATE_FAILED: 'No se pudo actualizar el estado del ítem.',
+    ITEM_DELIVER_FAILED: 'No se pudo marcar el ítem como entregado.',
+    ITEM_DELIVERY_STATE: (current: string) =>
+        `El ítem debe estar en estado '${ITEM_STATES.READY}' o '${ITEM_STATES.IN_DELIVERY}' para poder entregarlo. Estado actual: '${current}'.`,
+    CANNOT_DELETE_ITEM: (nombre: string | undefined, estado: string) =>
+        `No se puede eliminar el producto "${nombre}" porque ya se encuentra en estado '${estado}' (solo se puede eliminar antes de iniciar su preparación).`,
+    CANNOT_DELETE_ITEM_NO_NAME: (estado: string) =>
+        `No se puede eliminar el producto porque ya se encuentra en estado '${estado}' (solo se puede eliminar antes de iniciar su preparación).`,
+    CANNOT_CHANGE_ITEM: (nombre: string | undefined, estado: string) =>
+        `No se puede cambiar el platillo "${nombre}" porque ya se encuentra en estado '${estado}' (solo se puede cambiar antes de iniciar su preparación).`,
+    CANNOT_CHANGE_ITEM_NO_NAME: (estado: string) =>
+        `No se puede cambiar el platillo porque ya se encuentra en estado '${estado}' (solo se puede cambiar antes de iniciar su preparación).`,
+    MUST_USE_MARK_DELIVERED: `Use marcarEntregado() para establecer el estado '${ITEM_STATES.DELIVERED}'.`,
+    ALREADY_CANCELLED: 'El pedido ya está cancelado.',
+    CANNOT_CANCEL_PAID: 'No se puede cancelar un pedido cuya cuenta ya ha sido pagada/liquidada.',
+    ITEM_DELETED: (nombre: string | undefined) => `"${nombre}" eliminado del pedido.`,
+    ITEM_CHANGED: (nombre: string | undefined) => `Platillo cambiado exitosamente por "${nombre}".`,
+    CANCELLED_SUCCESS: (id: number) => `Pedido #${id} cancelado exitosamente.`,
+} as const;
+
+export const PRODUCTO_MESSAGES = {
+    NOT_FOUND: 'Producto no encontrado.',
+    NOT_FOUND_INVENTARIO: 'Producto no encontrado en inventario.',
+    REQUIRED_FIELDS: 'Campos requeridos: categoria_id, codigo, nombre, precio, area.',
+    DUPLICATE_CODE: 'Ya existe un producto con ese código.',
+    DUPLICATE_CODE_OTHER: 'Ya existe otro producto con ese código.',
+    PRODUCT_NOT_FOUND_BY_ID: (id: number) => `Producto con ID ${id} no existe.`,
+    PRODUCT_NOT_AVAILABLE: (nombre: string) => `El producto "${nombre}" no está disponible.`,
+    PLATILLO_NOT_AVAILABLE: (nombre: string) => `El platillo "${nombre}" no está disponible.`,
+    CATEGORIA_NAME_REQUIRED: 'El nombre de la categoría es obligatorio.',
+    DUPLICATE_CATEGORY: 'Ya existe una categoría con ese nombre.',
+} as const;
+
+export const INVENTARIO_MESSAGES = {
+    PRODUCTO_NOT_FOUND: 'Producto no encontrado.',
+    NOT_FOUND_INVENTORY: 'Producto no encontrado en inventario.',
+    INVENTORY_NOT_FOUND: (productoId: number) => `Inventario del producto con ID ${productoId} no encontrado.`,
+    QUANTITY_POSITIVE: 'La cantidad debe ser mayor a 0.',
+    INVALID_TYPE: (tiposValidos: string) => `Tipo inválido. Válidos: ${tiposValidos}`,
+    QUANTITY_AND_REASON_REQUIRED: 'Cantidad y motivo son requeridos.',
+} as const;
+
+export const ALMACEN_MESSAGES = {
+    INVALID_INSUMO_ID: 'ID de insumo inválido.',
+    INSUMO_NOT_FOUND: 'Insumo no encontrado.',
+    INVALID_MOVEMENT_TYPE: 'Tipo de movimiento inválido.',
+    QUANTITY_POSITIVE: 'La cantidad debe ser un número positivo.',
+    INSUMO_NAME_REQUIRED: 'El nombre del insumo es obligatorio.',
+    INVALID_CATEGORY: (categoriasValidas: string) => `La categoría debe ser: ${categoriasValidas}.`,
+} as const;
+
+export const MESA_MESSAGES = {
+    NOT_FOUND: (id: number) => `Mesa con ID ${id} no encontrada.`,
+    DUPLICATE_NUMBER: (numero: number) => `Ya existe una mesa con el número ${numero}.`,
+    ONLY_EDIT_WHEN_AVAILABLE: 'Solo se pueden editar mesas que estén en estado "disponible".',
+    UPDATE_FAILED: 'No se pudo actualizar la mesa.',
+    CANNOT_FOS_RESERVED: 'No se puede poner fuera de servicio una mesa reservada. Primero libere la reserva.',
+    CANNOT_RESERVE_FOS: 'No se puede reservar una mesa fuera de servicio. Primero actívela.',
+    STATE_UPDATE_FAILED: 'No se pudo actualizar el estado de la mesa.',
+    ONLY_DELETE_WHEN_AVAILABLE: 'Solo se pueden eliminar mesas que estén en estado "disponible".',
+} as const;
+
+export const PAGO_MESSAGES = {
+    CUENTA_NOT_FOUND: (cuentaId: number) => `La cuenta #${cuentaId} no existe.`,
+    CUENTA_NOT_FOUND_SIMPLE: 'Cuenta no encontrada',
+    AT_LEAST_ONE_METHOD: 'Debe registrar al menos un método de pago.',
+    ACCOUNT_IN_PROCESS: 'Esta cuenta ya está siendo procesada o ha sido liquidada.',
+    NOT_PENDING_CONFIRMATION: 'La cuenta no está pendiente de confirmación.',
+    NOT_PENDING_CONFIRMATION_SIMPLE: 'La cuenta no está en estado pendiente de confirmación',
+    ALREADY_SETTLED: 'Esta cuenta ya ha sido liquidada previamente.',
+} as const;
+
+export const AUTH_MESSAGES = {
+    INVALID_ROLE: (rolesValidos: string) => `Rol inválido. Roles válidos: ${rolesValidos}`,
+    USERNAME_IN_USE: 'El nombre de usuario ya está en uso.',
+    CANNOT_REMOVE_OWN_ADMIN: 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.',
+    CANNOT_DELETE_OWN_ADMIN: 'No puedes eliminar tu propia cuenta de administrador.',
+} as const;
+
+export const SOCKET_MESSAGES = {
+    AUTH_REQUIRED: 'Autenticación requerida',
+    TOKEN_INVALID_OR_EXPIRED: 'Token inválido o sesión expirada',
+    AUTH_ERROR: 'Error de autenticación',
+} as const;
+
+export const PRINT_MESSAGES = {
+    INVALID_TICKET_DATA: 'Datos del ticket inválidos o incompletos.',
+    INVALID_PRINTER_NAME: 'Nombre de impresora inválido o no seguro.',
+} as const;
+
+export const BACKUP_MESSAGES = {
+    INVALID_FILE: 'El archivo no es un respaldo válido.',
+    WRONG_FORMAT: 'El archivo no corresponde a un respaldo de La Palma Sola.',
+    INCOMPATIBLE_VERSION: 'La versión del respaldo no es compatible con este sistema.',
+    NO_TABLES: 'El respaldo no contiene tablas.',
+    DAMAGED_TABLE: (name: string) => `La tabla "${name}" del respaldo está dañada.`,
+    NO_USERS: 'El respaldo no contiene usuarios; restaurarlo dejaría el sistema sin acceso.',
+    WRITE_FAILED: 'El respaldo no se pudo escribir correctamente en disco.',
+    INVALID_FILENAME: 'Nombre de archivo inválido.',
+    NOT_FOUND: 'El respaldo no existe.',
+    DAMAGED_FILE: 'El archivo de respaldo está dañado.',
+    INVALID_JSON: 'El archivo está dañado o no es JSON válido.',
+    BROKEN_REFERENCES: (count: number) => `El respaldo tiene ${count} referencia(s) rotas entre tablas. No se aplicó ningún cambio.`,
+} as const;
+
+export const VENTA_MESSAGES = {
+    TICKET_NOT_FOUND: (id: number | string) => `No se encontró el ticket de venta con folio/ID #${id}`,
+} as const;
+
+export const CUENTA_MESSAGES = {
+    REQUIRED_FIELDS: 'mesa_id y pedido_id son requeridos.',
+} as const;
+
+export const CONFIG_MESSAGES = {
+    UPDATE_FAILED: 'No se pudo actualizar la configuración.',
+    JWT_SECRET_MISSING: '[Auth] JWT_SECRET no está definido en las variables de entorno. El servidor no puede arrancar sin él.',
+} as const;
+
+export const VALIDATION_MESSAGES = {
+    INVALID_DATA: 'Error en la validación de los datos enviados',
+} as const;
+
+/** Nombres de respaldo cuando el usuario asociado no tiene nombre registrado. */
+export const FALLBACK_NAMES = {
+    CAJERO: 'Cajero',
+    MESERO: 'Mesero',
+} as const;

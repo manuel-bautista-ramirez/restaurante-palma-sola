@@ -6,7 +6,7 @@ import {
     DetallePedidoEntity
 } from './interfaces/IPedidosRepository';
 import { NotFoundError, BadRequestError } from '@/core/errors/AppError';
-import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, ITEM_STATES } from '@/constants/index';
+import { CUENTA_STATES, MESA_STATES, PEDIDO_STATES, ITEM_STATES, PEDIDO_MESSAGES, PRODUCTO_MESSAGES } from '@/constants/index';
 
 export class PedidosRepository implements IPedidosRepository {
     async findAll(mesa_id?: number, estado?: string, area?: string, mesero_id?: number): Promise<PedidoEntity[]> {
@@ -131,12 +131,12 @@ export class PedidosRepository implements IPedidosRepository {
                 );
 
                 if (prodRows.length === 0) {
-                    throw new NotFoundError(`Producto con ID ${item.producto_id} no existe.`);
+                    throw new NotFoundError(PRODUCTO_MESSAGES.PRODUCT_NOT_FOUND_BY_ID(item.producto_id));
                 }
 
                 const producto = prodRows[0];
                 if (!producto.disponible) {
-                    throw new BadRequestError(`El producto "${producto.nombre}" no está disponible.`);
+                    throw new BadRequestError(PRODUCTO_MESSAGES.PRODUCT_NOT_AVAILABLE(producto.nombre));
                 }
 
                 await conn.query(
@@ -206,7 +206,7 @@ export class PedidosRepository implements IPedidosRepository {
     async updateItemEstado(pedidoId: number, itemId: number, estado: string): Promise<boolean> {
         // 'entregado' tiene su propio método dedicado: marcarEntregado()
         if (estado === ITEM_STATES.DELIVERED) {
-            throw new BadRequestError(`Use marcarEntregado() para establecer el estado '${ITEM_STATES.DELIVERED}'.`);
+            throw new BadRequestError(PEDIDO_MESSAGES.MUST_USE_MARK_DELIVERED);
         }
 
         // Determinar qué campo de timestamp actualizar según el nuevo estado
@@ -288,18 +288,18 @@ export class PedidosRepository implements IPedidosRepository {
         const itemRows = await db.query('SELECT * FROM detalle_pedido WHERE id = ? AND pedido_id = ?', [itemId, pedidoId]);
         const itemsList = itemRows as any[];
         if (!itemsList || itemsList.length === 0) {
-            throw new NotFoundError(`El ítem #${itemId} no existe en el pedido #${pedidoId}.`);
+            throw new NotFoundError(PEDIDO_MESSAGES.ITEM_NOT_EXISTS_IN_PEDIDO(itemId, pedidoId));
         }
 
         const item = itemsList[0];
         if (item.estado_item !== ITEM_STATES.PENDING) {
-            throw new BadRequestError(`No se puede eliminar el producto porque ya se encuentra en estado '${item.estado_item}' (solo se puede eliminar antes de iniciar su preparación).`);
+            throw new BadRequestError(PEDIDO_MESSAGES.CANNOT_DELETE_ITEM_NO_NAME(item.estado_item));
         }
 
         const pedRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [pedidoId]);
         const pedidosList = pedRows as any[];
         if (!pedidosList || pedidosList.length === 0) {
-            throw new NotFoundError(`El pedido #${pedidoId} no existe.`);
+            throw new NotFoundError(PEDIDO_MESSAGES.NOT_FOUND_SIMPLE(pedidoId));
         }
         const pedido = pedidosList[0];
 
@@ -387,28 +387,28 @@ export class PedidosRepository implements IPedidosRepository {
         );
         const itemRowsArr = itemRows as any[];
         if (!itemRowsArr || itemRowsArr.length === 0) {
-            throw new NotFoundError(`El ítem #${itemId} no pertenece al pedido #${pedidoId}.`);
+            throw new NotFoundError(PEDIDO_MESSAGES.ITEM_NOT_IN_PEDIDO(itemId, pedidoId));
         }
 
         const item = itemRowsArr[0];
         if (item.estado_item !== ITEM_STATES.PENDING) {
-            throw new BadRequestError(`No se puede cambiar el platillo porque ya se encuentra en estado '${item.estado_item}' (solo se puede cambiar antes de iniciar su preparación).`);
+            throw new BadRequestError(PEDIDO_MESSAGES.CANNOT_CHANGE_ITEM_NO_NAME(item.estado_item));
         }
 
         const prodRows = await db.query('SELECT * FROM productos WHERE id = ?', [nuevoProductoId]);
         const prodRowsArr = prodRows as any[];
         if (!prodRowsArr || prodRowsArr.length === 0) {
-            throw new NotFoundError(`El producto con ID ${nuevoProductoId} no existe.`);
+            throw new NotFoundError(PRODUCTO_MESSAGES.PRODUCT_NOT_FOUND_BY_ID(nuevoProductoId));
         }
         const nuevoProd = prodRowsArr[0];
         if (!nuevoProd.disponible) {
-            throw new BadRequestError(`El platillo "${nuevoProd.nombre}" no está disponible.`);
+            throw new BadRequestError(PRODUCTO_MESSAGES.PLATILLO_NOT_AVAILABLE(nuevoProd.nombre));
         }
 
         const pedRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [pedidoId]);
         const pedRowsArr = pedRows as any[];
         if (!pedRowsArr || pedRowsArr.length === 0) {
-            throw new NotFoundError(`El pedido #${pedidoId} no existe.`);
+            throw new NotFoundError(PEDIDO_MESSAGES.NOT_FOUND_SIMPLE(pedidoId));
         }
         const pedido = pedRowsArr[0];
 
@@ -477,12 +477,12 @@ export class PedidosRepository implements IPedidosRepository {
     async cancelar(id: number): Promise<{ success: boolean; mesa_id: number; liberarMesa: boolean }> {
         const pedidoRows = await db.query('SELECT * FROM pedidos WHERE id = ?', [id]);
         if (pedidoRows.length === 0) {
-            throw new NotFoundError(`El pedido #${id} no existe.`);
+            throw new NotFoundError(PEDIDO_MESSAGES.NOT_FOUND_SIMPLE(id));
         }
 
         const pedido = pedidoRows[0];
         if (pedido.estado === PEDIDO_STATES.CANCELLED) {
-            throw new BadRequestError('El pedido ya está cancelado.');
+            throw new BadRequestError(PEDIDO_MESSAGES.ALREADY_CANCELLED);
         }
 
         // Verificar si la cuenta asociada ya fue pagada
@@ -491,7 +491,7 @@ export class PedidosRepository implements IPedidosRepository {
             [id, id.toString()]
         );
         if (cuentasPagadas && (cuentasPagadas as any[]).length > 0) {
-            throw new BadRequestError('No se puede cancelar un pedido cuya cuenta ya ha sido pagada/liquidada.');
+            throw new BadRequestError(PEDIDO_MESSAGES.CANNOT_CANCEL_PAID);
         }
 
         await db.query(`UPDATE pedidos SET estado = '${PEDIDO_STATES.CANCELLED}' WHERE id = ?`, [id]);
@@ -503,25 +503,7 @@ export class PedidosRepository implements IPedidosRepository {
         );
 
         for (const c of (cuentasAbiertas as any[] || [])) {
-            if (c.pedido_ids) {
-                const ids = c.pedido_ids.split(',').map((x: string) => x.trim()).filter((x: string) => x !== id.toString());
-                if (ids.length === 0) {
-                    await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
-                } else {
-                    const items = await db.query(
-                        "SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)",
-                        [ids.map(Number)]
-                    );
-                    const newSubtotal = Number((items as any[])[0]?.subtotal || 0);
-                    const newTotal = Math.max(0, newSubtotal - Number(c.descuento || 0));
-                    await db.query(
-                        "UPDATE cuentas SET pedido_ids = ?, subtotal = ?, total = ? WHERE id = ?",
-                        [ids.join(','), newSubtotal, newTotal, c.id]
-                    );
-                }
-            } else if (c.pedido_id === id) {
-                await db.query("DELETE FROM cuentas WHERE id = ?", [c.id]);
-            }
+            await this.recalcularOCerrarCuenta(c, id);
         }
 
         const otrosPedidos = await db.query(
@@ -535,5 +517,39 @@ export class PedidosRepository implements IPedidosRepository {
         }
 
         return { success: true, mesa_id: pedido.mesa_id, liberarMesa };
+    }
+
+    /**
+     * Tras cancelar un pedido: quita el pedido de la cuenta abierta.
+     * Si la cuenta queda sin pedidos se elimina; si conserva otros, recalcula subtotal/total.
+     */
+    private async recalcularOCerrarCuenta(cuenta: any, pedidoCanceladoId: number): Promise<void> {
+        if (cuenta.pedido_ids) {
+            const ids = cuenta.pedido_ids
+                .split(',')
+                .map((x: string) => x.trim())
+                .filter((x: string) => x !== pedidoCanceladoId.toString());
+
+            if (ids.length === 0) {
+                await db.query("DELETE FROM cuentas WHERE id = ?", [cuenta.id]);
+                return;
+            }
+
+            const items = await db.query(
+                "SELECT SUM(cantidad * precio_unitario) AS subtotal FROM detalle_pedido WHERE pedido_id IN (?)",
+                [ids.map(Number)]
+            );
+            const newSubtotal = Number((items as any[])[0]?.subtotal || 0);
+            const newTotal = Math.max(0, newSubtotal - Number(cuenta.descuento || 0));
+            await db.query(
+                "UPDATE cuentas SET pedido_ids = ?, subtotal = ?, total = ? WHERE id = ?",
+                [ids.join(','), newSubtotal, newTotal, cuenta.id]
+            );
+            return;
+        }
+
+        if (cuenta.pedido_id === pedidoCanceladoId) {
+            await db.query("DELETE FROM cuentas WHERE id = ?", [cuenta.id]);
+        }
     }
 }
