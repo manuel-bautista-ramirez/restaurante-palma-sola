@@ -169,7 +169,7 @@ export const BACKUP_MESSAGES = {
     INVALID_FILENAME: 'Nombre de archivo inválido.',
     NOT_FOUND: 'El respaldo no existe.',
     DAMAGED_FILE: 'El archivo de respaldo está dañado.',
-    INVALID_JSON: 'El archivo está dañado o no es JSON válido.',
+    INVALID_BACKUP_FILE: 'El archivo no es un respaldo válido (se esperaba JSON o SQL).',
     BROKEN_REFERENCES: (count: number) => `El respaldo tiene ${count} referencia(s) rotas entre tablas. No se aplicó ningún cambio.`,
     RESTORE_OK: 'Respaldo restaurado correctamente.',
     DELETE_OK: 'Respaldo eliminado.',

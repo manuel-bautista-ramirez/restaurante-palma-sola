@@ -13,7 +13,8 @@ export class SqliteAdapter implements DbClient {
   constructor(dbFilePath: string) {
     this.db = new Database(dbFilePath);
     this.db.pragma('foreign_keys = ON');
-    this.db.pragma('journal_mode = WAL');
+    // journal_mode DELETE: un solo archivo .sqlite, sin -wal/-shm
+    this.db.pragma('journal_mode = DELETE');
 
     this.registerCompatibilityFunctions();
   }

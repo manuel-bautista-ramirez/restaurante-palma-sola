@@ -5,7 +5,9 @@ import {
     buildFileName,
     createBackupDocument,
     deleteStoredBackup,
+    dumpToSql,
     listStoredBackups,
+    parseSqlDump,
     readStoredBackup,
     resolveStoredFile,
     restoreBackupDocument,
@@ -66,9 +68,9 @@ export class BackupController {
     exportBackup = async (_req: Request, res: Response, next: NextFunction) => {
         try {
             const doc = await createBackupDocument(BACKUP_DEFAULTS.EXPORT_LABEL);
-            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Content-Type', 'application/sql; charset=utf-8');
             res.setHeader('Content-Disposition', `attachment; filename="${buildFileName()}"`);
-            res.send(JSON.stringify(doc));
+            res.send(dumpToSql(doc));
         } catch (err) {
             next(err);
         }
@@ -127,12 +129,19 @@ export class BackupController {
         }
     };
 
-    /** El cuerpo llega crudo (express.raw) y se parsea una sola vez aquí. */
+    /** El cuerpo llega crudo (express.raw) y se parsea una sola vez aquí.
+     *  Acepta documento JSON o volcado .sql — ambos se normalizan a BackupDocument. */
     private parseRawBackup(req: Request): unknown {
+        const text = req.body.toString('utf8');
         try {
-            return JSON.parse(req.body.toString('utf8'));
+            return JSON.parse(text);
         } catch {
-            throw new BackupError(BACKUP_MESSAGES.INVALID_JSON, HTTP_STATUS.BAD_REQUEST);
+            try {
+                return parseSqlDump(text);
+            } catch (sqlErr) {
+                if (sqlErr instanceof BackupError) throw sqlErr;
+                throw new BackupError(BACKUP_MESSAGES.INVALID_BACKUP_FILE, HTTP_STATUS.BAD_REQUEST);
+            }
         }
     }
 }

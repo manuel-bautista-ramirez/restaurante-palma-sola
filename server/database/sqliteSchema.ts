@@ -50,9 +50,9 @@ const ensureColumns = (
 };
 
 export const initSqliteSchema = (db: Database.Database): void => {
-    // Habilitar claves foráneas y WAL mode para concurrencia y velocidad
+    // Habilitar claves foráneas; journal_mode DELETE mantiene un solo archivo .sqlite
     db.pragma('foreign_keys = ON');
-    db.pragma('journal_mode = WAL');
+    db.pragma('journal_mode = DELETE');
 
     db.exec(`
  -- ============================================

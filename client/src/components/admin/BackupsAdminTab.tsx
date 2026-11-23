@@ -107,8 +107,8 @@ export default function BackupsAdminTab() {
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.json')) {
-      flash('Selecciona un archivo de respaldo .json', true);
+    if (!/\.sql$/i.test(file.name)) {
+      flash('Selecciona un archivo de respaldo .sql', true);
       return;
     }
     setBusy('preview');
@@ -198,7 +198,7 @@ export default function BackupsAdminTab() {
             <Icon icon="solar:download-square-bold" className="text-2xl text-emerald-400" />
             <div>
               <h3 className="text-sm font-black">Descargar respaldo</h3>
-              <p className="text-[11px] text-slate-400">Guarda un archivo .json en esta computadora o en una USB.</p>
+              <p className="text-[11px] text-slate-400">Guarda un archivo .sql en esta computadora o en una USB.</p>
             </div>
           </div>
           <button
@@ -262,14 +262,14 @@ export default function BackupsAdminTab() {
             <Icon icon="solar:upload-square-bold" className="text-2xl text-amber-400" />
             <div>
               <h3 className="text-sm font-black">Cargar respaldo</h3>
-              <p className="text-[11px] text-slate-400">Arrastra aquí un archivo .json o selecciónalo.</p>
+              <p className="text-[11px] text-slate-400">Arrastra aquí un archivo .sql o selecciónalo.</p>
             </div>
           </div>
           <input
             ref={fileInputRef}
             id="backup-file-input"
             type="file"
-            accept=".json,application/json"
+            accept=".sql,text/sql,application/sql"
             className="hidden"
             onChange={(e) => handleFile(e.target.files?.[0])}
           />

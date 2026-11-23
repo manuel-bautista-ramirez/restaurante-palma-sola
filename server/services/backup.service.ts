@@ -21,17 +21,20 @@ export {
   readStoredBackup,
   deleteStoredBackup,
 } from './backup/storage.js';
+export { dumpToSql, parseSqlDump } from './backup/sqlDump.js';
 
 /**
- * Servicio de respaldos lógicos (JSON) de la base de datos.
+ * Servicio de respaldos lógicos de la base de datos.
  *
- * - Exporta todas las tablas de usuario a un único documento JSON portable.
+ * - Exporta todas las tablas de usuario a un volcado SQL portable (.sql);
+ *   también acepta el formato JSON heredado al importar.
  * - Restaura un respaldo dentro de una transacción (todo o nada).
  * - Guarda copias en disco (server/database/backups) para restaurarlas después.
  * - Antes de cada restauración crea automáticamente un respaldo de seguridad.
  *
  * Responsabilidades delegadas:
  * - Documento (crear/validar/resumir): ./backup/document.ts
+ * - Volcado SQL (generar/parsear): ./backup/sqlDump.ts
  * - Almacenamiento en disco: ./backup/storage.ts
  * - Motor por base de datos (SQLite/MySQL): ./backup/engine.ts
  */

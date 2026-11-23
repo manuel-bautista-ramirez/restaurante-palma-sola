@@ -4,23 +4,24 @@ import { fileURLToPath } from 'url';
 import { getEnv } from '@/config/env';
 import { BackupError, type BackupDocument, type BackupFileInfo } from './types.js';
 import { createBackupDocument } from './document.js';
+import { dumpToSql, parseSqlDump } from './sqlDump.js';
 import { BACKUP_MESSAGES } from '../../constants/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export const BACKUP_DIR = getEnv('BACKUP_DIR') || path.join(__dirname, '..', '..', 'database', 'backups');
-const FILE_RE = /^[a-zA-Z0-9_.-]+\.json$/;
+const FILE_RE = /^[a-zA-Z0-9_.-]+\.(json|sql)$/;
 
 function ensureDir() {
   if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
 }
 
-export function buildFileName(prefix = 'respaldo') {
+export function buildFileName(prefix = 'respaldo', ext: 'sql' | 'json' = 'sql') {
   const d = new Date();
   const pad = (n: number) => n.toString().padStart(2, '0');
   const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
-  return `${prefix}_palma-sola_${stamp}.json`;
+  return `${prefix}_palma-sola_${stamp}.${ext}`;
 }
 
 // ==========================================
@@ -35,8 +36,8 @@ export async function saveBackupToDisk(prefix = 'respaldo', label?: string): Pro
   const file = buildFileName(prefix);
   const fullPath = path.join(BACKUP_DIR, file);
 
-  // 2. Escribir el nuevo respaldo a disco
-  fs.writeFileSync(fullPath, JSON.stringify(doc));
+  // 2. Escribir el nuevo respaldo a disco en formato SQL
+  fs.writeFileSync(fullPath, dumpToSql(doc));
 
   // 3. Verificar que el archivo quedó correctamente escrito (existe y no está vacío)
   const stat = fs.statSync(fullPath);
@@ -60,11 +61,7 @@ function fileInfo(file: string, doc?: BackupDocument): BackupFileInfo {
 
   let parsed = doc;
   if (!parsed) {
-    try {
-      parsed = JSON.parse(fs.readFileSync(full, 'utf8'));
-    } catch {
-      parsed = undefined;
-    }
+    parsed = readBackupContent(file);
   }
   const tables = parsed?.tables ? Object.values(parsed.tables) : [];
   return {
@@ -95,10 +92,19 @@ export function resolveStoredFile(file: string) {
 
 export function readStoredBackup(file: string): BackupDocument {
   const full = resolveStoredFile(file);
+  const parsed = readBackupContent(file);
+  if (!parsed) throw new BackupError(BACKUP_MESSAGES.DAMAGED_FILE);
+  return parsed;
+}
+
+/** Lee un respaldo .json o .sql y lo normaliza a BackupDocument. */
+function readBackupContent(file: string): BackupDocument | undefined {
+  const full = path.join(BACKUP_DIR, file);
   try {
-    return JSON.parse(fs.readFileSync(full, 'utf8'));
+    const text = fs.readFileSync(full, 'utf8');
+    return file.endsWith('.sql') ? parseSqlDump(text) : (JSON.parse(text) as BackupDocument);
   } catch {
-    throw new BackupError(BACKUP_MESSAGES.DAMAGED_FILE);
+    return undefined;
   }
 }
 

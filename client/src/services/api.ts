@@ -609,7 +609,7 @@ export const api = {
     }
     const disposition = response.headers.get('Content-Disposition') || '';
     const match = disposition.match(/filename="?([^";]+)"?/);
-    const name = file || match?.[1] || `respaldo_palma-sola_${new Date().toISOString().slice(0, 10)}.json`;
+    const name = file || match?.[1] || `respaldo_palma-sola_${new Date().toISOString().slice(0, 10)}.sql`;
     const blob = await response.blob();
     const href = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -621,11 +621,11 @@ export const api = {
     URL.revokeObjectURL(href);
   },
 
-  // El archivo se envía crudo: el navegador no parsea ni retiene el JSON en memoria.
+  // El archivo se envía crudo: el navegador no parsea ni retiene el contenido en memoria.
   async previewBackupFile(file: File): Promise<BackupPreview> {
     const response = await apiFetch(`${API_URL}/admin/backups/preview-file`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/octet-stream' },
       body: file,
     });
     const data = await response.json();
@@ -636,7 +636,7 @@ export const api = {
   async importBackupFile(file: File): Promise<BackupRestoreResult> {
     const response = await apiFetch(`${API_URL}/admin/backups/restore-file`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/octet-stream' },
       body: file,
     });
     const data = await response.json();
