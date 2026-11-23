@@ -39,7 +39,7 @@ export class UnknownErrorHandler implements ErrorHandler {
 
     handle(err: unknown, req: Request, res: Response): void {
         const stack = err instanceof Error ? err.stack : String(err);
-        console.error(` [${req.id || 'NO-ID'}] Error no controlado:`, stack);
+        console.error(`[${req.id || 'NO-ID'}] Error no controlado:`, stack);
 
         res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
             status: RESPONSE_STATUS.ERROR,
