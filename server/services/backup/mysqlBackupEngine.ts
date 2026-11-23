@@ -13,24 +13,24 @@ export class MysqlBackupEngine implements BackupEngine {
   }
 
   async listTables(): Promise<string[]> {
-    const rows = await (db as any).query(
+    const rows = await db.query<{ name: string }[]>(
       "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME"
     );
-    return (rows as { name: string }[]).map((r) => r.name);
+    return rows.map((r) => r.name);
   }
 
   async listColumns(table: string): Promise<string[]> {
-    const rows = await (db as any).query(
+    const rows = await db.query<{ name: string }[]>(
       'SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION',
       [table]
     );
-    return (rows as { name: string }[]).map((r) => r.name);
+    return rows.map((r) => r.name);
   }
 
   async exportTables(tables: string[]): Promise<BackupRows> {
     const data: BackupRows = {};
     for (const t of tables) {
-      data[t] = (await (db as any).query(`SELECT * FROM ${this.quoteIdent(t)}`)) as Record<string, unknown>[];
+      data[t] = await db.query<Record<string, unknown>[]>(`SELECT * FROM ${this.quoteIdent(t)}`);
     }
     return data;
   }
@@ -40,7 +40,7 @@ export class MysqlBackupEngine implements BackupEngine {
     source: BackupRows,
     columnsByTable: Record<string, string[]>
   ): Promise<number> {
-    const conn = await (db as any).getConnection();
+    const conn = await db.getConnection();
     let inserted = 0;
     try {
       await conn.query('SET FOREIGN_KEY_CHECKS = 0');

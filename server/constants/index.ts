@@ -28,12 +28,6 @@ export const ERROR_CODES = {
   
   // Códigos de SQLite
   SQLITE_CONSTRAINT: 'SQLITE_CONSTRAINT',
-  
-  // Códigos personalizados
-  VALIDATION_ERROR: 'VALIDATION_ERROR',
-  AUTH_ERROR: 'AUTH_ERROR',
-  NOT_FOUND_ERROR: 'NOT_FOUND_ERROR',
-  CONFLICT_ERROR: 'CONFLICT_ERROR',
 } as const;
 
 export const ERROR_MESSAGES = {

@@ -6,7 +6,7 @@ import type { DbClient, DbConnection } from './db.js';
 //   SELECT  -> array de rows
 //   INSERT/UPDATE/DELETE -> { insertId, affectedRows, changes }
 // Así todo el código (models, services, controllers) funciona igual en ambos motores.
-const normalizeResult = (result: any) => {
+const normalizeResult = (result: unknown) => {
     if (Array.isArray(result)) {
         return result as RowDataPacket[];
     }
@@ -21,7 +21,7 @@ const normalizeResult = (result: any) => {
 class MysqlConnection implements DbConnection {
     constructor(private conn: PoolConnection) {}
 
-    async query<T = any>(sql: string, params?: any): Promise<T> {
+    async query<T = unknown>(sql: string, params?: unknown[]): Promise<T> {
         const [result] = await this.conn.query(sql, params ?? []);
         return normalizeResult(result) as T;
     }
@@ -50,7 +50,7 @@ export class MysqlAdapter implements DbClient {
         this.pool = mysql.createPool(config);
     }
 
-    async query<T = any>(sql: string, params: any[] = []): Promise<T> {
+    async query<T = unknown>(sql: string, params: unknown[] = []): Promise<T> {
         const [result] = await this.pool.query(sql, params);
         return normalizeResult(result) as T;
     }

@@ -1,7 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../errors/AppError.js';
 import { DatabaseErrorHandler } from './databaseErrorHandler.js';
-import { RESPONSE_STATUS, HTTP_STATUS, ERROR_MESSAGES } from '../../constants/index.js';
+import {
+    RESPONSE_STATUS,
+    HTTP_STATUS,
+    ERROR_MESSAGES,
+} from '../../constants/index.js';
 
 // Interfaz para manejadores de errores específicos
 export interface ErrorHandler {
@@ -22,7 +26,7 @@ export class AppErrorHandler implements ErrorHandler {
             statusCode: appError.statusCode,
             message: appError.message,
             ...(req.id ? { requestId: req.id } : {}),
-            ...(appError.details ? { details: appError.details } : {})
+            ...(appError.details ? { details: appError.details } : {}),
         });
     }
 }
@@ -35,13 +39,13 @@ export class UnknownErrorHandler implements ErrorHandler {
 
     handle(err: unknown, req: Request, res: Response): void {
         const stack = err instanceof Error ? err.stack : String(err);
-        console.error(`❌ [${req.id || 'NO-ID'}] Error no controlado:`, stack);
+        console.error(` [${req.id || 'NO-ID'}] Error no controlado:`, stack);
 
         res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
             status: RESPONSE_STATUS.ERROR,
             statusCode: HTTP_STATUS.INTERNAL_SERVER_ERROR,
             message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR,
-            ...(req.id ? { requestId: req.id } : {})
+            ...(req.id ? { requestId: req.id } : {}),
         });
     }
 }
@@ -55,7 +59,7 @@ export class ErrorHandlerChain {
         this.handlers = [
             ...handlers,
             new AppErrorHandler(),
-            new UnknownErrorHandler() // Último recurso
+            new UnknownErrorHandler(), // Último recurso
         ];
     }
 
@@ -81,12 +85,7 @@ export class ErrorHandlerChain {
 const errorHandlerChain = new ErrorHandlerChain([new DatabaseErrorHandler()]);
 
 export const createErrorHandler = () => {
-    return (
-        err: unknown,
-        req: Request,
-        res: Response,
-        _next: NextFunction
-    ) => {
+    return (err: unknown, req: Request, res: Response, _next: NextFunction) => {
         errorHandlerChain.handle(err, req, res);
     };
 };

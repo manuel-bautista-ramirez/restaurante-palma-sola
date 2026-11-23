@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import type { DbClient, DbConnection } from './db.js';
 
 export interface SqliteQueryResultHeader {
   insertId: number;
@@ -6,7 +7,7 @@ export interface SqliteQueryResultHeader {
   changes: number;
 }
 
-export class SqliteAdapter {
+export class SqliteAdapter implements DbClient {
   public db: Database.Database;
 
   constructor(dbFilePath: string) {
@@ -37,19 +38,22 @@ export class SqliteAdapter {
     this.db.function('curdate', formatCurdate);
 
     // Funciones matemáticas y lógicas MySQL
-    this.db.function('GREATEST', { varargs: true }, (...args: any[]) => Math.max(...args));
-    this.db.function('greatest', { varargs: true }, (...args: any[]) => Math.max(...args));
-    this.db.function('LEAST', { varargs: true }, (...args: any[]) => Math.min(...args));
-    this.db.function('least', { varargs: true }, (...args: any[]) => Math.min(...args));
+    const maxVarargs = (...args: unknown[]) => Math.max(...args.map(Number));
+    const minVarargs = (...args: unknown[]) => Math.min(...args.map(Number));
+    this.db.function('GREATEST', { varargs: true }, maxVarargs);
+    this.db.function('greatest', { varargs: true }, maxVarargs);
+    this.db.function('LEAST', { varargs: true }, minVarargs);
+    this.db.function('least', { varargs: true }, minVarargs);
 
     // Concatenación
-    this.db.function('CONCAT', { varargs: true }, (...args: any[]) => args.join(''));
-    this.db.function('concat', { varargs: true }, (...args: any[]) => args.join(''));
+    const concatVarargs = (...args: unknown[]) => args.join('');
+    this.db.function('CONCAT', { varargs: true }, concatVarargs);
+    this.db.function('concat', { varargs: true }, concatVarargs);
   }
 
-  private formatQueryAndParams(sql: string, params: any[] = []): { preparedSql: string; flatParams: any[] } {
+  private formatQueryAndParams(sql: string, params: unknown[] = []): { preparedSql: string; flatParams: unknown[] } {
     let preparedSql = sql;
-    const flatParams: any[] = [];
+    const flatParams: unknown[] = [];
     let paramIndex = 0;
 
     // Reemplazar ? cuando el parámetro asociado es un arreglo (ej: IN (?))
@@ -77,18 +81,21 @@ export class SqliteAdapter {
     return { preparedSql, flatParams };
   }
 
-  private mapSqliteError(err: any): Error {
-    if (err && err.code) {
-      if (err.code === 'SQLITE_CONSTRAINT_UNIQUE' || err.code === 'SQLITE_CONSTRAINT_PRIMARYKEY') {
-        err.code = 'ER_DUP_ENTRY';
-      } else if (err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
-        err.code = 'ER_NO_REFERENCED_ROW_2';
+  private mapSqliteError(err: unknown): Error {
+    // Los errores de better-sqlite3 exponen `code` (SQLITE_CONSTRAINT_*).
+    // Se muta el code para que el DatabaseErrorHandler lo mapee como ER_*.
+    if (err && typeof err === 'object' && 'code' in err) {
+      const e = err as { code?: string };
+      if (e.code === 'SQLITE_CONSTRAINT_UNIQUE' || e.code === 'SQLITE_CONSTRAINT_PRIMARYKEY') {
+        e.code = 'ER_DUP_ENTRY';
+      } else if (e.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+        e.code = 'ER_NO_REFERENCED_ROW_2';
       }
     }
-    return err;
+    return err as Error;
   }
 
-  async query<T = any>(sql: string, params: any[] = []): Promise<T> {
+  async query<T = unknown>(sql: string, params: unknown[] = []): Promise<T> {
     try {
       const { preparedSql, flatParams } = this.formatQueryAndParams(sql, params);
       const trimmed = preparedSql.trim().toUpperCase();
@@ -112,12 +119,12 @@ export class SqliteAdapter {
         };
         return result as unknown as T;
       }
-    } catch (err: any) {
+    } catch (err) {
       throw this.mapSqliteError(err);
     }
   }
 
-  async getConnection() {
+  async getConnection(): Promise<DbConnection> {
     const self = this;
     let inTransaction = false;
 
@@ -133,7 +140,7 @@ export class SqliteAdapter {
     };
 
     return {
-      async query<T = any>(sql: string, params: any[] = []): Promise<T> {
+      async query<T = unknown>(sql: string, params: unknown[] = []): Promise<T> {
         return await self.query<T>(sql, params);
       },
       async beginTransaction() {

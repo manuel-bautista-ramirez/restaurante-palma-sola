@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../services/auth.service';
 import { getLoginCookieConfig, getLogoutCookieConfig } from '../config/cookies.js';
 import { requireUser } from '../core/middlewares/requireUser.js';
-import { HTTP_STATUS, COOKIE_NAMES, USER_ROLES, AUTH_MESSAGES } from '../constants/index.js';
+import { HTTP_STATUS, COOKIE_NAMES, USER_ROLES, AUTH_MESSAGES, ERROR_MESSAGES } from '../constants/index.js';
 
 const ROLES_VALIDOS = Object.values(USER_ROLES);
 
@@ -140,7 +140,7 @@ export class AuthController {
                 return res.status(HTTP_STATUS.BAD_REQUEST).json({ error: AUTH_MESSAGES.INVALID_USER_ID });
             }
             if (user.id !== id && user.rol !== USER_ROLES.ADMIN) {
-                return res.status(HTTP_STATUS.FORBIDDEN).json({ error: AUTH_MESSAGES.UNAUTHORIZED_SIMPLE });
+                return res.status(HTTP_STATUS.FORBIDDEN).json({ error: ERROR_MESSAGES.UNAUTHORIZED });
             }
 
             const result = await this.authService.getUserPhotoById(id);

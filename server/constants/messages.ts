@@ -55,8 +55,9 @@ export const PRODUCTO_MESSAGES = {
 } as const;
 
 export const INVENTARIO_MESSAGES = {
-    PRODUCTO_NOT_FOUND: 'Producto no encontrado.',
-    NOT_FOUND_INVENTORY: 'Producto no encontrado en inventario.',
+    // Alias de PRODUCTO_MESSAGES: mismo texto, dominio de inventario
+    PRODUCTO_NOT_FOUND: PRODUCTO_MESSAGES.NOT_FOUND,
+    NOT_FOUND_INVENTORY: PRODUCTO_MESSAGES.NOT_FOUND_INVENTARIO,
     INVENTORY_NOT_FOUND: (productoId: number) => `Inventario del producto con ID ${productoId} no encontrado.`,
     QUANTITY_POSITIVE: 'La cantidad debe ser mayor a 0.',
     INVALID_TYPE: (tiposValidos: string) => `Tipo inválido. Válidos: ${tiposValidos}`,
@@ -86,9 +87,16 @@ export const MESA_MESSAGES = {
     STATE_UPDATED: 'Estado de mesa actualizado',
 } as const;
 
+export const CUENTA_MESSAGES = {
+    REQUIRED_FIELDS: 'mesa_id y pedido_id son requeridos.',
+    NOT_FOUND: 'Cuenta no encontrada.',
+    ACTIVE_NOT_FOUND: 'No hay cuenta activa para esta mesa.',
+    PRECUENTA_GENERATED: 'Pre-cuenta generada',
+} as const;
+
 export const PAGO_MESSAGES = {
     CUENTA_NOT_FOUND: (cuentaId: number) => `La cuenta #${cuentaId} no existe.`,
-    CUENTA_NOT_FOUND_SIMPLE: 'Cuenta no encontrada',
+    CUENTA_NOT_FOUND_SIMPLE: CUENTA_MESSAGES.NOT_FOUND,
     AT_LEAST_ONE_METHOD: 'Debe registrar al menos un método de pago.',
     ACCOUNT_IN_PROCESS: 'Esta cuenta ya está siendo procesada o ha sido liquidada.',
     NOT_PENDING_CONFIRMATION: 'La cuenta no está pendiente de confirmación.',
@@ -118,7 +126,6 @@ export const AUTH_MESSAGES = {
     PHOTO_NOT_BASE64: 'La foto debe ser una imagen en formato base64.',
     PHOTO_TOO_LARGE: 'La imagen es muy grande. Máximo 4MB.',
     INVALID_USER_ID: 'ID de usuario inválido.',
-    UNAUTHORIZED_SIMPLE: 'No autorizado.',
     USER_NO_PHOTO: 'El usuario no tiene foto de perfil.',
     PHOTO_FORMAT_INVALID: 'Formato de foto no válido.',
     INVALID_USER_DATA: 'Datos de usuario inválidos.',
@@ -170,13 +177,6 @@ export const BACKUP_MESSAGES = {
 
 export const VENTA_MESSAGES = {
     TICKET_NOT_FOUND: (id: number | string) => `No se encontró el ticket de venta con folio/ID #${id}`,
-} as const;
-
-export const CUENTA_MESSAGES = {
-    REQUIRED_FIELDS: 'mesa_id y pedido_id son requeridos.',
-    NOT_FOUND: 'Cuenta no encontrada.',
-    ACTIVE_NOT_FOUND: 'No hay cuenta activa para esta mesa.',
-    PRECUENTA_GENERATED: 'Pre-cuenta generada',
 } as const;
 
 export const CONFIG_MESSAGES = {

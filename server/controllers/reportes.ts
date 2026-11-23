@@ -1,17 +1,26 @@
 import { Request, Response, NextFunction } from 'express';
-import type { IReportesRepository, PeriodoReporte } from '../repositories/interfaces/IReportesRepository';
+import { ReportesService } from '../services/reportes.service';
+import { REPORTE_PERIODOS, type ReportePeriodo } from '../constants/index.js';
+
+const PERIODOS_VALIDOS: ReadonlySet<string> = new Set(REPORTE_PERIODOS);
+
+/** Convierte el query param a PeriodoReporte válido o undefined si no es reconocido. */
+function toPeriodo(value: unknown): ReportePeriodo | undefined {
+    return typeof value === 'string' && PERIODOS_VALIDOS.has(value)
+        ? value as ReportePeriodo
+        : undefined;
+}
 
 /**
  * Controlador de reportes.
- * Depende de la abstracción IReportesRepository (DIP):
- * la implementación concreta la decide el DIContainer según el motor activo.
+ * Depende del servicio de aplicación (que a su vez usa IReportesRepository vía DI).
  */
 export class ReportesController {
-    constructor(private readonly reportesRepo: IReportesRepository) {}
+    constructor(private readonly reportesService: ReportesService) {}
 
     ventasDelDia = async (_req: Request, res: Response, next: NextFunction) => {
         try {
-            const reporte = await this.reportesRepo.ventasDelDia();
+            const reporte = await this.reportesService.ventasDelDia();
             res.json(reporte);
         } catch (err) {
             next(err);
@@ -20,8 +29,8 @@ export class ReportesController {
 
     ventasPorPeriodo = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const periodo = req.query.periodo as PeriodoReporte;
-            const reporte = await this.reportesRepo.ventasPorPeriodo(periodo);
+            const periodo = toPeriodo(req.query.periodo) ?? 'dia';
+            const reporte = await this.reportesService.ventasPorPeriodo(periodo);
             res.json(reporte);
         } catch (err) {
             next(err);
@@ -30,8 +39,7 @@ export class ReportesController {
 
     ventasPorMetodo = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const periodo = req.query.periodo as PeriodoReporte | undefined;
-            const reporte = await this.reportesRepo.ventasPorMetodo(periodo);
+            const reporte = await this.reportesService.ventasPorMetodo(toPeriodo(req.query.periodo));
             res.json(reporte);
         } catch (err) {
             next(err);
@@ -40,8 +48,8 @@ export class ReportesController {
 
     topProductos = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
-            const reporte = await this.reportesRepo.topProductos(limit);
+            const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 10;
+            const reporte = await this.reportesService.topProductos(limit);
             res.json(reporte);
         } catch (err) {
             next(err);
@@ -50,7 +58,7 @@ export class ReportesController {
 
     cancelaciones = async (_req: Request, res: Response, next: NextFunction) => {
         try {
-            const reporte = await this.reportesRepo.cancelaciones();
+            const reporte = await this.reportesService.cancelaciones();
             res.json(reporte);
         } catch (err) {
             next(err);

@@ -11,6 +11,7 @@ import { PedidosService } from '@/services/pedidos.service';
 import { PagosService } from '@/services/pagos.service';
 import { InventarioService } from '@/services/inventario.service';
 import { VentasService } from '@/services/ventas.service';
+import { ReportesService } from '@/services/reportes.service';
 
 import { MesasController } from '@/controllers/mesas';
 import { PedidosController } from '@/controllers/pedidos';
@@ -65,6 +66,7 @@ export class DIContainer {
     readonly pagosService = new PagosService(this.pagosRepository);
     readonly inventarioService = new InventarioService(this.inventarioRepository);
     readonly ventasService = new VentasService(this.ventasRepository);
+    readonly reportesService = new ReportesService(this.reportesRepository);
     readonly configuracionService = new ConfiguracionService(this.configuracionRepository);
     readonly almacenService = new AlmacenService(this.almacenRepository);
     readonly productosService = new ProductosService(this.productosRepository);
@@ -78,7 +80,7 @@ export class DIContainer {
     readonly pagosController = new PagosController(this.pagosService);
     readonly inventarioController = new InventarioController(this.inventarioService);
     readonly ventasController = new VentasController(this.ventasService);
-    readonly reportesController = new ReportesController(this.reportesRepository);
+    readonly reportesController = new ReportesController(this.reportesService);
     readonly configuracionController = new ConfiguracionController(this.configuracionService);
     readonly almacenController = new AlmacenController(this.almacenService);
     readonly productosController = new ProductosController(this.productosService);

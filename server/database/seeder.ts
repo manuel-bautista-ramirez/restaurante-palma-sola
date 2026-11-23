@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 
 export async function runSeeder(dbClient: any) {
-    console.log('🌱 Ejecutando seeders de datos para Restaurante La Palma Sola...');
+    console.log('Ejecutando seeders de datos para Restaurante La Palma Sola...');
 
     const passwordHash = await bcrypt.hash('palmasola123', 10);
 
@@ -42,7 +42,7 @@ export async function runSeeder(dbClient: any) {
             [u.id, u.nombre, u.usuario, passwordHash, u.rol]
         );
     }
-    console.log('  ✅ 6 Usuarios creados (contraseña para todos: palmasola123)');
+    console.log('6 Usuarios creados (contraseña para todos: palmasola123)');
 
     // 3. Mesas con IDs deterministas (id = numero)
     const mesas = [
@@ -64,7 +64,7 @@ export async function runSeeder(dbClient: any) {
             [m.id, m.numero, m.capacidad, m.estado]
         );
     }
-    console.log('  ✅ 10 Mesas creadas (todas en estado disponible)');
+    console.log('10 Mesas creadas (todas en estado disponible)');
 
     // 4. Categorías
     const categorias = [
@@ -82,7 +82,7 @@ export async function runSeeder(dbClient: any) {
             [c.id, c.nombre, c.descripcion]
         );
     }
-    console.log('  ✅ 6 Categorías creadas');
+    console.log('6 Categorías creadas');
 
     // 5. Productos con asignación de área (cocina / bar)
     // controla_inventario: 1 = productos embotellados/stock físico, 0 = platillos preparados
@@ -174,8 +174,8 @@ export async function runSeeder(dbClient: any) {
             );
         }
     }
-    console.log('  ✅ 18 Productos configurados con ingredientes y guarniciones');
-    console.log('🎉 Seeding completado exitosamente!');
+    console.log('18 Productos configurados con ingredientes y guarniciones');
+    console.log('Seeding completado exitosamente!');
 }
 
 // Ejecución directa si se corre mediante node / ts-node
@@ -184,7 +184,7 @@ if (process.argv[1]?.endsWith('seeder.ts') || process.argv[1]?.endsWith('seeder.
         await runSeeder(db);
         process.exit(0);
     }).catch(err => {
-        console.error('❌ Error ejecutando seeder:', err);
+        console.error('Error ejecutando seeder:', err);
         process.exit(1);
     });
 }

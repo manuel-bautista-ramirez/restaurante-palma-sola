@@ -25,8 +25,9 @@ declare global {
  * header Authorization (Bearer o plano) como fallback.
  */
 function extractToken(req: Request): string | undefined {
-    const cookieToken = req.cookies?.[COOKIE_NAMES.AUTH_TOKEN];
-    if (cookieToken) return cookieToken;
+    // req.cookies es `any` (cookie-parser no tipa la forma): se valida en la frontera
+    const cookieToken: unknown = req.cookies?.[COOKIE_NAMES.AUTH_TOKEN];
+    if (typeof cookieToken === 'string' && cookieToken.length > 0) return cookieToken;
 
     const authHeader = req.headers['authorization'];
     if (!authHeader) return undefined;
