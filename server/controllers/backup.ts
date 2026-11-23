@@ -6,6 +6,7 @@ import {
     createBackupDocument,
     deleteStoredBackup,
     dumpToSql,
+    dumpToStandaloneSql,
     listStoredBackups,
     parseSqlDump,
     readStoredBackup,
@@ -71,6 +72,18 @@ export class BackupController {
             res.setHeader('Content-Type', 'application/sql; charset=utf-8');
             res.setHeader('Content-Disposition', `attachment; filename="${buildFileName()}"`);
             res.send(dumpToSql(doc));
+        } catch (err) {
+            next(err);
+        }
+    };
+
+    /** GET /export-full — volcado completo con estructura, importable en MySQL/MariaDB. */
+    exportFull = async (_req: Request, res: Response, next: NextFunction) => {
+        try {
+            const doc = await createBackupDocument(BACKUP_DEFAULTS.EXPORT_LABEL);
+            res.setHeader('Content-Type', 'application/sql; charset=utf-8');
+            res.setHeader('Content-Disposition', `attachment; filename="${buildFileName('respaldo-completo')}"`);
+            res.send(dumpToStandaloneSql(doc));
         } catch (err) {
             next(err);
         }

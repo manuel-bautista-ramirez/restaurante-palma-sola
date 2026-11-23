@@ -34,6 +34,9 @@ router.post('/', controller.create);
 // GET /api/admin/backups/export — descarga un respaldo al momento
 router.get('/export', controller.exportBackup);
 
+// GET /api/admin/backups/export-full — volcado completo con estructura (MySQL/MariaDB)
+router.get('/export-full', controller.exportFull);
+
 // POST /api/admin/backups/preview — valida un archivo y devuelve su resumen (sin aplicar)
 router.post('/preview', controller.preview);
 

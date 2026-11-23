@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { BackupError, type BackupDocument, type BackupRows } from './types.js';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './document.js';
 import { BACKUP_MESSAGES } from '../../constants/index.js';
@@ -38,7 +41,13 @@ function quoteString(s: string): string {
 }
 
 export function dumpToSql(doc: BackupDocument): string {
-  const lines: string[] = [
+  const lines = headerLines(doc);
+  appendTableInserts(lines, doc);
+  return lines.join('\n') + '\n';
+}
+
+function headerLines(doc: BackupDocument): string[] {
+  return [
     `-- ${BACKUP_FORMAT}`,
     `-- format: ${BACKUP_FORMAT}`,
     `-- version: ${BACKUP_VERSION}`,
@@ -47,7 +56,9 @@ export function dumpToSql(doc: BackupDocument): string {
     ...(doc.label ? [`-- label: ${doc.label}`] : []),
     '',
   ];
+}
 
+function appendTableInserts(lines: string[], doc: BackupDocument): void {
   for (const [table, rows] of Object.entries(doc.tables)) {
     // Unión de claves de todas las filas: una fila puede tener columnas
     // que otra no tiene (se insertan como NULL).
@@ -57,21 +68,100 @@ export function dumpToSql(doc: BackupDocument): string {
         if (!cols.includes(key)) cols.push(key);
       }
     }
-    if (!cols.length) {
-      // Tabla vacía: el marcador permite que el parser la conserve
-      // (sin él, la tabla desaparecería y el restore no la vaciaría).
-      lines.push(`-- table: ${table}`);
-      continue;
-    }
     lines.push(`-- table: ${table}`);
+    if (!cols.length) continue; // tabla vacía: el marcador la conserva en el parse
     const colList = cols.map(quoteIdent).join(', ');
     for (const row of rows) {
       const values = cols.map((c) => serializeLiteral(row[c]));
       lines.push(`INSERT INTO ${quoteIdent(table)} (${colList}) VALUES (${values.join(', ')});`);
     }
   }
+}
 
-  return lines.join('\n') + '\n';
+// ==========================================
+// VOLCADO COMPLETO (MySQL / MariaDB)
+// ==========================================
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Esquema MySQL mantenido del proyecto (misma sintaxis para MariaDB)
+const MYSQL_SCHEMA_PATH = path.join(__dirname, '..', '..', '..', 'database', 'init.sql');
+
+interface MysqlSchema {
+  preamble: string;
+  tables: Map<string, string>;
+  indexes: Array<{ table: string; sql: string }>;
+}
+
+let schemaCache: MysqlSchema | null = null;
+
+/** Divide init.sql en preámbulo (CREATE DATABASE/USE), CREATE TABLE por tabla e índices. */
+function loadMysqlSchema(): MysqlSchema {
+  if (schemaCache) return schemaCache;
+
+  const sql = fs.readFileSync(MYSQL_SCHEMA_PATH, 'utf8');
+  const firstCreate = sql.search(/CREATE\s+TABLE/i);
+  const preamble = firstCreate === -1 ? '' : sql.slice(0, firstCreate);
+
+  const tables = new Map<string, string>();
+  const tableRe = /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+(\w+)[\s\S]*?ENGINE[^;]*;/gi;
+  let m: RegExpExecArray | null;
+  while ((m = tableRe.exec(sql))) tables.set(m[1], m[0].trim());
+
+  const indexes: Array<{ table: string; sql: string }> = [];
+  const indexRe = /CREATE\s+(?:UNIQUE\s+)?INDEX[\s\S]*?;/gi;
+  while ((m = indexRe.exec(sql))) {
+    const onMatch = m[0].match(/\bON\s+(\w+)\s*\(/i);
+    if (onMatch) indexes.push({ table: onMatch[1], sql: m[0].trim() });
+  }
+
+  schemaCache = { preamble, tables, indexes };
+  return schemaCache;
+}
+
+/**
+ * Volcado standalone para importar directo en MySQL o MariaDB:
+ *   mysql -u root -p < respaldo_completo.sql
+ *
+ * Incluye CREATE DATABASE/USE, DROP TABLE + CREATE TABLE del esquema
+ * (init.sql) e índices, seguidos de los INSERTs de datos.
+ * FOREIGN_KEY_CHECKS se desactiva durante la carga.
+ */
+export function dumpToStandaloneSql(doc: BackupDocument): string {
+  const schema = loadMysqlSchema();
+  const lines: string[] = [
+    `-- ${BACKUP_FORMAT} (volcado completo MySQL/MariaDB)`,
+    `-- format: ${BACKUP_FORMAT}`,
+    `-- version: ${BACKUP_VERSION}`,
+    `-- created-at: ${doc.createdAt}`,
+    `-- engine: ${doc.engine}`,
+    `-- standalone: true`,
+    ...(doc.label ? [`-- label: ${doc.label}`] : []),
+    '',
+    'SET FOREIGN_KEY_CHECKS = 0;',
+    '',
+  ];
+
+  if (schema.preamble.trim()) lines.push(schema.preamble.trim(), '');
+
+  for (const table of Object.keys(doc.tables)) {
+    lines.push(`DROP TABLE IF EXISTS ${quoteIdent(table)};`);
+    const ddl = schema.tables.get(table);
+    if (ddl) lines.push(ddl);
+    else lines.push(`-- tabla "${table}" sin DDL en init.sql: solo se insertan datos`);
+    lines.push('');
+  }
+
+  for (const idx of schema.indexes) {
+    if (Object.prototype.hasOwnProperty.call(doc.tables, idx.table)) {
+      lines.push(idx.sql);
+    }
+  }
+
+  lines.push('');
+  appendTableInserts(lines, doc);
+  lines.push('SET FOREIGN_KEY_CHECKS = 1;', '');
+
+  return lines.join('\n');
 }
 
 /**
@@ -95,12 +185,24 @@ export function parseSqlDump(text: string): BackupDocument {
   if (meta['created-at'] === undefined) throw new BackupError(BACKUP_MESSAGES.DAMAGED_FILE);
 
   const tables: BackupRows = {};
+  let inDdl = false; // dentro de una sentencia CREATE TABLE multilínea
   for (; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line) continue;
+    if (inDdl) {
+      if (line.includes(';')) inDdl = false;
+      continue;
+    }
     const tableMark = line.match(/^-- table: (.+)$/);
     if (tableMark) {
       tables[tableMark[1]] ??= [];
+      continue;
+    }
+    if (line.startsWith('--')) continue; // comentarios del volcado
+    // Volcados standalone incluyen DDL (CREATE/DROP/SET/USE): se ignoran,
+    // el restore siempre trabaja sobre el esquema existente.
+    if (/^(SET|DROP|CREATE|USE)\b/i.test(line)) {
+      inDdl = !line.includes(';');
       continue;
     }
     parseInsertLine(line, tables);

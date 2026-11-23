@@ -21,7 +21,7 @@ export {
   readStoredBackup,
   deleteStoredBackup,
 } from './backup/storage.js';
-export { dumpToSql, parseSqlDump } from './backup/sqlDump.js';
+export { dumpToSql, dumpToStandaloneSql, parseSqlDump } from './backup/sqlDump.js';
 
 /**
  * Servicio de respaldos lógicos de la base de datos.

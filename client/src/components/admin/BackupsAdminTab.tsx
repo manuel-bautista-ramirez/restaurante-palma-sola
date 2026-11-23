@@ -75,11 +75,11 @@ export default function BackupsAdminTab() {
     load();
   }, [load]);
 
-  const handleDownloadNow = async () => {
-    setBusy('download');
+  const handleDownloadNow = async (full = false) => {
+    setBusy(full ? 'download-full' : 'download');
     try {
-      await api.downloadBackup();
-      flash('Respaldo descargado en tu equipo.');
+      await api.downloadBackup(undefined, full);
+      flash(full ? 'Respaldo completo (MySQL/MariaDB) descargado.' : 'Respaldo descargado en tu equipo.');
     } catch (err) {
       if (!isNetworkOrServerError(err)) {
         flash(err instanceof Error ? err.message : 'Error al descargar', true);
@@ -204,13 +204,24 @@ export default function BackupsAdminTab() {
           <button
             id="backup-download-now"
             type="button"
-            onClick={handleDownloadNow}
+            onClick={() => handleDownloadNow()}
             disabled={busy !== null}
             className="mt-auto rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-4 py-2 text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer"
           >
             <Icon icon={busy === 'download' ? 'solar:spinner-line' : 'solar:download-bold'} className={busy === 'download' ? 'animate-spin' : ''} />
             Descargar ahora
           </button>
+          <button
+            id="backup-download-full"
+            type="button"
+            onClick={() => handleDownloadNow(true)}
+            disabled={busy !== null}
+            className="rounded-lg border border-emerald-700/60 hover:bg-emerald-950/40 disabled:opacity-50 px-4 py-2 text-[11px] font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <Icon icon={busy === 'download-full' ? 'solar:spinner-line' : 'solar:database-bold'} className={busy === 'download-full' ? 'animate-spin' : ''} />
+            Completo MySQL/MariaDB
+          </button>
+          <p className="text-[10px] text-slate-500 -mt-1">Con estructura, importable directo en MySQL o MariaDB.</p>
         </div>
 
         {/* Guardar en servidor */}

@@ -597,11 +597,12 @@ export const api = {
     return requestJson('/admin/backups', { method: 'POST', body: { label }, fallback: 'Error al crear respaldo' });
   },
 
-  /** Descarga un archivo de respaldo (nuevo si no se indica `file`). */
-  async downloadBackup(file?: string): Promise<void> {
+  /** Descarga un archivo de respaldo (nuevo si no se indica `file`).
+   *  `full=true` genera el volcado con estructura para importar en MySQL/MariaDB. */
+  async downloadBackup(file?: string, full = false): Promise<void> {
     const url = file
       ? `${API_URL}/admin/backups/${encodeURIComponent(file)}/download`
-      : `${API_URL}/admin/backups/export`;
+      : `${API_URL}/admin/backups/${full ? 'export-full' : 'export'}`;
     const response = await apiFetch(url, { headers: this.getAuthHeaders() });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
