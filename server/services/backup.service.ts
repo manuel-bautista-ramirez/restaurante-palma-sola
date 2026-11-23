@@ -43,10 +43,9 @@ export { dumpToSql, dumpToStandaloneSql, parseSqlDump } from './backup/sqlDump.j
 // RESTAURAR
 // ==========================================
 
-export async function restoreBackupDocument(doc: BackupDocument) {
+export async function restoreBackupDocument(doc: BackupDocument, engine = getBackupEngine()) {
   validateBackup(doc);
 
-  const engine = getBackupEngine();
   const currentTables = await engine.listTables();
   const toRestore = currentTables.filter((t) => Object.prototype.hasOwnProperty.call(doc.tables, t));
   const skipped = Object.keys(doc.tables).filter((t) => !currentTables.includes(t));

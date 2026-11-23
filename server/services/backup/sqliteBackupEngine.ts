@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import db from '../../config/db.js';
+import type { SqliteAdapter } from '../../config/sqliteAdapter.js';
 import { BackupError, normalizeValue, type BackupEngine, type BackupRows } from './types.js';
 import { BACKUP_MESSAGES } from '../../constants/index.js';
 
@@ -7,11 +8,19 @@ import { BACKUP_MESSAGES } from '../../constants/index.js';
  * Motor de respaldos para SQLite (better-sqlite3).
  * Encapsula todo lo específico de SQLite: PRAGMA, sqlite_master,
  * sqlite_sequence y transacciones síncronas.
+ * Acepta un SqliteAdapter concreto para poder restaurar sobre un
+ * candidato distinto del activo (failover).
  */
 export class SqliteBackupEngine implements BackupEngine {
   readonly engineName = 'sqlite' as const;
 
+  constructor(private readonly adapter?: SqliteAdapter) {}
+
   private get sqlite(): Database.Database {
+    if (this.adapter) return this.adapter.db;
+    // Fallback: el cliente activo de db.ts puede exponer el adaptador crudo
+    const raw = (db as unknown as { activeAdapter?: SqliteAdapter }).activeAdapter;
+    if (raw) return raw.db;
     return (db as unknown as { db: Database.Database }).db;
   }
 

@@ -48,4 +48,16 @@ class SqliteDialect implements SqlDialect {
 const mysqlDialect = new MysqlDialect();
 const sqliteDialect = new SqliteDialect();
 
-export const getSqlDialect = (): SqlDialect => (isSqlite() ? sqliteDialect : mysqlDialect);
+const activeDialect = (): SqlDialect => (isSqlite() ? sqliteDialect : mysqlDialect);
+
+/**
+ * Devuelve un dialecto proxy que delega en cada llamada al motor
+ * activo en ese momento. Con failover el engine puede cambiar en
+ * caliente, así que la instancia cacheada en el container sigue
+ * siendo correcta sin recrear el contenedor.
+ */
+export const getSqlDialect = (): SqlDialect => ({
+    today: () => activeDialect().today(),
+    daysAgo: (days: number) => activeDialect().daysAgo(days),
+    ticketNumber: (column: string) => activeDialect().ticketNumber(column),
+});

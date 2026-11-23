@@ -1,26 +1,31 @@
 import db from '../../config/db.js';
+import type { DbClient } from '../../config/db.js';
 import { normalizeValue, type BackupEngine, type BackupRows } from './types.js';
 
 /**
  * Motor de respaldos para MySQL/MariaDB (mysql2 pool).
  * Encapsula information_schema, FOREIGN_KEY_CHECKS y transacciones por conexión.
+ * Acepta cualquier DbClient para poder restaurar sobre un candidato
+ * distinto del activo (failover).
  */
 export class MysqlBackupEngine implements BackupEngine {
   readonly engineName = 'mysql' as const;
+
+  constructor(private readonly client: DbClient = db) {}
 
   private quoteIdent(name: string): string {
     return `\`${name.replace(/`/g, '``')}\``;
   }
 
   async listTables(): Promise<string[]> {
-    const rows = await db.query<{ name: string }[]>(
+    const rows = await this.client.query<{ name: string }[]>(
       "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME"
     );
     return rows.map((r) => r.name);
   }
 
   async listColumns(table: string): Promise<string[]> {
-    const rows = await db.query<{ name: string }[]>(
+    const rows = await this.client.query<{ name: string }[]>(
       'SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION',
       [table]
     );
@@ -30,7 +35,7 @@ export class MysqlBackupEngine implements BackupEngine {
   async exportTables(tables: string[]): Promise<BackupRows> {
     const data: BackupRows = {};
     for (const t of tables) {
-      data[t] = await db.query<Record<string, unknown>[]>(`SELECT * FROM ${this.quoteIdent(t)}`);
+      data[t] = await this.client.query<Record<string, unknown>[]>(`SELECT * FROM ${this.quoteIdent(t)}`);
     }
     return data;
   }
@@ -40,7 +45,7 @@ export class MysqlBackupEngine implements BackupEngine {
     source: BackupRows,
     columnsByTable: Record<string, string[]>
   ): Promise<number> {
-    const conn = await db.getConnection();
+    const conn = await this.client.getConnection();
     let inserted = 0;
     try {
       await conn.query('SET FOREIGN_KEY_CHECKS = 0');

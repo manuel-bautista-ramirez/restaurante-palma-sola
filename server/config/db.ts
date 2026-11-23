@@ -4,6 +4,7 @@ import { dirname, join } from 'path';
 import type { TypeCastField } from 'mysql2';
 import { SqliteAdapter } from './sqliteAdapter.js';
 import { MysqlAdapter } from './mysqlAdapter.js';
+import { FailoverDbClient, type DbTarget } from './failoverDbClient.js';
 import { initSqliteSchema } from '../database/sqliteSchema.js';
 import { runSeeder } from '../database/seeder.js';
 import { getEnv } from './env.js';
@@ -31,19 +32,23 @@ export interface DbClient {
     getConnection(): Promise<DbConnection>;
 }
 
-let dbClient: DbClient;
-let isUsingSqlite = false;
-let engineLabel = '';
+let failoverClient!: FailoverDbClient;
 
 const sqlitePath = () =>
     getEnv('SQLITE_FILE') ||
     join(__dirname, '..', 'database', 'dev_palma_sola.sqlite');
 
-function createSqliteClient(): DbClient {
-    const sqlite = new SqliteAdapter(sqlitePath());
+function createSqliteTarget(): DbTarget {
+    const adapter = new SqliteAdapter(sqlitePath());
     // Inicializar esquema SQLite automáticamente
-    initSqliteSchema(sqlite.db);
-    return sqlite;
+    initSqliteSchema(adapter.db);
+    return {
+        kind: 'sqlite',
+        label: `SQLite · ${sqlitePath()}`,
+        priority: 30,
+        client: adapter,
+        adapter,
+    };
 }
 
 function mysqlPoolConfig(port: number): mysql.PoolOptions {
@@ -77,62 +82,86 @@ function mysqlPoolConfig(port: number): mysql.PoolOptions {
 interface DbCandidate {
     label: string;
     port: number;
+    priority: number;
 }
 
 /** Candidatos en orden de prioridad: MySQL primero, MariaDB después. */
 function dbCandidates(): DbCandidate[] {
     return [
-        { label: 'MySQL', port: parseInt(getEnv('DB_PORT', '3306'), 10) },
-        { label: 'MariaDB', port: parseInt(getEnv('MARIADB_PORT', '3307'), 10) },
+        { label: 'MySQL', port: parseInt(getEnv('DB_PORT', '3306'), 10), priority: 10 },
+        { label: 'MariaDB', port: parseInt(getEnv('MARIADB_PORT', '3307'), 10), priority: 20 },
     ];
 }
 
-/**
- * Selecciona el motor de base de datos al arrancar:
- *   1. MySQL  (DB_PORT, default 3306)
- *   2. MariaDB (MARIADB_PORT, default 3307)
- *   3. SQLite (archivo local, siempre disponible)
- *
- * DB_CLIENT=sqlite fuerza SQLite sin intentar red.
- * Un candidato solo "gana" si acepta una conexión real.
- */
-async function selectDatabase(): Promise<{ client: DbClient; sqlite: boolean; label: string }> {
-    if (getEnv('DB_CLIENT') === 'sqlite') {
-        return { client: createSqliteClient(), sqlite: true, label: `SQLite · ${sqlitePath()}` };
-    }
-
-    for (const candidate of dbCandidates()) {
-        const adapter = new MysqlAdapter(mysqlPoolConfig(candidate.port));
-        try {
-            const conn = await adapter.getConnection();
-            // Confirmar versión real del servidor (MariaDB también responde por mysql2)
-            const rows = await conn.query<Array<{ v: string }>>('SELECT VERSION() AS v');
-            conn.release();
-            const version = rows[0]?.v ?? '';
-            const actual = /maria/i.test(version) ? 'MariaDB' : 'MySQL';
-            console.log(`Motor de base de datos detectado: ${actual} ${version} en puerto ${candidate.port}`);
-            return { client: adapter, sqlite: false, label: `${actual} · ${version}` };
-        } catch {
-            // Candidato no disponible: probar el siguiente
-        }
-    }
-
-    console.warn('No se encontró MySQL ni MariaDB disponibles. Usando SQLite local.');
-    return { client: createSqliteClient(), sqlite: true, label: `SQLite · ${sqlitePath()}` };
+function createMysqlTarget(candidate: DbCandidate): DbTarget {
+    return {
+        kind: 'mysql',
+        label: `${candidate.label} :${candidate.port}`,
+        priority: candidate.priority,
+        port: candidate.port,
+        client: new MysqlAdapter(mysqlPoolConfig(candidate.port)),
+    };
 }
 
-const selected = await selectDatabase();
-dbClient = selected.client;
-isUsingSqlite = selected.sqlite;
-engineLabel = selected.label;
+async function pingTarget(target: DbTarget): Promise<string | null> {
+    try {
+        const conn = await target.client.getConnection();
+        const rows = await conn.query<Array<{ v: string }>>('SELECT VERSION() AS v');
+        conn.release();
+        return rows[0]?.v ?? '';
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Selecciona el motor inicial y arma el FailoverDbClient con todos
+ * los candidatos: MySQL -> MariaDB -> SQLite.
+ *
+ * DB_CLIENT=sqlite fuerza SQLite sin intentar red ni failover.
+ */
+async function bootstrapDatabase(): Promise<void> {
+    const sqliteTarget = createSqliteTarget();
+
+    if (getEnv('DB_CLIENT') === 'sqlite') {
+        failoverClient = new FailoverDbClient([sqliteTarget], sqliteTarget);
+        failoverClient.start();
+        return;
+    }
+
+    const targets: DbTarget[] = dbCandidates().map(createMysqlTarget);
+    targets.push(sqliteTarget);
+
+    let active = sqliteTarget;
+    for (const target of targets) {
+        const version = await pingTarget(target);
+        if (version === null) continue;
+        if (target.kind === 'mysql' && target.port !== undefined) {
+            const actual = /maria/i.test(version) ? 'MariaDB' : 'MySQL';
+            target.label = `${actual} ${version} · :${target.port}`;
+            console.log(`Motor de base de datos detectado: ${target.label}`);
+        }
+        active = target;
+        break;
+    }
+
+    if (active === sqliteTarget) {
+        console.warn('No se encontró MySQL ni MariaDB disponibles. Usando SQLite local (failover activo).');
+    }
+
+    failoverClient = new FailoverDbClient(targets, active);
+    failoverClient.start();
+}
+
+await bootstrapDatabase();
 
 // Verificar conexión al iniciar y sembrar datos si SQLite está vacío
 export const checkConnection = async (): Promise<string> => {
-    if (isUsingSqlite) {
+    if (isSqlite()) {
         const path = sqlitePath();
         try {
             // SqliteAdapter.query devuelve el array de rows directamente (no estilo MySQL [rows, fields])
-            const rows = await dbClient.query<Array<{ count?: number | string }>>(
+            const rows = await failoverClient.query<Array<{ count?: number | string }>>(
                 'SELECT COUNT(*) as count FROM usuarios',
             );
             const count = Array.isArray(rows) ? Number(rows[0]?.count ?? 0) : 0;
@@ -140,7 +169,7 @@ export const checkConnection = async (): Promise<string> => {
                 console.log(
                     'Base de datos SQLite vacía. Inicializando datos de prueba...',
                 );
-                await runSeeder(dbClient);
+                await runSeeder(failoverClient);
             }
             return `SQLite · ${path} · ${count} usuario(s)`;
         } catch (err) {
@@ -152,9 +181,9 @@ export const checkConnection = async (): Promise<string> => {
 
     const host = getEnv('DB_HOST', 'localhost');
     const user = getEnv('DB_USER', 'root');
-    const label = `${engineLabel} · ${user}@${host}`;
+    const label = `${failoverClient.activeLabel} · ${user}@${host}`;
     try {
-        const conn = await dbClient.getConnection();
+        const conn = await failoverClient.getConnection();
         conn.release();
         return label;
     } catch (err) {
@@ -164,6 +193,9 @@ export const checkConnection = async (): Promise<string> => {
     }
 };
 
-export const isSqlite = () => isUsingSqlite;
+export const isSqlite = () => failoverClient.activeKind === 'sqlite';
 
-export default dbClient;
+/** Adaptador SQLite crudo del engine activo (usado por el backup engine). */
+export const getActiveSqliteAdapter = () => failoverClient.activeAdapter;
+
+export default failoverClient;
