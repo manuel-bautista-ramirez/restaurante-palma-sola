@@ -1,6 +1,14 @@
 import bcrypt from 'bcryptjs';
+import type { DbClient } from '../config/db.js';
 
-export async function runSeeder(dbClient: any) {
+interface ProductoModificadoresSeed {
+    permite_quitar_ingredientes: boolean;
+    permite_cambios: boolean;
+    permite_doble_guarnicion?: boolean;
+    precio_doble_guarnicion?: number;
+}
+
+export async function runSeeder(dbClient: DbClient) {
     console.log('Ejecutando seeders de datos para Restaurante La Palma Sola...');
 
     const passwordHash = await bcrypt.hash('palmasola123', 10);
@@ -22,8 +30,8 @@ export async function runSeeder(dbClient: any) {
         } catch (seqErr) {
             console.warn('No se pudo limpiar sqlite_sequence (puede ser normal en ciertas condiciones):', seqErr);
         }
-    } catch (e: any) {
-        console.warn('Nota en limpieza previa de tablas:', e.message);
+    } catch (e) {
+        console.warn('Nota en limpieza previa de tablas:', e instanceof Error ? e.message : e);
     }
 
     // 2. Usuarios del sistema con IDs deterministas
@@ -119,7 +127,7 @@ export async function runSeeder(dbClient: any) {
     for (const p of productos) {
         let ingr: string[] = [];
         let guar: string[] = [];
-        let mods: any = { permite_quitar_ingredientes: true, permite_cambios: true };
+        const mods: ProductoModificadoresSeed = { permite_quitar_ingredientes: true, permite_cambios: true };
 
         if (p.id === 1) { // Guacamole
             ingr = ['Cebolla morada', 'Cilantro', 'Jitomate', 'Chile serrano', 'Limón'];

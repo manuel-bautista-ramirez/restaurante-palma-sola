@@ -3,6 +3,9 @@ import Database from 'better-sqlite3';
 type SqliteDb = Database.Database;
 type ColumnDef = [column: string, definition: string];
 
+const errorMessage = (err: unknown): string =>
+    err instanceof Error ? err.message : String(err);
+
 const getTableSql = (db: SqliteDb, table: string): string | undefined => {
     const row = db
         .prepare("SELECT sql FROM sqlite_master WHERE type='table'AND name=?")
@@ -17,11 +20,11 @@ const addColumnIfMissing = (
 ): void => {
     try {
         db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
-    } catch (err: any) {
-        if (!String(err?.message).includes('duplicate column')) {
+    } catch (err) {
+        if (!errorMessage(err).includes('duplicate column')) {
             console.error(
                 `Error al agregar columna ${column} a ${table}:`,
-                err?.message ?? err,
+                errorMessage(err),
             );
         }
     }
@@ -306,10 +309,10 @@ export const initSqliteSchema = (db: Database.Database): void => {
                 'Migración de detalle_pedido completada exitosamente.',
             );
         }
-    } catch (migErr: any) {
+    } catch (migErr) {
         console.error(
             'Error durante migración de detalle_pedido:',
-            migErr.message,
+            errorMessage(migErr),
         );
     }
 
@@ -383,10 +386,10 @@ export const initSqliteSchema = (db: Database.Database): void => {
                 );
             }
         }
-    } catch (cuentasErr: any) {
+    } catch (cuentasErr) {
         console.error(
             'Error durante migración de cuentas:',
-            cuentasErr.message,
+            errorMessage(cuentasErr),
         );
     }
 
@@ -434,10 +437,10 @@ export const initSqliteSchema = (db: Database.Database): void => {
  `);
             console.log('Columna pedido_id ahora es nullable.');
         }
-    } catch (cuentasNullableErr: any) {
+    } catch (cuentasNullableErr) {
         console.error(
             'Error al hacer pedido_id nullable:',
-            cuentasNullableErr.message,
+            errorMessage(cuentasNullableErr),
         );
     }
 
@@ -452,10 +455,10 @@ export const initSqliteSchema = (db: Database.Database): void => {
         db.exec(
             'CREATE INDEX IF NOT EXISTS idx_productos_eliminado ON productos(eliminado)',
         );
-    } catch (prodErr: any) {
+    } catch (prodErr) {
         console.error(
             'Error al crear índice idx_productos_eliminado:',
-            prodErr?.message ?? prodErr,
+            errorMessage(prodErr),
         );
     }
 
@@ -507,10 +510,10 @@ export const initSqliteSchema = (db: Database.Database): void => {
                 'Migración de mesas completada exitosamente (estado fuera_de_servicio agregado).',
             );
         }
-    } catch (mesasEstadoErr: any) {
+    } catch (mesasEstadoErr) {
         console.error(
             'Error durante migración de estados de mesas:',
-            mesasEstadoErr.message,
+            errorMessage(mesasEstadoErr),
         );
     }
 
@@ -535,8 +538,8 @@ export const initSqliteSchema = (db: Database.Database): void => {
                 'No hay mesas con estado NULL (todas tienen estado válido)',
             );
         }
-    } catch (mesasErr: any) {
-        console.error('Error al corregir estados de mesas:', mesasErr.message);
+    } catch (mesasErr) {
+        console.error('Error al corregir estados de mesas:', errorMessage(mesasErr));
     }
 
     // Migración: agregar columna controla_inventario a productos
@@ -670,10 +673,10 @@ export const initSqliteSchema = (db: Database.Database): void => {
             }
             console.log('Insumos base de almacén registrados.');
         }
-    } catch (insErr: any) {
+    } catch (insErr) {
         console.error(
             'Error al inicializar insumos de almacén:',
-            insErr.message,
+            errorMessage(insErr),
         );
     }
 
@@ -704,10 +707,10 @@ export const initSqliteSchema = (db: Database.Database): void => {
                 'Tabla configuracion_restaurante creada exitosamente.',
             );
         }
-    } catch (confErr: any) {
+    } catch (confErr) {
         console.error(
             'Error al inicializar configuracion_restaurante:',
-            confErr.message,
+            errorMessage(confErr),
         );
     }
 
@@ -725,10 +728,10 @@ export const initSqliteSchema = (db: Database.Database): void => {
  );
  CREATE INDEX IF NOT EXISTS idx_movimientos_almacen_insumo ON movimientos_almacen(insumo_id);
  `);
-    } catch (movErr: any) {
+    } catch (movErr) {
         console.error(
             'Error al inicializar tabla movimientos_almacen:',
-            movErr.message,
+            errorMessage(movErr),
         );
     }
 };
