@@ -114,6 +114,8 @@ export default function MesasPage() {
     cantidad: number;
   } | null>(null);
   const [eliminandoItem, setEliminandoItem] = useState(false);
+  const [mesaAEntregar, setMesaAEntregar] = useState<Mesa | null>(null);
+  const [entregandoMesa, setEntregandoMesa] = useState(false);
 
   const [itemACambiar, setItemACambiar] = useState<{
     pedidoId: number;
@@ -362,6 +364,32 @@ export default function MesasPage() {
         next.delete(itemId);
         return next;
       });
+    }
+  };
+
+  const handleEntregarMesaReservada = async () => {
+    if (!mesaAEntregar || entregandoMesa) return;
+    setEntregandoMesa(true);
+    try {
+      // Liberar la reservación: la mesa vuelve a 'disponible' y se borra el nombre del cliente
+      await api.updateEstadoMesa(mesaAEntregar.id, MESA_STATES.AVAILABLE);
+      updateMesaLocal(mesaAEntregar.id, MESA_STATES.AVAILABLE);
+      addToast({
+        title: `Mesa #${mesaAEntregar.numero} liberada`,
+        description: 'La reservación fue entregada. La mesa ya está disponible para tomar pedidos.',
+        type: 'success',
+        duration: 4000,
+      });
+      setMesaAEntregar(null);
+    } catch (err: any) {
+      addToast({
+        title: 'Error al entregar mesa',
+        description: err.message || 'No se pudo cambiar el estado de la mesa',
+        type: 'warning',
+        duration: 4000,
+      });
+    } finally {
+      setEntregandoMesa(false);
     }
   };
 
@@ -681,7 +709,6 @@ export default function MesasPage() {
                 const esFueraServicio = estadoMesa === MESA_STATES.OUT_OF_SERVICE;
                 const mesaFueraDeServicio = esFueraServicio && user?.rol !== USER_ROLES.ADMIN;
                 const esReservada = estadoMesa === MESA_STATES.RESERVED;
-                const mesaReservada = esReservada && user?.rol !== USER_ROLES.ADMIN;
 
                 return (
                   <div
@@ -691,7 +718,7 @@ export default function MesasPage() {
                       : esReservada
                         ? 'border-cyan-500/60 bg-cyan-950/20 shadow-cyan-950/30'
                         : config.bg
-                      } rounded-3xl p-4 shadow-lg backdrop-blur-md transition-all duration-200 flex flex-col justify-between min-h-52 min-w-0 overflow-hidden ${captura || mesaFueraDeServicio || mesaReservada ? 'cursor-not-allowed opacity-85' : 'cursor-pointer hover:-translate-y-1'
+                      } rounded-3xl p-4 shadow-lg backdrop-blur-md transition-all duration-200 flex flex-col justify-between min-h-52 min-w-0 overflow-hidden ${captura || mesaFueraDeServicio ? 'cursor-not-allowed opacity-85' : 'cursor-pointer hover:-translate-y-1'
                       } relative group`}
                     onClick={() => {
                       if (captura) {
@@ -712,15 +739,8 @@ export default function MesasPage() {
                         });
                         return;
                       }
-                      if (mesaReservada) {
-                        addToast({
-                          title: `Mesa #${mesa.numero} Reservada`,
-                          description: mesa.cliente_reserva
-                            ? `Reservada a nombre de: ${mesa.cliente_reserva}. Contacte al administrador.`
-                            : 'Esta mesa está reservada. Contacte al administrador.',
-                          type: 'warning',
-                          duration: 3500,
-                        });
+                      if (esReservada) {
+                        setMesaAEntregar(mesa);
                         return;
                       }
                       setModalMesa(mesa);
@@ -831,6 +851,14 @@ export default function MesasPage() {
                             )}
                           </div>
                         )}
+
+                        {/* Nombre de quien reservó, visible también después de liberar la mesa */}
+                        {mesa.cliente_reserva && estadoMesa !== MESA_STATES.RESERVED && (
+                          <div className="p-1.5 rounded-xl bg-slate-800/60 border border-slate-700/60 text-slate-300 text-[10px] font-bold flex items-center gap-1.5 min-w-0 overflow-hidden">
+                            <Icon icon="solar:bookmark-bold" className="w-3 h-3 text-cyan-400 shrink-0" />
+                            <span className="truncate">Reserva: {mesa.cliente_reserva}</span>
+                          </div>
+                        )}
                       </div>
 
                       {/* Alertas de Servicio para esta Mesa */}
@@ -923,9 +951,9 @@ export default function MesasPage() {
 
                     {/* Botones de Acción Rápida con Iconify */}
                     <div className="mt-auto flex min-w-0 flex-col items-stretch gap-1.5 border-t border-slate-800/80 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                      {captura || esFueraServicio || esReservada ? (
+                      {esReservada ? null : captura || esFueraServicio ? (
                         <button
-                          disabled={Boolean(captura || esFueraServicio || esReservada)}
+                          disabled={Boolean(captura || esFueraServicio)}
                           onClick={(e) => {
                             e.stopPropagation();
                             if (captura) {
@@ -942,44 +970,27 @@ export default function MesasPage() {
                                 type: 'warning',
                                 duration: 3500,
                               });
-                            } else if (esReservada) {
-                              addToast({
-                                title: `Mesa #${mesa.numero} Reservada`,
-                                description: 'Esta mesa está reservada.',
-                                type: 'warning',
-                                duration: 3500,
-                              });
                             }
                           }}
                           className={`flex w-full min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl border px-2 py-1.5 text-xs font-bold opacity-80 cursor-not-allowed sm:w-auto ${esFueraServicio
                             ? 'border-rose-800 bg-rose-950/30 text-rose-400'
-                            : esReservada
-                              ? 'border-cyan-800 bg-cyan-950/30 text-cyan-400'
-                              : 'border-slate-800 bg-slate-900 text-slate-500 hover:text-yellow-300'
+                            : 'border-slate-800 bg-slate-900 text-slate-500 hover:text-yellow-300'
                             }`}
                           title={
                             captura
                               ? `En atención: ${captura.meseroNombre}`
-                              : esFueraServicio
-                                ? 'Mesa fuera de servicio'
-                                : 'Mesa reservada'
+                              : 'Mesa fuera de servicio'
                           }
                         >
                           <Icon
-                            icon={captura ? 'solar:lock-keyhole-bold' : esFueraServicio ? 'solar:shield-cross-bold' : 'solar:clock-circle-bold'}
+                            icon={captura ? 'solar:lock-keyhole-bold' : 'solar:shield-cross-bold'}
                             className={`w-3.5 h-3.5 shrink-0 ${captura
                               ? 'text-amber-400 group-hover:text-yellow-300'
-                              : esFueraServicio
-                                ? 'text-rose-400'
-                                : 'text-cyan-400'
+                              : 'text-rose-400'
                               }`}
                           />
                           <span className="truncate min-w-0">
-                            {captura
-                              ? `En atención: ${captura.meseroNombre}`
-                              : esFueraServicio
-                                ? 'Fuera Servicio'
-                                : 'Reservada'}
+                            {captura ? `En atención: ${captura.meseroNombre}` : 'Fuera Servicio'}
                           </span>
                         </button>
                       ) : (
@@ -1072,6 +1083,8 @@ export default function MesasPage() {
         const modalAtendidaPorOtro = atencionModal && atencionModal.meseroId !== user?.id && user?.rol === USER_ROLES.WAITER;
         const capturaModal = mesasEnCaptura.find((c) => c.mesaId === modalMesa.id);
         const modalEnCaptura = Boolean(capturaModal);
+        const modalReservada = modalMesa.estado === MESA_STATES.RESERVED;
+        const modalFueraServicio = modalMesa.estado === MESA_STATES.OUT_OF_SERVICE;
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in">
@@ -1150,7 +1163,13 @@ export default function MesasPage() {
                   <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-2xl text-center text-slate-500">
                     <Icon icon="solar:notes-bold" className="w-8 h-8 mx-auto mb-1.5 opacity-40 text-slate-400" />
                     <p className="text-xs font-bold text-slate-400">No hay comanda activa</p>
-                    <p className="text-[11px] text-slate-600 mt-0.5">La mesa está disponible para tomar una nueva orden.</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      {modalReservada
+                        ? `Mesa reservada${modalMesa.cliente_reserva ? ` a nombre de ${modalMesa.cliente_reserva}` : ''}. Libere la reservación para tomar pedidos.`
+                        : modalFueraServicio
+                          ? 'La mesa está fuera de servicio. Solo el administrador puede habilitarla.'
+                          : 'La mesa está disponible para tomar una nueva orden.'}
+                    </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1406,7 +1425,7 @@ export default function MesasPage() {
               {/* Acciones Rápidas */}
               <div className="space-y-2 pt-3 border-t border-slate-800">
                 <button
-                  disabled={modalEnCaptura}
+                  disabled={modalEnCaptura || modalFueraServicio}
                   onClick={() => {
                     if (modalEnCaptura) {
                       addToast({
@@ -1417,15 +1436,39 @@ export default function MesasPage() {
                       });
                       return;
                     }
+                    if (modalReservada) {
+                      setMesaAEntregar(modalMesa);
+                      setModalMesa(null);
+                      return;
+                    }
+                    if (modalFueraServicio) {
+                      addToast({
+                        title: `Mesa #${modalMesa.numero} Fuera de Servicio`,
+                        description: 'Esta mesa no está disponible para comandas. Contacte al administrador.',
+                        type: 'warning',
+                        duration: 3500,
+                      });
+                      return;
+                    }
                     router.push(`/comanda/${modalMesa.id}`);
                   }}
-                  className={`w-full py-2.5 px-4 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition ${modalEnCaptura
+                  className={`w-full py-2.5 px-4 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition ${modalEnCaptura || modalFueraServicio
                     ? 'bg-slate-800 text-slate-500 border border-slate-700/60 cursor-not-allowed'
-                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20 cursor-pointer'
+                    : modalReservada
+                      ? 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-cyan-600/20 cursor-pointer'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20 cursor-pointer'
                     }`}
                 >
-                  <Icon icon={modalEnCaptura ? 'solar:lock-keyhole-bold' : 'solar:pen-new-square-bold'} className="w-4 h-4" />
-                  <span>{modalEnCaptura ? 'Mesa en atención' : modalAtendidaPorOtro ? 'Tomar pedido' : 'Abrir / Agregar a Comanda'}</span>
+                  <Icon icon={modalEnCaptura || modalFueraServicio ? 'solar:lock-keyhole-bold' : modalReservada ? 'solar:hand-shake-bold' : 'solar:pen-new-square-bold'} className="w-4 h-4" />
+                  <span>
+                    {modalEnCaptura
+                      ? 'Mesa en atención'
+                      : modalReservada
+                        ? 'Entregar reservación'
+                        : modalFueraServicio
+                          ? 'Fuera de servicio'
+                          : modalAtendidaPorOtro ? 'Tomar pedido' : 'Abrir / Agregar a Comanda'}
+                  </span>
                 </button>
 
                 {(() => {
@@ -1529,6 +1572,98 @@ export default function MesasPage() {
       })()}
 
       {/* MODAL DE CONFIRMACIÓN PARA ELIMINAR PLATILLO */}
+      {mesaAEntregar && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-120 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !entregandoMesa) setMesaAEntregar(null);
+            }}
+          >
+            <div
+              className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative text-white space-y-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="modal-entregar-mesa-title"
+            >
+              {/* Encabezado */}
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center shrink-0 text-cyan-400">
+                  <Icon icon="solar:hand-shake-bold" className="w-6 h-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="text-[10px] uppercase font-black text-cyan-400 tracking-wider">
+                    Mesa reservada
+                  </span>
+                  <h3 id="modal-entregar-mesa-title" className="text-base sm:text-lg font-black font-display text-white mt-0.5">
+                    ¿Estás seguro que deseas entregar la reservación?
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  disabled={entregandoMesa}
+                  onClick={() => setMesaAEntregar(null)}
+                  className="w-8 h-8 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition disabled:opacity-50 cursor-pointer"
+                  aria-label="Cerrar modal"
+                >
+                  <Icon icon="solar:close-circle-bold" className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Detalle de la reserva */}
+              <div className="p-3.5 bg-slate-950/70 border border-slate-800/80 rounded-2xl flex items-center gap-3">
+                <span className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-black text-sm flex items-center justify-center font-display shrink-0">
+                  #{mesaAEntregar.numero}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] uppercase font-black text-slate-500 tracking-wider">Reservada a nombre de</p>
+                  <p className="text-sm font-black text-white truncate">
+                    {mesaAEntregar.cliente_reserva || 'Cliente'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Confirmación */}
+              <div className="p-3 bg-cyan-500/10 border border-cyan-500/30 rounded-xl text-cyan-300 text-xs flex items-start gap-2.5">
+                <Icon icon="solar:info-circle-bold" className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                <p className="text-[11px] text-cyan-200/90 leading-relaxed">
+                  Se liberará la reservación de <span className="font-bold">{mesaAEntregar.cliente_reserva || 'este cliente'}</span>, el nombre del cliente dejará de aparecer y la Mesa #{mesaAEntregar.numero} quedará <span className="font-bold">disponible</span> para levantar pedidos.
+                </p>
+              </div>
+
+              {/* Botones de acción */}
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={entregandoMesa}
+                  onClick={() => setMesaAEntregar(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-slate-300 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={entregandoMesa}
+                  onClick={handleEntregarMesaReservada}
+                  className="px-4 py-2.5 rounded-xl bg-linear-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white text-xs font-black transition cursor-pointer shadow-lg shadow-cyan-950/50 flex items-center gap-2 disabled:opacity-50"
+                >
+                  {entregandoMesa ? (
+                    <>
+                      <Icon icon="solar:restart-bold" className="w-4 h-4 animate-spin" />
+                      <span>Liberando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Icon icon="solar:hand-shake-bold" className="w-4 h-4" />
+                      <span>Sí, liberar mesa</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
       {itemAEliminar && (
         <ModalPortal>
           <div

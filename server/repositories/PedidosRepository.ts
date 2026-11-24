@@ -195,7 +195,11 @@ export class PedidosRepository implements IPedidosRepository {
                 );
             }
 
-            await conn.query<QueryWriteResult>(`UPDATE mesas SET estado = '${MESA_STATES.OCCUPIED}' WHERE id = ?`, [mesa_id]);
+            // Al tomar el pedido la reserva se cumple: limpiar el nombre del cliente
+            await conn.query<QueryWriteResult>(
+                `UPDATE mesas SET estado = '${MESA_STATES.OCCUPIED}', cliente_reserva = NULL WHERE id = ?`,
+                [mesa_id]
+            );
 
             // Sincronizar o crear cuenta abierta automáticamente para este pedido
             const itemSumRows = await conn.query<SubtotalRow[]>(

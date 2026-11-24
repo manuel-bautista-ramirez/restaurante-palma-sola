@@ -61,7 +61,7 @@ export class DIContainer {
     readonly authRepository = new AuthRepository();
 
     // 2. Capa de Servicios de Aplicación (Inyección de Repositorios)
-    readonly mesasService = new MesasService(this.mesasRepository);
+    readonly mesasService = new MesasService(this.mesasRepository, this.cuentasRepository);
     readonly pedidosService = new PedidosService(this.pedidosRepository, this.mesasRepository);
     readonly pagosService = new PagosService(this.pagosRepository);
     readonly inventarioService = new InventarioService(this.inventarioRepository);

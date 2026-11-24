@@ -80,6 +80,7 @@ export const MESA_MESSAGES = {
     UPDATE_FAILED: 'No se pudo actualizar la mesa.',
     CANNOT_FOS_RESERVED: 'No se puede poner fuera de servicio una mesa reservada. Primero libere la reserva.',
     CANNOT_RESERVE_FOS: 'No se puede reservar una mesa fuera de servicio. Primero actívela.',
+    CANNOT_RESERVE_OR_FOS_OPEN_ACCOUNT: 'La mesa tiene una cuenta o pedido abierto. Cobre la cuenta o cancele el pedido antes de reservarla o ponerla fuera de servicio.',
     STATE_UPDATE_FAILED: 'No se pudo actualizar el estado de la mesa.',
     ONLY_DELETE_WHEN_AVAILABLE: 'Solo se pueden eliminar mesas que estén en estado "disponible".',
     CREATED: 'Mesa creada exitosamente',

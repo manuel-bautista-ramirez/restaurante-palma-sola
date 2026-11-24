@@ -1,11 +1,15 @@
 import { IMesasRepository, MesaEntity } from '@/repositories/interfaces/IMesasRepository';
+import { ICuentaRepository } from '@/repositories/interfaces/ICuentaRepository';
 import { AppError, NotFoundError, BadRequestError, ConflictError } from '@/core/errors/AppError';
 import { eventBus } from '@/core/events/eventBus';
 import { Result, ok, err } from '@/core/result/Result';
 import { MESA_STATES, MESA_MESSAGES, type MesaState } from '@/constants/index.js';
 
 export class MesasService {
-    constructor(private readonly mesasRepo: IMesasRepository) {}
+    constructor(
+        private readonly mesasRepo: IMesasRepository,
+        private readonly cuentasRepo?: ICuentaRepository
+    ) {}
 
     async getAll(): Promise<Result<MesaEntity[], AppError>> {
         const mesas = await this.mesasRepo.findAll();
@@ -84,6 +88,18 @@ export class MesasService {
             return err(new BadRequestError(MESA_MESSAGES.CANNOT_RESERVE_FOS));
         }
 
+        // Validación: no se puede reservar ni poner fuera de servicio una mesa
+        // con cuenta/pedido abierto; debe estar disponible primero
+        if (
+            this.cuentasRepo &&
+            (estado === MESA_STATES.RESERVED || estado === MESA_STATES.OUT_OF_SERVICE)
+        ) {
+            const cuentaAbierta = await this.cuentasRepo.findByMesaId(id);
+            if (cuentaAbierta) {
+                return err(new BadRequestError(MESA_MESSAGES.CANNOT_RESERVE_OR_FOS_OPEN_ACCOUNT));
+            }
+        }
+
         // Si el estado ya es el deseado, retornar éxito sin actualizar (idempotencia)
         if (mesa.estado === estado && (!clienteReserva || mesa.cliente_reserva === clienteReserva)) {
             return ok({
@@ -93,9 +109,11 @@ export class MesasService {
             });
         }
 
-        // Al salir de 'reservada' se limpia el nombre del cliente; al reservar
-        // sin nombre se conserva el que ya existía (undefined = no tocar).
-        const reservaFinal = estado === MESA_STATES.RESERVED ? clienteReserva : null;
+        // Conservar el nombre del cliente mientras la mesa esté 'reservada' o
+        // 'disponible' (recién liberada, para mostrar para quién era la reserva).
+        // Se limpia al entrar a estados de servicio activo. undefined = no tocar.
+        const conservaReserva = estado === MESA_STATES.RESERVED || estado === MESA_STATES.AVAILABLE;
+        const reservaFinal = conservaReserva ? clienteReserva : null;
         const updated = await this.mesasRepo.updateEstado(id, estado, reservaFinal);
         if (!updated) {
             return err(new BadRequestError(MESA_MESSAGES.STATE_UPDATE_FAILED));
