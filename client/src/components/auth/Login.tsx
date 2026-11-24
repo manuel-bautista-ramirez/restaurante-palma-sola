@@ -93,6 +93,7 @@ export default function Login() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    console.log('📝 Form submitted');
     e.preventDefault();
     await executeLogin(usuario, password);
   };

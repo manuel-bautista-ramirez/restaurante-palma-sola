@@ -66,7 +66,7 @@ export class MesasService {
         return ok(true);
     }
 
-    async updateEstado(id: number, estado: MesaState, clienteReserva?: string): Promise<Result<{ mesa_id: number; numero: number; estado: string }, AppError>> {
+    async updateEstado(id: number, estado: MesaState, clienteReserva?: string | null): Promise<Result<{ mesa_id: number; numero: number; estado: string }, AppError>> {
         const mesaResult = await this.getById(id);
         if (mesaResult.isErr()) {
             return err(mesaResult.error);
@@ -93,7 +93,10 @@ export class MesasService {
             });
         }
 
-        const updated = await this.mesasRepo.updateEstado(id, estado, clienteReserva);
+        // Al salir de 'reservada' se limpia el nombre del cliente; al reservar
+        // sin nombre se conserva el que ya existía (undefined = no tocar).
+        const reservaFinal = estado === MESA_STATES.RESERVED ? clienteReserva : null;
+        const updated = await this.mesasRepo.updateEstado(id, estado, reservaFinal);
         if (!updated) {
             return err(new BadRequestError(MESA_MESSAGES.STATE_UPDATE_FAILED));
         }

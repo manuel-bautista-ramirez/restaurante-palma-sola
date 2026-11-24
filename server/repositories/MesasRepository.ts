@@ -51,7 +51,7 @@ export class MesasRepository implements IMesasRepository {
         return result.affectedRows > 0;
     }
 
-    async updateEstado(id: number, estado: string, clienteReserva?: string): Promise<boolean> {
+    async updateEstado(id: number, estado: string, clienteReserva?: string | null): Promise<boolean> {
         const updates: string[] = ['estado = ?'];
         const values: unknown[] = [estado];
 

@@ -157,8 +157,11 @@ export class PedidosService {
     }
 
     private async cambiarEstadoMesa(mesaId: number, estado: MesaState, mesaNumero?: number): Promise<void> {
-        await this.mesasRepo.updateEstado(mesaId, estado);
-        eventBus.emitEvent('mesa:estado_cambiado', { mesaId, estado, mesaNumero });
+        const updated = await this.mesasRepo.updateEstado(mesaId, estado);
+        // Solo notificar si el estado realmente cambió (affectedRows = 0 si es igual)
+        if (updated) {
+            eventBus.emitEvent('mesa:estado_cambiado', { mesaId, estado, mesaNumero });
+        }
     }
 
     /** Pasa la mesa a 'esperando_pago' cuando todos los ítems del pedido fueron entregados. */

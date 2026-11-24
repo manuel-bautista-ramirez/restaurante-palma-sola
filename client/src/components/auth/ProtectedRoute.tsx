@@ -19,7 +19,18 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
   useEffect(() => {
     initAuth();
     setMounted(true);
-  }, [initAuth]);
+
+    // Timeout de seguridad: si después de 3 segundos no se inicializa,
+    // intentar reinicializar
+    const timeout = setTimeout(() => {
+      if (!isInitialized) {
+        console.warn('Auth initialization timeout, retrying...');
+        initAuth();
+      }
+    }, 3000);
+
+    return () => clearTimeout(timeout);
+  }, [initAuth, isInitialized]);
 
   // Escuchar evento de desconexión en tiempo real por WebSockets
   useEffect(() => {

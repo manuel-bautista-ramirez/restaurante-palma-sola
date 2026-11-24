@@ -15,14 +15,9 @@ import type {
 
 const getApiUrl = () => {
   if (typeof window !== 'undefined') {
-    // Detectar si estamos accediendo desde la red (no localhost)
+    // Siempre usar la URL directa del backend para evitar problemas con proxies
     const hostname = window.location.hostname;
-    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-      // Si accedemos desde la red, usar la IP del backend directamente
-      return `http://${hostname}:3001/api`;
-    }
-    // Si es localhost, usar el rewrite de Next.js
-    return '/api';
+    return `http://${hostname}:3001/api`;
   }
   return (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || '/api';
 }
@@ -514,7 +509,7 @@ export const api = {
     try {
       const response = await apiFetch(`${API_URL}/health`, {
         method: 'GET',
-        signal: AbortSignal.timeout(3000), // Timeout de 3 segundos
+        signal: AbortSignal.timeout(5000),
       });
       return response.ok;
     } catch (error) {
