@@ -34,6 +34,7 @@ type PendingRestore =
 export default function BackupsAdminTab() {
   const [backups, setBackups] = useState<BackupFileInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -58,10 +59,18 @@ export default function BackupsAdminTab() {
     }, 5000);
   };
 
+  const MIN_LOAD_MS = 3000;
+
   const load = useCallback(async () => {
+    const startedAt = Date.now();
     try {
       setLoading(true);
-      setBackups(await api.listBackups());
+      const data = await api.listBackups();
+      // Mantener la animación de carga un mínimo de 3s para que sea visible
+      const restante = MIN_LOAD_MS - (Date.now() - startedAt);
+      if (restante > 0) await new Promise((r) => setTimeout(r, restante));
+      setBackups(data);
+      setLastUpdate(new Date());
     } catch (err) {
       if (!isNetworkOrServerError(err)) {
         flash(err instanceof Error ? err.message : 'Error al cargar respaldos', true);
@@ -230,7 +239,7 @@ export default function BackupsAdminTab() {
             <Icon icon="solar:server-square-bold" className="text-2xl text-sky-400" />
             <div>
               <h3 className="text-sm font-black">Guardar en el servidor</h3>
-              <p className="text-[11px] text-slate-400">Se conservan los últimos 30 respaldos.</p>
+              <p className="text-[11px] text-slate-400">Máximo 5 respaldos; al crear uno nuevo se elimina el más antiguo.</p>
             </div>
           </div>
           <input
@@ -303,18 +312,36 @@ export default function BackupsAdminTab() {
           <h3 className="text-xs font-black flex items-center gap-2">
             <Icon icon="solar:archive-bold" className="text-slate-400" />
             Respaldos guardados ({backups.length})
+            {lastUpdate && !loading && (
+              <span className="text-[9px] font-medium text-slate-500">
+                · actualizado {lastUpdate.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              </span>
+            )}
           </h3>
           <button
             type="button"
             onClick={load}
-            className="text-[11px] text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer"
+            disabled={loading}
+            className="flex shrink-0 items-center gap-2 self-start rounded-lg border border-slate-700/80 bg-slate-800 px-2.5 py-1.5 text-[10px] font-bold text-slate-200 shadow-md transition hover:bg-slate-700 hover:text-white active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-slate-800 disabled:hover:text-slate-200 sm:self-auto"
           >
-            <Icon icon="solar:refresh-bold" className={loading ? 'animate-spin' : ''} />
-            Actualizar
+            <Icon
+              icon="solar:refresh-bold"
+              className={`w-4 h-4 text-emerald-400 ${loading ? 'animate-spin' : ''}`}
+            />
+            <span>Actualizar</span>
           </button>
         </div>
 
         <div className="overflow-y-auto divide-y divide-slate-800">
+          {loading && (
+            <div className="relative overflow-hidden px-4 py-2.5 border-b border-sky-500/20 bg-sky-950/20">
+              <div className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-sky-400/40 to-transparent animate-refresh-sweep" />
+              <div className="relative flex items-center justify-center gap-2 text-[11px] font-bold text-sky-300">
+                <Icon icon="solar:restart-bold" className="text-sm animate-spin" />
+                <span>Actualizando respaldos...</span>
+              </div>
+            </div>
+          )}
           {loading && backups.length === 0 ? (
             <p className="p-6 text-center text-xs text-slate-400">Cargando respaldos...</p>
           ) : backups.length === 0 ? (
@@ -323,10 +350,14 @@ export default function BackupsAdminTab() {
               <p className="text-xs">Aún no hay respaldos guardados en el servidor.</p>
             </div>
           ) : (
-            backups.map((b) => {
+            backups.map((b, idx) => {
               const isSafety = b.file.startsWith('antes-de-restaurar');
               return (
-                <div key={b.file} className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 hover:bg-slate-800/30">
+                <div
+                  key={`${b.file}-${lastUpdate?.getTime() ?? 0}`}
+                  className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 hover:bg-slate-800/30 animate-list-row-in"
+                  style={{ animationDelay: `${Math.min(idx * 40, 240)}ms` }}
+                >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <Icon
                       icon={isSafety ? 'solar:shield-check-bold' : 'solar:file-text-bold'}
@@ -335,6 +366,15 @@ export default function BackupsAdminTab() {
                     <div className="min-w-0">
                       <p className="text-xs font-bold truncate">
                         {formatDate(b.createdAt)}
+                        <span
+                          className={`ml-2 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wide border ${
+                            b.file.startsWith('auto_')
+                              ? 'bg-sky-950/60 text-sky-300 border-sky-700/50'
+                              : 'bg-emerald-950/60 text-emerald-300 border-emerald-700/50'
+                          }`}
+                        >
+                          {b.file.startsWith('auto_') ? 'Automático' : 'Manual'}
+                        </span>
                         {b.label && <span className="ml-2 font-medium text-slate-400">· {b.label}</span>}
                       </p>
                       <p className="text-[10px] text-slate-500 font-mono truncate">

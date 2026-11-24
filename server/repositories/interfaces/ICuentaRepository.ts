@@ -37,5 +37,6 @@ export interface ICuentaRepository {
     findAll(): Promise<CuentaEntity[]>;
     findById(id: number): Promise<CuentaEntity | null>;
     findByMesaId(mesaId: number): Promise<CuentaEntity | null>;
+    findMesaIdsConCuentaAbierta(): Promise<number[]>;
     generarPrecuenta(input: PrecuentaInput): Promise<PrecuentaResult>;
 }

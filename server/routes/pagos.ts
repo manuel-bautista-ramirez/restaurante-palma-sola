@@ -11,21 +11,21 @@ const controller = container.pagosController;
 
 router.get('/', verificarToken, autorizarRol(USER_ROLES.CASHIER, USER_ROLES.ADMIN, USER_ROLES.WAITER), controller.getAll);
 
-// Nuevo: Mesero procesa pago (pendiente de confirmación)
+// Mesero procesa pago (pendiente de confirmación por caja/admin)
 router.post(
     '/procesar-pendiente',
     verificarToken,
-    autorizarRol(USER_ROLES.WAITER, USER_ROLES.ADMIN),
+    autorizarRol(USER_ROLES.WAITER),
     idempotency(),
     validate(procesarPagoSchema),
     controller.procesarPagoPendiente
 );
 
-// Nuevo: Cajero confirma pago (mesero también puede confirmar si está en caja)
+// Cajero/Admin confirman el dinero recibido y liquidan la cuenta
 router.post(
     '/confirmar',
     verificarToken,
-    autorizarRol(USER_ROLES.CASHIER, USER_ROLES.ADMIN, USER_ROLES.WAITER),
+    autorizarRol(USER_ROLES.CASHIER, USER_ROLES.ADMIN),
     validate(confirmarPagoSchema),
     controller.confirmarPago
 );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import TicketTermicoModal from "@/components/ui/TicketTermicoModal";
@@ -36,6 +36,7 @@ const METODOS_PAGO_CONFIG = [
 
 export default function CajaPage() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const mesaIdParam = searchParams.get("mesaId");
 
   const [cuentas, setCuentas] = useState<Cuenta[]>([]);
@@ -116,13 +117,15 @@ export default function CajaPage() {
             duration: 4000,
           });
         }
+        // Quitar el parámetro para que una recarga no reabra el modal
+        router.replace("/caja", { scroll: false });
       }
     } catch (err) {
       console.error("Error al cargar cuentas:", err);
     } finally {
       setLoading(false);
     }
-  }, [mesaIdParam, user, addToast]);
+  }, [mesaIdParam, user, addToast, router]);
 
   const meserosDisponibles = useMemo(() => {
     const nombres = new Set<string>();
@@ -1298,6 +1301,40 @@ export default function CajaPage() {
                 </span>
               </div>
             </div>
+
+            {/* Platillos a cobrar */}
+            {(() => {
+              const itemsEntregados = (mostrarConfirmacionPago.items || []).filter(
+                (it) => it.estado_item === ITEM_STATES.DELIVERED,
+              );
+              const itemsMostrar = itemsEntregados.length > 0
+                ? agruparItemsRepetidos(itemsEntregados)
+                : agruparItemsRepetidos(mostrarConfirmacionPago.items || []);
+              if (itemsMostrar.length === 0) return null;
+              return (
+                <div className="bg-slate-950/80 border border-slate-800 rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 max-h-48 overflow-y-auto">
+                  <p className="text-[10px] font-black uppercase text-slate-400 pb-1.5 mb-1.5 border-b border-slate-800">
+                    Platillos a cobrar ({itemsMostrar.length})
+                  </p>
+                  <div className="space-y-1.5">
+                    {itemsMostrar.map((it, index) => (
+                      <div
+                        key={`${it.producto_nombre}-${index}`}
+                        className="flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="text-slate-200 truncate">
+                          <span className="font-black text-white">{it.cantidad}x</span>{' '}
+                          {it.producto_nombre}
+                        </span>
+                        <span className="font-mono font-bold text-slate-300 shrink-0">
+                          ${(it.cantidad * it.precio_unitario).toFixed(2)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="flex gap-2 sm:gap-3">
               <button

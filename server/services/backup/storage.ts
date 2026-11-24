@@ -48,8 +48,8 @@ export async function saveBackupToDisk(prefix = 'respaldo', label?: string): Pro
   }
 
   // 4. Solo después de confirmar que el nuevo respaldo está completo,
-  //    eliminar los respaldos anteriores
-  clearAllBackups(file);
+  //    eliminar los respaldos más viejos para no pasar de MAX_BACKUPS
+  pruneOldBackups();
 
   // 5. No crear archivo de metadatos - solo el archivo de backup principal
   return fileInfo(file, doc);
@@ -112,26 +112,31 @@ export function deleteStoredBackup(file: string) {
   fs.unlinkSync(resolveStoredFile(file));
 }
 
-/**
- * Elimina todos los respaldos del directorio,
- * exceptuando el archivo recién creado (excludeFile) para no borrarlo accidentalmente.
- * Solo se llama DESPUÉS de verificar que el nuevo respaldo quedó completo en disco.
- * Borra todos los archivos del directorio, no solo los que cumplen el patrón JSON.
- */
-function clearAllBackups(excludeFile?: string) {
-  ensureDir();
-  const allFiles = fs.readdirSync(BACKUP_DIR);
-  for (const file of allFiles) {
-    // Proteger el archivo recién creado
-    if (excludeFile && file === excludeFile) continue;
-    // Proteger archivos que no son de backup (README, etc.)
-    if (file === 'README.md' || file === '.gitkeep') continue;
+const MAX_BACKUPS = 5;
 
-    const fullPath = path.join(BACKUP_DIR, file);
-    try {
-      if (fs.statSync(fullPath).isFile()) {
-        fs.unlinkSync(fullPath);
+/**
+ * Nunca deben existir más de MAX_BACKUPS respaldos en disco.
+ * Ordena por fecha de modificación (más reciente primero) y elimina
+ * los más viejos. Se llama solo después de confirmar que el respaldo
+ * nuevo quedó escrito completo.
+ */
+function pruneOldBackups() {
+  ensureDir();
+  const backups = fs
+    .readdirSync(BACKUP_DIR)
+    .filter((f) => FILE_RE.test(f))
+    .map((f) => {
+      try {
+        return { f, t: fs.statSync(path.join(BACKUP_DIR, f)).mtimeMs };
+      } catch {
+        return { f, t: 0 };
       }
+    })
+    .sort((a, b) => b.t - a.t);
+
+  for (const { f } of backups.slice(MAX_BACKUPS)) {
+    try {
+      fs.unlinkSync(path.join(BACKUP_DIR, f));
     } catch {
       /* ignorar archivos que ya no existan o no se puedan borrar */
     }

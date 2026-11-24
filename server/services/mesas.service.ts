@@ -5,15 +5,20 @@ import { eventBus } from '@/core/events/eventBus';
 import { Result, ok, err } from '@/core/result/Result';
 import { MESA_STATES, MESA_MESSAGES, type MesaState } from '@/constants/index.js';
 
+export type MesaConCuenta = MesaEntity & { cuenta_abierta?: boolean };
+
 export class MesasService {
     constructor(
         private readonly mesasRepo: IMesasRepository,
         private readonly cuentasRepo?: ICuentaRepository
     ) {}
 
-    async getAll(): Promise<Result<MesaEntity[], AppError>> {
+    async getAll(): Promise<Result<MesaConCuenta[], AppError>> {
         const mesas = await this.mesasRepo.findAll();
-        return ok(mesas);
+        const idsConCuenta = this.cuentasRepo
+            ? new Set(await this.cuentasRepo.findMesaIdsConCuentaAbierta())
+            : new Set<number>();
+        return ok(mesas.map((m) => ({ ...m, cuenta_abierta: idsConCuenta.has(m.id) })));
     }
 
     async getById(id: number): Promise<Result<MesaEntity, NotFoundError>> {
@@ -89,13 +94,19 @@ export class MesasService {
         }
 
         // Validación: no se puede reservar ni poner fuera de servicio una mesa
-        // con cuenta/pedido abierto; debe estar disponible primero
-        if (
-            this.cuentasRepo &&
-            (estado === MESA_STATES.RESERVED || estado === MESA_STATES.OUT_OF_SERVICE)
-        ) {
-            const cuentaAbierta = await this.cuentasRepo.findByMesaId(id);
-            if (cuentaAbierta) {
+        // ocupada (estado de servicio activo) o con cuenta/pedido abierto;
+        // debe estar disponible primero
+        const estadoObjetivo = estado === MESA_STATES.RESERVED || estado === MESA_STATES.OUT_OF_SERVICE;
+        if (estadoObjetivo) {
+            const estadosActivos: MesaState[] = [
+                MESA_STATES.OCCUPIED,
+                MESA_STATES.IN_PROGRESS,
+                MESA_STATES.SERVED,
+                MESA_STATES.WAITING_PAYMENT,
+            ];
+            const estaOcupada = estadosActivos.includes(mesa.estado as MesaState);
+            const cuentaAbierta = this.cuentasRepo ? await this.cuentasRepo.findByMesaId(id) : null;
+            if (estaOcupada || cuentaAbierta) {
                 return err(new BadRequestError(MESA_MESSAGES.CANNOT_RESERVE_OR_FOS_OPEN_ACCOUNT));
             }
         }

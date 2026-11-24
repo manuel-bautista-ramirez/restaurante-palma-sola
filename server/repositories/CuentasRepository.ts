@@ -284,6 +284,15 @@ export class CuentasRepository implements ICuentaRepository {
         return cuenta;
     }
 
+    async findMesaIdsConCuentaAbierta(): Promise<number[]> {
+        const rows = await db.query<{ mesa_id: number }[]>(`
+            SELECT DISTINCT mesa_id
+            FROM cuentas
+            WHERE estado != '${CUENTA_STATES.PAID}'
+        `);
+        return rows.map((r) => r.mesa_id);
+    }
+
     async findByMesaId(mesaId: number): Promise<CuentaEntity | null> {
         const rows = await db.query<CuentaEntity[]>(`
             SELECT c.*, m.numero AS mesa_numero, m.zona AS mesa_zona,

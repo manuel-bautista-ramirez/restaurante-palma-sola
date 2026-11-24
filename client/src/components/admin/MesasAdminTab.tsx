@@ -8,6 +8,43 @@ import PaginationControls from '@/components/ui/PaginationControls';
 import { MESA_STATES } from '@/constants/domain';;
 import { confirmDialog } from '@/stores/confirmStore';
 
+const ESTADOS_CON_SERVICIO: Mesa['estado'][] = [
+  MESA_STATES.OCCUPIED,
+  MESA_STATES.IN_PROGRESS,
+  MESA_STATES.SERVED,
+  MESA_STATES.WAITING_PAYMENT,
+];
+
+// Una mesa "tiene pedido abierto" si el servidor reporta cuenta_abierta
+// o su estado es de servicio activo (por si el flag aún no llegó).
+const tienePedidoAbierto = (mesa: Mesa): boolean =>
+  mesa.cuenta_abierta === true || ESTADOS_CON_SERVICIO.includes(mesa.estado);
+
+const etiquetaEstadoMesa = (mesa: Mesa): string => {
+  if (mesa.estado === MESA_STATES.OUT_OF_SERVICE) return 'Fuera de servicio';
+  if (mesa.estado === MESA_STATES.RESERVED) return 'Reservada';
+  if (tienePedidoAbierto(mesa)) return 'Ocupada en pedido';
+  if (mesa.estado === MESA_STATES.PAID) return 'Pagada';
+  return mesa.estado === MESA_STATES.AVAILABLE ? 'Disponible' : mesa.estado.replace(/_/g, ' ');
+};
+
+const iconoEstadoMesa = (mesa: Mesa): string => {
+  if (mesa.estado === MESA_STATES.OUT_OF_SERVICE) return 'solar:shield-cross-bold';
+  if (mesa.estado === MESA_STATES.RESERVED) return 'solar:clock-circle-bold';
+  if (tienePedidoAbierto(mesa)) return 'solar:receipt-bold';
+  return 'solar:check-circle-bold';
+};
+
+const claseBadgeEstado = (mesa: Mesa, tamaño: 'sm' | 'md' = 'sm'): string => {
+  const base = tamaño === 'sm'
+    ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold'
+    : 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold';
+  if (mesa.estado === MESA_STATES.OUT_OF_SERVICE) return `${base} bg-rose-950 text-rose-300 border border-rose-700/60`;
+  if (mesa.estado === MESA_STATES.RESERVED) return `${base} bg-cyan-950 text-cyan-300 border border-cyan-700/60`;
+  if (tienePedidoAbierto(mesa)) return `${base} bg-amber-950 text-amber-300 border border-amber-700/60`;
+  return `${base} bg-emerald-950 text-emerald-300 border border-emerald-700/60`;
+};
+
 export default function MesasAdminTab() {
   const [mesas, setMesas] = useState<Mesa[]>([]);
   const [loading, setLoading] = useState(true);
@@ -145,6 +182,13 @@ export default function MesasAdminTab() {
       return;
     }
 
+    // Validar: no se puede poner fuera de servicio con pedido/cuenta abierta
+    if (mesa.estado !== MESA_STATES.OUT_OF_SERVICE && tienePedidoAbierto(mesa)) {
+      setError('La mesa tiene un pedido o cuenta abierta. Cóbrela o cancele el pedido antes de ponerla fuera de servicio.');
+      setTimeout(() => setError(''), 3000);
+      return;
+    }
+
     const nuevoEstado = mesa.estado === MESA_STATES.AVAILABLE ? MESA_STATES.OUT_OF_SERVICE : MESA_STATES.AVAILABLE;
     try {
       await api.updateEstadoMesa(mesa.id, nuevoEstado);
@@ -164,6 +208,13 @@ export default function MesasAdminTab() {
     // Validar: no se puede reservar si está fuera de servicio
     if (mesa.estado === MESA_STATES.OUT_OF_SERVICE) {
       setError('No se puede reservar una mesa fuera de servicio. Primero actívela.');
+      setTimeout(() => setError(''), 3000);
+      return;
+    }
+
+    // Validar: no se puede reservar con pedido/cuenta abierta
+    if (tienePedidoAbierto(mesa)) {
+      setError('La mesa tiene un pedido o cuenta abierta. Cóbrela o cancele el pedido antes de reservarla.');
       setTimeout(() => setError(''), 3000);
       return;
     }
@@ -263,13 +314,13 @@ export default function MesasAdminTab() {
           {pagination.paginatedData.map((mesa) => (
             <div
               key={mesa.id}
-              className={`rounded-xl border bg-slate-900/80 p-3 transition shadow-md ${mesa.estado === MESA_STATES.AVAILABLE
-                  ? 'border-slate-800'
-                  : mesa.estado === MESA_STATES.OUT_OF_SERVICE
-                    ? 'border-rose-900/40 bg-rose-950/30'
-                    : mesa.estado === MESA_STATES.RESERVED
-                      ? 'border-cyan-900/40 bg-cyan-950/30'
-                      : 'border-amber-900/40 bg-amber-950/30'
+              className={`rounded-xl border bg-slate-900/80 p-3 transition shadow-md ${mesa.estado === MESA_STATES.OUT_OF_SERVICE
+                  ? 'border-rose-900/40 bg-rose-950/30'
+                  : mesa.estado === MESA_STATES.RESERVED
+                    ? 'border-cyan-900/40 bg-cyan-950/30'
+                    : tienePedidoAbierto(mesa)
+                      ? 'border-amber-900/40 bg-amber-950/30'
+                      : 'border-slate-800'
                 }`}
             >
               <div className="flex items-start justify-between gap-2 mb-2">
@@ -278,20 +329,9 @@ export default function MesasAdminTab() {
                     <span className="text-lg font-black text-white">{mesa.numero}</span>
                   </div>
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${mesa.estado === MESA_STATES.AVAILABLE
-                      ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
-                      : mesa.estado === MESA_STATES.OUT_OF_SERVICE
-                        ? 'bg-rose-950 text-rose-300 border border-rose-700/60'
-                        : mesa.estado === MESA_STATES.RESERVED
-                          ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/60'
-                          : 'bg-amber-950 text-amber-300 border border-amber-700/60'
-                    }`}
-                >
-                  {mesa.estado === MESA_STATES.AVAILABLE && <Icon icon="solar:check-circle-bold" className="text-[9px]" />}
-                  {mesa.estado === MESA_STATES.OUT_OF_SERVICE && <Icon icon="solar:shield-cross-bold" className="text-[9px]" />}
-                  {mesa.estado === MESA_STATES.RESERVED && <Icon icon="solar:clock-circle-bold" className="text-[9px]" />}
-                  {mesa.estado === MESA_STATES.AVAILABLE ? 'Disponible' : mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'Fuera de servicio' : mesa.estado === MESA_STATES.RESERVED ? 'Reservada' : mesa.estado}
+                <span className={claseBadgeEstado(mesa)}>
+                  <Icon icon={iconoEstadoMesa(mesa)} className="text-[9px]" />
+                  {etiquetaEstadoMesa(mesa)}
                 </span>
               </div>
 
@@ -327,9 +367,9 @@ export default function MesasAdminTab() {
                 ) : (
                   <button
                     onClick={() => handleReservarMesa(mesa)}
-                    disabled={mesa.estado === MESA_STATES.OUT_OF_SERVICE}
+                    disabled={mesa.estado === MESA_STATES.OUT_OF_SERVICE || tienePedidoAbierto(mesa)}
                     className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition cursor-pointer border ${
-                      mesa.estado === MESA_STATES.OUT_OF_SERVICE
+                      mesa.estado === MESA_STATES.OUT_OF_SERVICE || tienePedidoAbierto(mesa)
                         ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                         : 'bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/40 text-cyan-300'
                     }`}
@@ -340,11 +380,11 @@ export default function MesasAdminTab() {
                 )}
                 <button
                   onClick={() => handleToggleEstado(mesa)}
-                  disabled={mesa.estado === MESA_STATES.RESERVED}
+                  disabled={mesa.estado === MESA_STATES.RESERVED || (mesa.estado !== MESA_STATES.OUT_OF_SERVICE && tienePedidoAbierto(mesa))}
                   className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition cursor-pointer border ${
                     mesa.estado === MESA_STATES.OUT_OF_SERVICE
                       ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500'
-                      : mesa.estado === MESA_STATES.RESERVED
+                      : mesa.estado === MESA_STATES.RESERVED || tienePedidoAbierto(mesa)
                         ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                         : 'bg-rose-950/30 hover:bg-rose-900/50 border border-rose-900/60 text-rose-300'
                   }`}
@@ -436,18 +476,9 @@ export default function MesasAdminTab() {
                 </td>
                 <td className="px-4 py-3 text-center">
                   <div className="flex flex-col items-center gap-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold ${mesa.estado === MESA_STATES.AVAILABLE
-                          ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
-                          : mesa.estado === MESA_STATES.OUT_OF_SERVICE
-                            ? 'bg-rose-950 text-rose-300 border border-rose-700/60'
-                            : 'bg-amber-950 text-amber-300 border border-amber-700/60'
-                        }`}
-                    >
-                      {mesa.estado === MESA_STATES.AVAILABLE && <Icon icon="solar:check-circle-bold" className="text-[10px]" />}
-                      {mesa.estado === MESA_STATES.OUT_OF_SERVICE && <Icon icon="solar:shield-cross-bold" className="text-[10px]" />}
-                      {mesa.estado === MESA_STATES.RESERVED && <Icon icon="solar:clock-circle-bold" className="text-[10px]" />}
-                      {mesa.estado === MESA_STATES.AVAILABLE ? 'Disponible' : mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'Fuera de servicio' : 'Reservada'}
+                    <span className={claseBadgeEstado(mesa, 'md')}>
+                      <Icon icon={iconoEstadoMesa(mesa)} className="text-[10px]" />
+                      {etiquetaEstadoMesa(mesa)}
                     </span>
                     {mesa.estado === MESA_STATES.RESERVED && mesa.cliente_reserva && (
                       <div className="flex items-center gap-1 text-[9px] text-cyan-400">
@@ -470,9 +501,9 @@ export default function MesasAdminTab() {
                     ) : (
                       <button
                         onClick={() => handleReservarMesa(mesa)}
-                        disabled={mesa.estado === MESA_STATES.OUT_OF_SERVICE}
+                        disabled={mesa.estado === MESA_STATES.OUT_OF_SERVICE || tienePedidoAbierto(mesa)}
                         className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer border ${
-                          mesa.estado === MESA_STATES.OUT_OF_SERVICE
+                          mesa.estado === MESA_STATES.OUT_OF_SERVICE || tienePedidoAbierto(mesa)
                             ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                             : 'bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/40 text-cyan-300'
                         }`}
@@ -483,11 +514,11 @@ export default function MesasAdminTab() {
                     )}
                     <button
                       onClick={() => handleToggleEstado(mesa)}
-                      disabled={mesa.estado === MESA_STATES.RESERVED}
+                      disabled={mesa.estado === MESA_STATES.RESERVED || (mesa.estado !== MESA_STATES.OUT_OF_SERVICE && tienePedidoAbierto(mesa))}
                       className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer border ${
                         mesa.estado === MESA_STATES.OUT_OF_SERVICE
                           ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500'
-                          : mesa.estado === MESA_STATES.RESERVED
+                          : mesa.estado === MESA_STATES.RESERVED || tienePedidoAbierto(mesa)
                             ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                             : 'bg-rose-950/30 hover:bg-rose-900/50 border border-rose-900/60 text-rose-300'
                       }`}

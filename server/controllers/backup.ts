@@ -57,7 +57,9 @@ export class BackupController {
     /** POST / — crea y guarda un respaldo en el servidor. */
     create = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const label = typeof req.body?.label === 'string' ? req.body.label : undefined;
+            const label = typeof req.body?.label === 'string' && req.body.label.trim()
+                ? req.body.label.trim()
+                : 'Respaldo manual';
             const info = await saveBackupToDisk(BACKUP_DEFAULTS.FILE_PREFIX, label);
             res.status(HTTP_STATUS.CREATED).json(info);
         } catch (err) {

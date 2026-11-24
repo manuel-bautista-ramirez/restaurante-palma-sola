@@ -32,7 +32,7 @@ const RETRY_DELAY = 2000; // 2 segundos
 
 const apiFetch = async (input: RequestInfo | URL, init?: RequestInit, retryCount = 0): Promise<Response> => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-  const response = await fetch(input, { credentials: 'include', ...init });
+  const response = await fetch(input, { credentials: 'include', cache: 'no-store', ...init });
 
   // Manejo específico para rate limiting (429)
   if (response.status === 429 && retryCount < MAX_RETRIES) {
@@ -87,6 +87,7 @@ export interface Mesa {
   zona: string | null;
   estado: MesaState;
   cliente_reserva: string | null;
+  cuenta_abierta?: boolean;
 }
 
 export interface ModificadoresProducto {
@@ -416,8 +417,11 @@ function handleApiError(response: Response, data: any, fallback: string): never 
   // El servidor usa { error: '...' } en 401/403 y { message: '...' } en otros errores
   const message = data?.message || data?.error || fallback;
 
-  // Logging para debugging
-  console.error(`API Error ${response.status}:`, message, data);
+  // Solo loguear errores inesperados del servidor/red; los 4xx son
+  // respuestas de negocio esperadas que la UI ya muestra al usuario.
+  if (response.status >= 500) {
+    console.error(`API Error ${response.status}:`, message, data);
+  }
 
   // Rate limiting (429) - no redirigir, solo informar
   if (response.status === 429) {
@@ -439,8 +443,8 @@ function handleApiError(response: Response, data: any, fallback: string): never 
     // Conflicto - usualmente por race conditions
     throw new Error(`${message}. La operación entró en conflicto con el estado actual.`);
   } else if (response.status === 400) {
-    // Bad request - validation error
-    throw new Error(`${message}. Verifique los datos enviados.`);
+    // Bad request - validation/business error: mostrar el mensaje del servidor tal cual
+    throw new Error(message);
   }
 
   throw new Error(message);
