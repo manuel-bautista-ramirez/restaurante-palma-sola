@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Icon from '@/components/ui/Icon';
 import { USER_ROLES } from '@/constants/domain';
+import { FormValidator, usuarioLogin, passwordLogin } from '@/lib/validation';
 
 interface QuickUser {
   nombre: string;
@@ -25,12 +26,19 @@ const TEST_USERS: QuickUser[] = [
   { nombre: 'Diego', usuario: 'barman1', rol: 'Barman', badgeColor: 'bg-cyan-950/40 text-cyan-300 border-cyan-800/60 hover:bg-cyan-900/60', icon: 'solar:wineglass-triangle-bold' },
 ];
 
+const loginValidator = new FormValidator<{ usuario: string; password: string }>()
+  .field('usuario', usuarioLogin(), 'string')
+  .field('password', passwordLogin(), 'string');
+
 export default function Login() {
   const [usuario, setUsuario] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [credencialesInvalidas, setCredencialesInvalidas] = useState(false);
   const [serverStatus, setServerStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const { setAuth, isAuthenticated, user } = useAuthStore();
   const router = useRouter();
@@ -65,10 +73,40 @@ export default function Login() {
     setUsuario(u.usuario);
     setPassword('palmasola123');
     setError('');
+    setSubmitted(false);
+    setCredencialesInvalidas(false);
+    setFieldErrors({});
+  };
+
+  // Validar un campo individual en tiempo real
+  const validateField = (fieldName: string, value: string) => {
+    const tempForm = fieldName === 'usuario' ? { usuario: value, password } : { usuario, password: value };
+    const result = loginValidator.validate(tempForm);
+    
+    setFieldErrors((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
+  };
+
+  // Validación en vivo: errores por campo para pintar el borde
+  const liveResult = loginValidator.validate({ usuario, password });
+  const claseBordeCampo = (valor: string, fieldError?: string) => {
+    if (credencialesInvalidas) return 'border-rose-500 focus:ring-rose-500';
+    const tieneError = Boolean(fieldError) && (submitted || valor.trim() !== '');
+    if (tieneError) return 'border-rose-500 focus:ring-rose-500';
+    if (!fieldError && valor.trim() !== '') return 'border-blue-500';
+    return 'border-slate-800 focus:ring-emerald-500';
   };
 
   const executeLogin = async (userToLogin: string, passToLogin: string) => {
     setError('');
+    setCredencialesInvalidas(false);
     setIsLoading(true);
 
     try {
@@ -87,15 +125,23 @@ export default function Login() {
       }
     } catch (err: any) {
       setError(err.message || 'Error al iniciar sesión');
+      setCredencialesInvalidas(true);
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    console.log('📝 Form submitted');
     e.preventDefault();
-    await executeLogin(usuario, password);
+    setSubmitted(true);
+    const result = loginValidator.validate({ usuario, password });
+    if (!result.ok) {
+      setError(result.firstError || 'Revise los datos del formulario');
+      setFieldErrors(result.errors);
+      return;
+    }
+    setFieldErrors({});
+    await executeLogin(result.data.usuario!, result.data.password!);
   };
 
   return (
@@ -200,12 +246,18 @@ export default function Login() {
                 id="usuario"
                 type="text"
                 value={usuario}
-                onChange={(e) => setUsuario(e.target.value)}
+                onChange={(e) => {
+                  setUsuario(e.target.value);
+                  setCredencialesInvalidas(false);
+                  validateField('usuario', e.target.value);
+                }}
                 placeholder="admin, mesero1..."
-                required
-                className="w-full pl-8 pr-2.5 py-1.5 bg-slate-950/70 border border-slate-800 rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium transition"
+                className={`w-full pl-8 pr-2.5 py-1.5 bg-slate-950/70 border rounded-md text-xs text-white focus:outline-none focus:ring-2 font-medium transition ${claseBordeCampo(usuario, liveResult.errors.usuario)}`}
               />
             </div>
+            {fieldErrors.usuario && (
+              <p className="text-[9px] text-rose-400 mt-0.5">{fieldErrors.usuario}</p>
+            )}
           </div>
 
           <div>
@@ -220,12 +272,18 @@ export default function Login() {
                 id="password"
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setCredencialesInvalidas(false);
+                  validateField('password', e.target.value);
+                }}
                 placeholder="••••••••"
-                required
-                className="w-full pl-8 pr-2.5 py-1.5 bg-slate-950/70 border border-slate-800 rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium transition"
+                className={`w-full pl-8 pr-2.5 py-1.5 bg-slate-950/70 border rounded-md text-xs text-white focus:outline-none focus:ring-2 font-medium transition ${claseBordeCampo(password, liveResult.errors.password)}`}
               />
             </div>
+            {fieldErrors.password && (
+              <p className="text-[9px] text-rose-400 mt-0.5">{fieldErrors.password}</p>
+            )}
           </div>
 
           <div className="pt-0.5">

@@ -12,6 +12,49 @@ import PaginationControls from '@/components/ui/PaginationControls';
 import { ALMACEN_CATEGORIAS, ALMACEN_MOVIMIENTOS, STOCK_STATES, INVENTARIO_TIPOS, INVENTARIO_ORIGEN, PRODUCT_AREAS } from '@/constants/domain';
 import type { StockState, AlmacenCategoria, AlmacenMovimiento, AjusteInventarioTipo, InventarioOrigen } from '@/constants/domain';
 import { confirmDialog } from '@/stores/confirmStore';
+import {
+  FormValidator,
+  required,
+  isNumeric,
+  positive,
+  zeroOrMore,
+  inRange,
+  maxLength,
+  matches,
+  textoNegocio,
+  precioPositivo,
+  PATTERNS,
+  VALIDATION_MESSAGES,
+} from '@/lib/validation';
+
+const insumoValidator = new FormValidator<Record<string, unknown>>()
+  .field('nombre', textoNegocio(100), 'string')
+  .field('stock_actual', [required(), isNumeric(), zeroOrMore(), inRange(0, 999999)], 'number')
+  .field('stock_minimo', [required(), isNumeric(), zeroOrMore(), inRange(0, 999999)], 'number')
+  .field('costo_unitario', [required(), isNumeric(), zeroOrMore(), inRange(0, 999999.99)], 'number')
+  .field('ubicacion', [required(), maxLength(100)], 'string')
+  .field('notas', [maxLength(500)], 'string');
+
+const movimientoInsumoValidator = new FormValidator<{ cantidad: string }>()
+  .field('cantidad', [required(), isNumeric(), positive(), inRange(0.01, 999999)], 'number');
+
+const bebidaValidator = new FormValidator<Record<string, unknown>>()
+  .field('nombre', textoNegocio(100), 'string')
+  .field('codigo', [maxLength(50), matches(PATTERNS.CODIGO_PRODUCTO, VALIDATION_MESSAGES.INVALID_CODIGO)], 'upper')
+  .field('precio', precioPositivo(), 'number')
+  .field('stock', [required(), isNumeric(), zeroOrMore(), inRange(0, 999999)], 'number')
+  .field('stock_minimo', [isNumeric(), zeroOrMore(), inRange(0, 999999)], 'number');
+
+const precioValidator = new FormValidator<{ precio: string }>()
+  .field('precio', [required(), isNumeric(), zeroOrMore(), inRange(0, 999999.99)], 'number');
+
+const restockValidator = new FormValidator<{ cantidad: string; motivo: string }>()
+  .field('cantidad', [required(), isNumeric(), positive(), inRange(0.01, 999999)], 'number')
+  .field('motivo', [maxLength(500)], 'string');
+
+const ajusteValidator = new FormValidator<{ cantidad: string; motivo: string }>()
+  .field('cantidad', [required(), isNumeric(), positive(), inRange(0.01, 999999)], 'number')
+  .field('motivo', [required(), maxLength(500)], 'string');
 
 const ESTADO_STOCK_CONFIG: Record<
   StockState,
@@ -107,6 +150,7 @@ export default function InventarioPage() {
     ubicacion: '',
     notas: '',
   });
+  const [fieldErrorsInsumo, setFieldErrorsInsumo] = useState<Record<string, string>>({});
 
   // Modal Movimiento Rápido en Insumo (+ Entrada / - Salida)
   const [modalMovimientoInsumo, setModalMovimientoInsumo] = useState<InsumoAlmacen | null>(null);
@@ -140,6 +184,7 @@ export default function InventarioPage() {
     stock: '',
     stock_minimo: '10',
   });
+  const [fieldErrorsBebida, setFieldErrorsBebida] = useState<Record<string, string>>({});
 
   // Cargar Almacén
   const cargarAlmacen = useCallback(async () => {
@@ -232,6 +277,7 @@ export default function InventarioPage() {
       ubicacion: categoriaDefault === ALMACEN_CATEGORIAS.COLD ? 'Congelador Principal' : 'Almacén Secos',
       notas: '',
     });
+    setFieldErrorsInsumo({});
     setModalInsumoAbierto(true);
   };
 
@@ -247,23 +293,69 @@ export default function InventarioPage() {
       ubicacion: item.ubicacion || '',
       notas: item.notas || '',
     });
+    setFieldErrorsInsumo({});
     setModalInsumoAbierto(true);
+  };
+
+  // Validar un campo individual en tiempo real - Formulario Insumo
+  const validateFieldInsumo = (fieldName: string, value: unknown) => {
+    const tempForm = { ...formInsumo, [fieldName]: value };
+    const result = insumoValidator.validate(tempForm);
+    
+    setFieldErrorsInsumo((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
+  };
+
+  // Validar un campo individual en tiempo real - Formulario Bebida
+  const validateFieldBebida = (fieldName: string, value: unknown) => {
+    const tempForm = { ...formBebida, [fieldName]: value };
+    const result = bebidaValidator.validate(tempForm);
+    
+    setFieldErrorsBebida((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
   };
 
   const handleGuardarInsumo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formInsumo.nombre.trim()) return;
+
+    const result = insumoValidator.validate(formInsumo);
+    if (!result.ok) {
+      setFieldErrorsInsumo(result.errors);
+      addToast({
+        title: 'Datos inválidos',
+        description: result.firstError || 'Revise los datos del formulario',
+        type: 'warning',
+        duration: 3500,
+      });
+      return;
+    }
+    const d = result.data;
+    setFieldErrorsInsumo({});
 
     try {
       const payload = {
-        nombre: formInsumo.nombre.trim(),
+        nombre: String(d.nombre),
         categoria: formInsumo.categoria,
         unidad_medida: formInsumo.unidad_medida,
-        stock_actual: Number(formInsumo.stock_actual) || 0,
-        stock_minimo: Number(formInsumo.stock_minimo) || 1,
-        costo_unitario: Number(formInsumo.costo_unitario) || 0,
-        ubicacion: formInsumo.ubicacion.trim(),
-        notas: formInsumo.notas.trim(),
+        stock_actual: Number(d.stock_actual) || 0,
+        stock_minimo: Number(d.stock_minimo) || 1,
+        costo_unitario: Number(d.costo_unitario) || 0,
+        ubicacion: String(d.ubicacion || ''),
+        notas: String(d.notas || ''),
       };
 
       if (insumoEditando) {
@@ -322,10 +414,19 @@ export default function InventarioPage() {
 
   const handleRegistrarMovimientoInsumo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!modalMovimientoInsumo || !movInsumoCantidad) return;
+    if (!modalMovimientoInsumo) return;
 
-    const cant = Number(movInsumoCantidad);
-    if (isNaN(cant) || cant <= 0) return;
+    const result = movimientoInsumoValidator.validate({ cantidad: movInsumoCantidad });
+    if (!result.ok) {
+      addToast({
+        title: 'Cantidad inválida',
+        description: result.firstError || 'Revise los datos del formulario',
+        type: 'warning',
+        duration: 3000,
+      });
+      return;
+    }
+    const cant = Number(result.data.cantidad);
 
     try {
       const motivoDesc =
@@ -358,12 +459,24 @@ export default function InventarioPage() {
 
   // --- ACCIONES MENÚ ---
   const handleRestock = async () => {
-    if (!modalRestock || !cantidad) return;
+    if (!modalRestock) return;
+    const result = restockValidator.validate({ cantidad, motivo });
+    if (!result.ok) {
+      addToast({
+        title: 'Datos inválidos',
+        description: result.firstError || 'Revise los datos del formulario',
+        type: 'warning',
+        duration: 3000,
+      });
+      return;
+    }
     try {
-      await api.restockInventario(modalRestock.producto_id, Number(cantidad), motivo || 'Restock manual');
+      const cant = Number(result.data.cantidad);
+      const mot = result.data.motivo ? String(result.data.motivo) : 'Restock manual';
+      await api.restockInventario(modalRestock.producto_id, cant, mot);
       addToast({
         title: 'Stock Actualizado',
-        description: `+${cantidad} unidades agregadas a ${modalRestock.producto_nombre}`,
+        description: `+${cant} unidades agregadas a ${modalRestock.producto_nombre}`,
         type: 'success',
         duration: 3000,
       });
@@ -384,12 +497,24 @@ export default function InventarioPage() {
   };
 
   const handleAjuste = async () => {
-    if (!modalAjuste || !cantidad || !motivo) return;
+    if (!modalAjuste) return;
+    const result = ajusteValidator.validate({ cantidad, motivo });
+    if (!result.ok) {
+      addToast({
+        title: 'Datos inválidos',
+        description: result.firstError || 'Revise los datos del formulario',
+        type: 'warning',
+        duration: 3000,
+      });
+      return;
+    }
     try {
-      await api.ajusteInventario(modalAjuste.producto_id, tipoAjuste, Number(cantidad), motivo);
+      const cant = Number(result.data.cantidad);
+      const mot = String(result.data.motivo);
+      await api.ajusteInventario(modalAjuste.producto_id, tipoAjuste, cant, mot);
       addToast({
         title: 'Ajuste Registrado',
-        description: `${tipoAjuste === INVENTARIO_TIPOS.WASTE_EXIT ? 'Merma' : 'Ajuste'} de ${cantidad} unidades registrado`,
+        description: `${tipoAjuste === INVENTARIO_TIPOS.WASTE_EXIT ? 'Merma' : 'Ajuste'} de ${cant} unidades registrado`,
         type: 'info',
         duration: 3000,
       });
@@ -412,23 +537,34 @@ export default function InventarioPage() {
   // Crear nueva bebida enbotellada
   const handleCrearBebida = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formBebida.nombre.trim() || !formBebida.precio || !formBebida.stock) return;
+
+    const result = bebidaValidator.validate(formBebida);
+    if (!result.ok) {
+      addToast({
+        title: 'Datos inválidos',
+        description: result.firstError || 'Revise los datos del formulario',
+        type: 'warning',
+        duration: 3500,
+      });
+      return;
+    }
+    const d = result.data;
 
     try {
       // Generar código automático si está vacío
-      const codigo = formBebida.codigo.trim() || `BEB-${Math.floor(10 + Math.random() * 89)}`;
+      const codigo = (d.codigo ? String(d.codigo) : `BEB-${Math.floor(10 + Math.random() * 89)}`).toUpperCase();
 
       await api.createProducto({
         categoria_id: Number(formBebida.categoria_id),
-        codigo: codigo.toUpperCase(),
-        nombre: formBebida.nombre.trim(),
+        codigo,
+        nombre: String(d.nombre),
         descripcion: 'Bebida enbotellada con control de inventario',
-        precio: Number(formBebida.precio),
+        precio: Number(d.precio),
         area: PRODUCT_AREAS.BAR,
         disponible: true,
         controla_inventario: true,
-        stock: Number(formBebida.stock),
-        stock_minimo: Number(formBebida.stock_minimo),
+        stock: Number(d.stock),
+        stock_minimo: Number(d.stock_minimo),
         ingredientes: [],
         guarniciones: [],
         modificadores: { permite_quitar_ingredientes: false, permite_cambios: false },
@@ -436,7 +572,7 @@ export default function InventarioPage() {
 
       addToast({
         title: 'Bebida Agregada',
-        description: `"${formBebida.nombre}" fue registrada en el inventario.`,
+        description: `"${String(d.nombre)}" fue registrada en el inventario.`,
         type: 'success',
         duration: 3000,
       });
@@ -482,18 +618,19 @@ export default function InventarioPage() {
 
   const handleGuardarPrecio = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!modalEditarPrecio || !nuevoPrecio) return;
+    if (!modalEditarPrecio) return;
 
-    const precioNum = parseFloat(nuevoPrecio);
-    if (isNaN(precioNum) || precioNum < 0) {
+    const result = precioValidator.validate({ precio: nuevoPrecio });
+    if (!result.ok) {
       addToast({
         title: 'Precio inválido',
-        description: 'Ingresa un valor numérico válido mayor o igual a 0',
+        description: result.firstError || 'Ingresa un valor numérico válido mayor o igual a 0',
         type: 'warning',
         duration: 3000,
       });
       return;
     }
+    const precioNum = Number(result.data.precio);
 
     try {
       setGuardandoPrecio(true);
@@ -695,16 +832,16 @@ export default function InventarioPage() {
     <div className="flex items-center gap-1.5 shrink-0">
       <button
         onClick={() => abrirModalNuevoInsumo(ALMACEN_CATEGORIAS.COLD)}
-        className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+        className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-sky-500 hover:text-sky-300 transition cursor-pointer"
       >
-        <Icon icon="solar:snowflake-bold" className="text-xs" />
+        <Icon icon="solar:snowflake-bold" className="text-[9px]" />
         <span className="hidden sm:inline">+ Frío</span>
       </button>
       <button
         onClick={() => abrirModalNuevoInsumo(ALMACEN_CATEGORIAS.ROOM_TEMP)}
-        className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+        className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-amber-500 hover:text-amber-300 transition cursor-pointer"
       >
-        <Icon icon="solar:box-bold" className="text-xs" />
+        <Icon icon="solar:box-bold" className="text-[9px]" />
         <span className="hidden sm:inline">+ Al Tiempo</span>
       </button>
     </div>
@@ -868,23 +1005,23 @@ export default function InventarioPage() {
                                   setMovInsumoTipo(ALMACEN_MOVIMIENTOS.ENTRY);
                                   setMovInsumoCantidad('');
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 px-2 py-1.5 text-[10px] font-bold text-emerald-300 transition cursor-pointer flex-1 justify-center"
+                                className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer flex-1 justify-center"
                               >
-                                <Icon icon="solar:refresh-circle-bold" />
+                                <Icon icon="solar:refresh-circle-bold" className="text-[9px]" />
                                 <span>Mover</span>
                               </button>
                               <button
                                 onClick={() => abrirModalEditarInsumo(item)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1.5 text-[10px] font-semibold text-slate-300 transition cursor-pointer flex-1 justify-center"
+                                className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer flex-1 justify-center"
                               >
-                                <Icon icon="solar:pen-bold" />
+                                <Icon icon="solar:pen-bold" className="text-[9px]" />
                                 <span>Editar</span>
                               </button>
                               <button
                                 onClick={() => handleEliminarInsumo(item)}
-                                className="inline-flex items-center rounded-lg bg-rose-950/20 hover:bg-rose-900/40 border border-rose-900/60 p-1.5 text-xs text-rose-400 transition cursor-pointer"
+                                className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-1.5 text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer"
                               >
-                                <Icon icon="solar:trash-bin-trash-bold" />
+                                <Icon icon="solar:trash-bin-trash-bold" className="text-[9px]" />
                               </button>
                             </div>
                           </div>
@@ -982,25 +1119,25 @@ export default function InventarioPage() {
                                       setMovInsumoCantidad('');
                                     }}
                                     title="Entrada / Salida"
-                                    className="inline-flex items-center gap-0.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 px-1.5 py-1 text-[10px] font-bold text-emerald-300 transition cursor-pointer"
+                                    className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
                                   >
-                                    <Icon icon="solar:refresh-circle-bold" />
+                                    <Icon icon="solar:refresh-circle-bold" className="text-[9px]" />
                                     <span className="hidden sm:inline">Mover</span>
                                   </button>
                                   <button
                                     onClick={() => abrirModalEditarInsumo(item)}
                                     title="Editar"
-                                    className="inline-flex items-center gap-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-1.5 py-1 text-[10px] font-semibold text-slate-300 transition cursor-pointer"
+                                    className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
                                   >
-                                    <Icon icon="solar:pen-bold" />
+                                    <Icon icon="solar:pen-bold" className="text-[9px]" />
                                     <span className="hidden sm:inline">Editar</span>
                                   </button>
                                   <button
                                     onClick={() => handleEliminarInsumo(item)}
                                     title="Eliminar"
-                                    className="inline-flex items-center rounded-lg bg-rose-950/20 hover:bg-rose-900/40 border border-rose-900/60 p-1 text-xs text-rose-400 transition cursor-pointer"
+                                    className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-1.5 text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer"
                                   >
-                                    <Icon icon="solar:trash-bin-trash-bold" />
+                                    <Icon icon="solar:trash-bin-trash-bold" className="text-[9px]" />
                                   </button>
                                 </div>
                               </td>
@@ -1074,10 +1211,10 @@ export default function InventarioPage() {
             <div className="flex justify-end">
               <button
                 onClick={abrirModalNuevaBebida}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 px-3 py-2 text-xs font-black text-white shadow-lg shadow-cyan-950/40 transition cursor-pointer"
+                className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-cyan-500 hover:text-cyan-300 transition cursor-pointer"
               >
-                <Icon icon="solar:cup-hot-bold" className="text-sm" />
-                <span>+ Nueva Bebida Enbotellada</span>
+                <Icon icon="solar:cup-hot-bold" className="text-[9px]" />
+                <span>+ Nueva Bebida</span>
               </button>
             </div>
 
@@ -1148,16 +1285,16 @@ export default function InventarioPage() {
                             <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800">
                               <button
                                 onClick={() => { setModalRestock(item); setCantidad(''); setMotivo(''); }}
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1.5 text-[10px] font-bold text-white hover:bg-emerald-500 transition cursor-pointer flex-1 justify-center"
+                                className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer flex-1 justify-center"
                               >
-                                <Icon icon="solar:add-circle-bold" />
+                                <Icon icon="solar:add-circle-bold" className="text-[9px]" />
                                 <span>Restock</span>
                               </button>
                               <button
                                 onClick={() => { setModalAjuste(item); setCantidad(''); setMotivo(''); setTipoAjuste(INVENTARIO_TIPOS.WASTE_EXIT); }}
-                                className="inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 px-2 py-1.5 text-[10px] font-bold text-slate-300 transition cursor-pointer border border-slate-700 flex-1 justify-center"
+                                className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-amber-500 hover:text-amber-300 transition cursor-pointer flex-1 justify-center"
                               >
-                                <Icon icon="solar:settings-bold" />
+                                <Icon icon="solar:settings-bold" className="text-[9px]" />
                                 <span>Ajustar</span>
                               </button>
                               <button
@@ -1527,7 +1664,7 @@ export default function InventarioPage() {
                     onClick={() => setFormInsumo({ ...formInsumo, categoria: ALMACEN_CATEGORIAS.COLD })}
                     className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
                       formInsumo.categoria === ALMACEN_CATEGORIAS.COLD
-                        ? 'bg-sky-600 border-sky-500 text-white shadow-md shadow-sky-950'
+                        ? 'bg-blue-500 border-blue-500 text-white shadow-md shadow-blue-950'
                         : 'bg-slate-950/60 border-slate-700 text-slate-400 hover:text-white'
                     }`}
                   >
@@ -1557,16 +1694,27 @@ export default function InventarioPage() {
                 </label>
                 <input
                   type="text"
-                  required
                   value={formInsumo.nombre}
-                  onChange={(e) => setFormInsumo({ ...formInsumo, nombre: e.target.value })}
+                  onChange={(e) => {
+                    setFormInsumo({ ...formInsumo, nombre: e.target.value });
+                    validateFieldInsumo('nombre', e.target.value);
+                  }}
                   placeholder={
                     formInsumo.categoria === ALMACEN_CATEGORIAS.COLD
                       ? 'Ej. Cajas de Camarones 16/20, Kilos de Pescado Robalo, Carne para Ceviche...'
                       : 'Ej. Cajas de Leche Carnation, Cajas de Mayonesa McCormick, Clamatos 1L...'
                   }
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none"
+                  className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none transition-colors ${
+                    fieldErrorsInsumo.nombre
+                      ? 'border-rose-500'
+                      : formInsumo.nombre.trim()
+                      ? 'border-blue-500'
+                      : 'border-emerald-500'
+                  }`}
                 />
+                {fieldErrorsInsumo.nombre && (
+                  <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsInsumo.nombre}</p>
+                )}
               </div>
 
               {/* Unidad de Medida, Stock Actual y Mínimo */}
@@ -1574,13 +1722,14 @@ export default function InventarioPage() {
                 <div>
                   <label className="block text-xs font-bold text-slate-300 mb-1">Unidad de Medida *</label>
                   <SelectSearchCreate
-                    size="sm"
+                    size="md"
                     multiple={false}
                     allowCreate={true}
                     createLabelPrefix="Usar unidad"
-                    themeColor="emerald"
+                    themeColor="sky"
                     value={formInsumo.unidad_medida}
                     onChange={(val) => setFormInsumo({ ...formInsumo, unidad_medida: String(val) })}
+                    className="border-blue-500!"
                     options={[
                       { value: 'cajas', label: 'Cajas' },
                       { value: 'kilos', label: 'Kilos (kg)' },
@@ -1600,10 +1749,22 @@ export default function InventarioPage() {
                     step="any"
                     min="0"
                     value={formInsumo.stock_actual}
-                    onChange={(e) => setFormInsumo({ ...formInsumo, stock_actual: e.target.value })}
+                    onChange={(e) => {
+                      setFormInsumo({ ...formInsumo, stock_actual: e.target.value });
+                      validateFieldInsumo('stock_actual', e.target.value);
+                    }}
                     placeholder="0"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
+                    className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none transition-colors ${
+                      fieldErrorsInsumo.stock_actual
+                        ? 'border-rose-500'
+                        : formInsumo.stock_actual.trim()
+                        ? 'border-blue-500'
+                        : 'border-emerald-500'
+                    }`}
                   />
+                  {fieldErrorsInsumo.stock_actual && (
+                    <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsInsumo.stock_actual}</p>
+                  )}
                 </div>
 
                 <div>
@@ -1613,10 +1774,22 @@ export default function InventarioPage() {
                     step="any"
                     min="1"
                     value={formInsumo.stock_minimo}
-                    onChange={(e) => setFormInsumo({ ...formInsumo, stock_minimo: e.target.value })}
+                    onChange={(e) => {
+                      setFormInsumo({ ...formInsumo, stock_minimo: e.target.value });
+                      validateFieldInsumo('stock_minimo', e.target.value);
+                    }}
                     placeholder="2"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
+                    className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none transition-colors ${
+                      fieldErrorsInsumo.stock_minimo
+                        ? 'border-rose-500'
+                        : formInsumo.stock_minimo.trim()
+                        ? 'border-blue-500'
+                        : 'border-emerald-500'
+                    }`}
                   />
+                  {fieldErrorsInsumo.stock_minimo && (
+                    <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsInsumo.stock_minimo}</p>
+                  )}
                 </div>
               </div>
 
@@ -1627,10 +1800,22 @@ export default function InventarioPage() {
                   <input
                     type="text"
                     value={formInsumo.ubicacion}
-                    onChange={(e) => setFormInsumo({ ...formInsumo, ubicacion: e.target.value })}
+                    onChange={(e) => {
+                      setFormInsumo({ ...formInsumo, ubicacion: e.target.value });
+                      validateFieldInsumo('ubicacion', e.target.value);
+                    }}
                     placeholder={formInsumo.categoria === ALMACEN_CATEGORIAS.COLD ? 'Ej. Congelador 1 - Charola 2' : 'Ej. Almacén Secos - Estante A'}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
+                    className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none transition-colors ${
+                      fieldErrorsInsumo.ubicacion
+                        ? 'border-rose-500'
+                        : formInsumo.ubicacion.trim()
+                        ? 'border-blue-500'
+                        : 'border-emerald-500'
+                    }`}
                   />
+                  {fieldErrorsInsumo.ubicacion && (
+                    <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsInsumo.ubicacion}</p>
+                  )}
                 </div>
 
                 <div>
@@ -1640,10 +1825,22 @@ export default function InventarioPage() {
                     step="any"
                     min="0"
                     value={formInsumo.costo_unitario}
-                    onChange={(e) => setFormInsumo({ ...formInsumo, costo_unitario: e.target.value })}
+                    onChange={(e) => {
+                      setFormInsumo({ ...formInsumo, costo_unitario: e.target.value });
+                      validateFieldInsumo('costo_unitario', e.target.value);
+                    }}
                     placeholder="0.00"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
+                    className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none transition-colors ${
+                      fieldErrorsInsumo.costo_unitario
+                        ? 'border-rose-500'
+                        : formInsumo.costo_unitario.trim()
+                        ? 'border-blue-500'
+                        : 'border-emerald-500'
+                    }`}
                   />
+                  {fieldErrorsInsumo.costo_unitario && (
+                    <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsInsumo.costo_unitario}</p>
+                  )}
                 </div>
               </div>
 
@@ -1653,10 +1850,22 @@ export default function InventarioPage() {
                 <textarea
                   rows={2}
                   value={formInsumo.notas}
-                  onChange={(e) => setFormInsumo({ ...formInsumo, notas: e.target.value })}
+                  onChange={(e) => {
+                    setFormInsumo({ ...formInsumo, notas: e.target.value });
+                    validateFieldInsumo('notas', e.target.value);
+                  }}
                   placeholder="Proveedor, marca preferida, instrucciones de conservación..."
-                  className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500 resize-none"
+                  className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none transition-colors resize-none ${
+                    fieldErrorsInsumo.notas
+                      ? 'border-rose-500'
+                      : formInsumo.notas.trim()
+                      ? 'border-blue-500'
+                      : 'border-emerald-500'
+                  }`}
                 />
+                {fieldErrorsInsumo.notas && (
+                  <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsInsumo.notas}</p>
+                )}
               </div>
 
               {/* Footer Botones */}
@@ -1664,7 +1873,7 @@ export default function InventarioPage() {
                 <button
                   type="button"
                   onClick={() => setModalInsumoAbierto(false)}
-                  className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+                  className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-rose-600 hover:border-rose-500 hover:text-white transition cursor-pointer"
                 >
                   Cancelar
                 </button>
@@ -1775,7 +1984,6 @@ export default function InventarioPage() {
                   type="number"
                   step="any"
                   min="0"
-                  required
                   value={movInsumoCantidad}
                   onChange={(e) => setMovInsumoCantidad(e.target.value)}
                   placeholder={`Ej. 5 ${modalMovimientoInsumo.unidad_medida}`}
@@ -1787,7 +1995,7 @@ export default function InventarioPage() {
                 <button
                   type="button"
                   onClick={() => setModalMovimientoInsumo(null)}
-                  className="flex-1 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-xs hover:bg-slate-700 transition cursor-pointer"
+                  className="flex-1 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-xs hover:bg-rose-600 hover:border-rose-500 hover:text-white transition cursor-pointer"
                 >
                   Cancelar
                 </button>
@@ -1848,7 +2056,7 @@ export default function InventarioPage() {
               <button
                 type="button"
                 onClick={() => setModalRestock(null)}
-                className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
+                className="flex-1 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-xs hover:bg-rose-600 hover:border-rose-500 hover:text-white transition cursor-pointer"
               >
                 Cancelar
               </button>
@@ -1933,7 +2141,7 @@ export default function InventarioPage() {
               <button
                 type="button"
                 onClick={() => setModalAjuste(null)}
-                className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
+                className="flex-1 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-xs hover:bg-rose-600 hover:border-rose-500 hover:text-white transition cursor-pointer"
               >
                 Cancelar
               </button>
@@ -2009,7 +2217,6 @@ export default function InventarioPage() {
                     type="number"
                     step="0.5"
                     min="0"
-                    required
                     autoFocus
                     value={nuevoPrecio}
                     onChange={(e) => setNuevoPrecio(e.target.value)}
@@ -2076,7 +2283,7 @@ export default function InventarioPage() {
                   type="button"
                   disabled={guardandoPrecio}
                   onClick={() => setModalEditarPrecio(null)}
-                  className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-xs hover:bg-rose-600 hover:border-rose-500 hover:text-white transition cursor-pointer disabled:opacity-50"
                 >
                   Cancelar
                 </button>
@@ -2135,7 +2342,6 @@ export default function InventarioPage() {
                 <label className="text-xs font-bold text-slate-300 mb-1 block">Nombre de la Bebida *</label>
                 <input
                   type="text"
-                  required
                   value={formBebida.nombre}
                   onChange={(e) => setFormBebida({ ...formBebida, nombre: e.target.value })}
                   placeholder="Ej. Cerveza Victoria 355ml"
@@ -2179,7 +2385,6 @@ export default function InventarioPage() {
                     <span className="absolute left-3 top-2 text-slate-500 font-bold text-xs">$</span>
                     <input
                       type="number"
-                      required
                       step="0.5"
                       min="0"
                       value={formBebida.precio}
@@ -2193,7 +2398,6 @@ export default function InventarioPage() {
                   <label className="text-xs font-bold text-slate-300 mb-1 block">Stock Actual *</label>
                   <input
                     type="number"
-                    required
                     min="0"
                     value={formBebida.stock}
                     onChange={(e) => setFormBebida({ ...formBebida, stock: e.target.value })}
@@ -2218,7 +2422,7 @@ export default function InventarioPage() {
                 <button
                   type="button"
                   onClick={() => setModalNuevaBebida(false)}
-                  className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
+                  className="flex-1 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-xs hover:bg-rose-600 hover:border-rose-500 hover:text-white transition cursor-pointer"
                 >
                   Cancelar
                 </button>

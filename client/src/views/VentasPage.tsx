@@ -145,11 +145,11 @@ export default function VentasPage() {
             <button
               onClick={() => cargarVentas()}
               disabled={loading}
-              className="flex shrink-0 items-center gap-2 self-start rounded-lg border border-slate-700/80 bg-slate-800 px-2.5 py-1.5 text-[10px] font-bold text-slate-200 shadow-md transition hover:bg-slate-700 hover:text-white active:scale-95 sm:self-auto"
+              className="flex shrink-0 items-center gap-0.5 self-start rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer sm:self-auto"
             >
               <Icon
                 icon="solar:refresh-bold"
-                className={`w-4 h-4 text-emerald-400 ${loading ? "animate-spin" : ""}`}
+                className={`w-3.5 h-3.5 text-emerald-400 ${loading ? "animate-spin" : ""}`}
               />
               <span>Actualizar</span>
             </button>
@@ -344,7 +344,7 @@ export default function VentasPage() {
 
               <button
                 onClick={() => cargarVentas()}
-                className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-[10px] font-bold text-white shadow-md transition hover:bg-emerald-500"
+                className="cursor-pointer rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition"
               >
                 Filtrar Fechas
               </button>
@@ -531,7 +531,7 @@ export default function VentasPage() {
                             <div className="flex items-center justify-center gap-1.5">
                               <button
                                 onClick={() => setTicketSeleccionado(venta)}
-                                className="px-2.5 py-1.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-sm cursor-pointer"
+                                className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-amber-500 hover:text-amber-300 transition cursor-pointer"
                                 title="Imprimir ticket en impresora de calor"
                               >
                                 <Icon
@@ -543,10 +543,10 @@ export default function VentasPage() {
 
                               <button
                                 onClick={() => setTicketSeleccionado(venta)}
-                                className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl transition cursor-pointer"
+                                className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-950 p-1.5 text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
                                 title="Ver detalle completo"
                               >
-                                <Icon icon="solar:eye-bold" className="w-4 h-4" />
+                                <Icon icon="solar:eye-bold" className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           </td>

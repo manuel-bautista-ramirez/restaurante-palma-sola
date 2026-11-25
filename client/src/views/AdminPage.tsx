@@ -17,11 +17,43 @@ import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
 import { SOCKET_EVENTS, USER_ROLES } from '@/constants/domain';;
 import { confirmDialog } from '@/stores/confirmStore';
+import {
+  FormValidator,
+  required,
+  minLength,
+  maxLength,
+  oneOf,
+  nombrePersona,
+  usuarioLogin,
+  textoNegocio,
+  telefonoOpcional,
+} from '@/lib/validation';
+
+const passwordNueva = [required(), minLength(8), maxLength(128)];
+const passwordOpcional = [minLength(8), maxLength(128)];
 
 type Tab = 'menu' | 'usuarios' | 'mesas' | 'permisos' | 'sistema' | 'respaldos' | 'restaurante';
 type Health = Awaited<ReturnType<typeof api.getAdminHealth>>;
 
 const roles: UserInfo['rol'][] = [USER_ROLES.ADMIN, USER_ROLES.WAITER, USER_ROLES.CASHIER, USER_ROLES.COOK, USER_ROLES.BARTENDER];
+const rolesValidos = roles.map((r) => String(r));
+
+const createUserValidator = new FormValidator<{ nombre: string; usuario: string; password: string; rol: string }>()
+  .field('nombre', nombrePersona(100), 'string')
+  .field('usuario', usuarioLogin(), 'string')
+  .field('password', passwordNueva, 'string')
+  .field('rol', [required(), oneOf(rolesValidos)], 'string');
+
+const editUserValidator = new FormValidator<{ nombre: string; password: string; rol: string }>()
+  .field('nombre', nombrePersona(100), 'string')
+  .field('password', passwordOpcional, 'string')
+  .field('rol', [required(), oneOf(rolesValidos)], 'string');
+
+const restaurantValidator = new FormValidator<{ nombre: string; telefono: string; direccion: string; horario: string }>()
+  .field('nombre', textoNegocio(100), 'string')
+  .field('telefono', telefonoOpcional(), 'string')
+  .field('direccion', [maxLength(200)], 'string')
+  .field('horario', [maxLength(60)], 'string');
 const permissionRows = [
   ['Mesas y pedidos', 'mesero, cajero, administrador'],
   ['Cocina', 'cocinero, administrador'],
@@ -47,6 +79,9 @@ function AdminPageContent() {
   const [creatingUser, setCreatingUser] = useState(false);
   const [restaurant, setRestaurant] = useState({ nombre: 'Restaurante La Palma Sola', telefono: '', direccion: '', horario: '10:00 - 22:00' });
   const [photoVersion, setPhotoVersion] = useState(0);
+  const [fieldErrorsNewUser, setFieldErrorsNewUser] = useState<Record<string, string>>({});
+  const [fieldErrorsEditUser, setFieldErrorsEditUser] = useState<Record<string, string>>({});
+  const [fieldErrorsRestaurant, setFieldErrorsRestaurant] = useState<Record<string, string>>({});
 
   const loadUsers = async () => {
     try {
@@ -116,8 +151,20 @@ function AdminPageContent() {
 
   const createUser = async (event: React.FormEvent) => {
     event.preventDefault();
+    const result = createUserValidator.validate(newUser);
+    if (!result.ok) {
+      setError(result.firstError || 'Revise los datos del formulario');
+      setFieldErrorsNewUser(result.errors);
+      return;
+    }
+    setFieldErrorsNewUser({});
     await run(async () => {
-      await api.registerUser(newUser);
+      await api.registerUser({
+        nombre: result.data.nombre!,
+        usuario: result.data.usuario!,
+        password: result.data.password!,
+        rol: result.data.rol as UserInfo['rol'],
+      });
       setNewUser({ nombre: '', usuario: '', password: '', rol: USER_ROLES.WAITER });
       await loadUsers();
     }, 'Usuario creado correctamente.');
@@ -126,21 +173,80 @@ function AdminPageContent() {
   const startEditingUser = (user: AdminUser) => {
     setEditingUser(user);
     setEditUserForm({ nombre: user.nombre, rol: user.rol, activo: Boolean(user.activo), password: '' });
+    setFieldErrorsEditUser({});
   };
 
   const startCreatingUser = () => {
     setNewUser({ nombre: '', usuario: '', password: '', rol: USER_ROLES.WAITER });
+    setFieldErrorsNewUser({});
     setCreatingUser(true);
+  };
+
+  // Validar campo de nuevo usuario en tiempo real
+  const validateFieldNewUser = (fieldName: string, value: unknown) => {
+    const tempForm = { ...newUser, [fieldName]: value };
+    const result = createUserValidator.validate(tempForm);
+
+    setFieldErrorsNewUser((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
+  };
+
+  // Validar campo de editar usuario en tiempo real
+  const validateFieldEditUser = (fieldName: string, value: unknown) => {
+    const tempForm = { ...editUserForm, [fieldName]: value };
+    const result = editUserValidator.validate(tempForm);
+
+    setFieldErrorsEditUser((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
+  };
+
+  // Validar campo de restaurante en tiempo real
+  const validateFieldRestaurant = (fieldName: string, value: unknown) => {
+    const tempForm = { ...restaurant, [fieldName]: value };
+    const result = restaurantValidator.validate(tempForm);
+
+    setFieldErrorsRestaurant((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
   };
 
   const saveEditedUser = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!editingUser) return;
 
+    const result = editUserValidator.validate(editUserForm);
+    if (!result.ok) {
+      setError(result.firstError || 'Revise los datos del formulario');
+      setFieldErrorsEditUser(result.errors);
+      return;
+    }
+    setFieldErrorsEditUser({});
     await run(async () => {
       await api.updateAdminUser(editingUser.id, {
-        ...editUserForm,
-        password: editUserForm.password || undefined,
+        nombre: result.data.nombre!,
+        rol: result.data.rol as UserInfo['rol'],
+        activo: editUserForm.activo,
+        password: result.data.password || undefined,
       });
       if (currentUser?.id === editingUser.id) {
         updateCurrentUser({ ...currentUser, nombre: editUserForm.nombre.trim(), rol: editUserForm.rol });
@@ -184,12 +290,19 @@ function AdminPageContent() {
 
   const saveSettings = async (event: React.FormEvent) => {
     event.preventDefault();
+    const result = restaurantValidator.validate(restaurant);
+    if (!result.ok) {
+      setError(result.firstError || 'Revise los datos del formulario');
+      setFieldErrorsRestaurant(result.errors);
+      return;
+    }
+    setFieldErrorsRestaurant({});
     try {
       await api.updateConfiguracion({
-        nombre_comercial: restaurant.nombre,
-        telefono: restaurant.telefono,
-        direccion: restaurant.direccion,
-        horario_atencion: restaurant.horario
+        nombre_comercial: result.data.nombre!,
+        telefono: result.data.telefono || '',
+        direccion: result.data.direccion || '',
+        horario_atencion: result.data.horario || ''
       });
       setMessage('Configuración guardada en la base de datos.');
       setTimeout(() => setMessage(''), 3000);
@@ -297,9 +410,9 @@ function AdminPageContent() {
                     </label>
                     <button
                       onClick={startCreatingUser}
-                      className="flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-emerald-950/40 transition cursor-pointer"
+                      className="flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
                     >
-                      <Icon icon="solar:user-plus-bold" className="text-sm" />
+                      <Icon icon="solar:user-plus-bold" className="text-[9px]" />
                       <span>Crear</span>
                     </button>
                   </div>
@@ -357,13 +470,11 @@ function AdminPageContent() {
                                 aria-label={`Eliminar ${user.nombre}`}
                                 title={currentUser?.id === user.id ? 'No puedes eliminar tu propia cuenta' : 'Eliminar usuario'}
                                 disabled={currentUser?.id === user.id}
-                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition cursor-pointer ${
-                                  currentUser?.id === user.id
-                                    ? 'opacity-30 border-slate-800 text-slate-600 cursor-not-allowed'
-                                    : 'border-rose-900/60 bg-rose-950/30 text-rose-400 hover:bg-rose-900/50 hover:text-rose-200'
+                                className={`inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer ${
+                                  currentUser?.id === user.id ? 'opacity-30 cursor-not-allowed' : ''
                                 }`}
                               >
-                                <Icon icon="solar:trash-bin-trash-bold" className="text-[10px]" />
+                                <Icon icon="solar:trash-bin-trash-bold" className="text-[9px]" />
                                 <span>Eliminar</span>
                               </button>
                             </div>
@@ -416,21 +527,19 @@ function AdminPageContent() {
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => startEditingUser(user)}
-                            className="flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-800/60 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition cursor-pointer"
+                            className="flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
                           >
-                            <Icon icon="solar:pen-bold" className="text-[10px]" />
+                            <Icon icon="solar:pen-bold" className="text-[9px]" />
                             <span>Editar</span>
                           </button>
                           <button
                             onClick={() => handleDeleteUser(user)}
                             disabled={currentUser?.id === user.id}
-                            className={`flex items-center gap-0.5 rounded-lg border px-1.5 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
-                              currentUser?.id === user.id
-                                ? 'opacity-30 border-slate-800 text-slate-600 cursor-not-allowed'
-                                : 'border-rose-900/60 bg-rose-950/30 text-rose-400 hover:bg-rose-900/50 hover:text-rose-200'
+                            className={`flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer ${
+                              currentUser?.id === user.id ? 'opacity-30 cursor-not-allowed' : ''
                             }`}
                           >
-                            <Icon icon="solar:trash-bin-trash-bold" className="text-[10px]" />
+                            <Icon icon="solar:trash-bin-trash-bold" className="text-[9px]" />
                             <span>Eliminar</span>
                           </button>
                         </div>
@@ -470,10 +579,33 @@ function AdminPageContent() {
                     </button>
                   </div>
                   {error && <div role="alert" className="rounded-xl border border-rose-800 bg-rose-950/50 px-3 py-2 text-xs text-rose-300 font-semibold">{error}</div>}
-                  {[['nombre', 'Nombre completo'], ['usuario', 'Usuario'], ['password', 'Contraseña']].map(([field, label]) => (
+                  {[
+                    { field: 'nombre', label: 'Nombre completo', required: true },
+                    { field: 'usuario', label: 'Usuario', required: true },
+                    { field: 'password', label: 'Contraseña', required: true, type: 'password' }
+                  ].map(({ field, label, required, type = 'text' }) => (
                     <label key={field} className="block text-xs font-semibold text-slate-300">
                       {label}
-                      <input required minLength={field === 'password' ? 8 : 2} maxLength={100} value={newUser[field as keyof typeof newUser]} onChange={(event) => setNewUser({ ...newUser, [field]: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none" />
+                      <input
+                        type={type}
+                        minLength={field === 'password' ? 8 : 2}
+                        maxLength={100}
+                        value={newUser[field as keyof typeof newUser]}
+                        onChange={(event) => {
+                          setNewUser({ ...newUser, [field]: event.target.value });
+                          validateFieldNewUser(field, event.target.value);
+                        }}
+                        className={`mt-1 w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none transition-colors ${
+                          fieldErrorsNewUser[field]
+                            ? 'border-rose-500'
+                            : newUser[field as keyof typeof newUser]?.trim()
+                            ? 'border-blue-500'
+                            : 'border-slate-700'
+                        }`}
+                      />
+                      {fieldErrorsNewUser[field] && (
+                        <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsNewUser[field]}</p>
+                      )}
                     </label>
                   ))}
                   <div>
@@ -495,10 +627,10 @@ function AdminPageContent() {
                     />
                   </div>
                   <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-4">
-                    <button type="button" onClick={() => setCreatingUser(false)} className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer">
+                    <button type="button" onClick={() => setCreatingUser(false)} className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer">
                       Cancelar
                     </button>
-                    <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition cursor-pointer shadow-md shadow-emerald-950/50">
+                    <button type="submit" className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer">
                       Crear cuenta
                     </button>
                   </div>
@@ -526,7 +658,25 @@ function AdminPageContent() {
                 {error && <div role="alert" className="rounded-xl border border-rose-800 bg-rose-950/50 px-3 py-2 text-xs text-rose-300 font-semibold">{error}</div>}
                 <label className="block text-xs font-semibold text-slate-300">
                   Nombre completo
-                  <input required minLength={2} maxLength={100} value={editUserForm.nombre} onChange={(event) => setEditUserForm({ ...editUserForm, nombre: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none" />
+                  <input
+                    minLength={2}
+                    maxLength={100}
+                    value={editUserForm.nombre}
+                    onChange={(event) => {
+                      setEditUserForm({ ...editUserForm, nombre: event.target.value });
+                      validateFieldEditUser('nombre', event.target.value);
+                    }}
+                    className={`mt-1 w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none transition-colors ${
+                      fieldErrorsEditUser.nombre
+                        ? 'border-rose-500'
+                        : editUserForm.nombre.trim()
+                        ? 'border-blue-500'
+                        : 'border-slate-700'
+                    }`}
+                  />
+                  {fieldErrorsEditUser.nombre && (
+                    <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsEditUser.nombre}</p>
+                  )}
                 </label>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
@@ -548,7 +698,36 @@ function AdminPageContent() {
                 </div>
                 <label className="block text-xs font-semibold text-slate-300">
                   Nueva contraseña <span className="text-slate-500">(opcional)</span>
-                  <input type="password" minLength={8} maxLength={128} autoComplete="new-password" value={editUserForm.password} onChange={(event) => setEditUserForm({ ...editUserForm, password: event.target.value })} placeholder="Dejar vacía para no cambiarla" className="mt-1 w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm placeholder:text-slate-500 outline-none focus:border-emerald-500" />
+                  <input
+                    type="password"
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    value={editUserForm.password}
+                    onChange={(event) => {
+                      setEditUserForm({ ...editUserForm, password: event.target.value });
+                      if (event.target.value) {
+                        validateFieldEditUser('password', event.target.value);
+                      } else {
+                        setFieldErrorsEditUser((prev) => {
+                          const newErrors = { ...prev };
+                          delete newErrors.password;
+                          return newErrors;
+                        });
+                      }
+                    }}
+                    placeholder="Dejar vacía para no cambiarla"
+                    className={`mt-1 w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm placeholder:text-slate-500 outline-none transition-colors ${
+                      fieldErrorsEditUser.password
+                        ? 'border-rose-500'
+                        : editUserForm.password.trim()
+                        ? 'border-blue-500'
+                        : 'border-slate-700'
+                    }`}
+                  />
+                  {fieldErrorsEditUser.password && (
+                    <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsEditUser.password}</p>
+                  )}
                   <span className="mt-1 block text-[11px] text-slate-500">Debe tener al menos 8 caracteres.</span>
                 </label>
                 <label className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2.5 text-xs font-semibold text-slate-300 cursor-pointer">
@@ -560,17 +739,17 @@ function AdminPageContent() {
                     <button
                       type="button"
                       onClick={() => handleDeleteUser(editingUser)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-900/60 bg-rose-950/30 px-3 py-2 text-xs font-bold text-rose-400 hover:bg-rose-900/50 hover:text-rose-200 transition cursor-pointer"
+                      className="inline-flex items-center gap-0.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer"
                     >
                       <Icon icon="solar:trash-bin-trash-bold" />
                       <span>Eliminar</span>
                     </button>
                   ) : <div />}
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => setEditingUser(null)} className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer">
+                    <button type="button" onClick={() => setEditingUser(null)} className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer">
                       Cancelar
                     </button>
-                    <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition cursor-pointer shadow-md shadow-emerald-950/50">
+                    <button type="submit" className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer">
                       Guardar cambios
                     </button>
                   </div>
@@ -707,12 +886,24 @@ function AdminPageContent() {
                           {label}
                           <input
                             value={restaurant[field as keyof typeof restaurant]}
-                            onChange={(event) => setRestaurant({ ...restaurant, [field]: event.target.value })}
-                            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                            onChange={(event) => {
+                              setRestaurant({ ...restaurant, [field]: event.target.value });
+                              validateFieldRestaurant(field, event.target.value);
+                            }}
+                            className={`mt-1 w-full rounded-lg border bg-slate-950 px-3 py-2 text-xs text-white outline-none transition-colors ${
+                              fieldErrorsRestaurant[field]
+                                ? 'border-rose-500'
+                                : restaurant[field as keyof typeof restaurant]?.trim()
+                                ? 'border-blue-500'
+                                : 'border-slate-700'
+                            }`}
                           />
+                          {fieldErrorsRestaurant[field] && (
+                            <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsRestaurant[field]}</p>
+                          )}
                         </label>
                       ))}
-                      <button className="sm:col-span-2 w-full rounded-lg bg-emerald-600 px-5 py-2 text-xs font-bold hover:bg-emerald-500 transition cursor-pointer">
+                      <button className="sm:col-span-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-5 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer">
                         Guardar configuración
                       </button>
                     </form>

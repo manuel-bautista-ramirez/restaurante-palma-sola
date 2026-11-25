@@ -7,6 +7,22 @@ import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
 import { MESA_STATES } from '@/constants/domain';;
 import { confirmDialog } from '@/stores/confirmStore';
+import {
+  FormValidator,
+  enteroPositivo,
+  nombrePersona,
+  maxLength,
+  matches,
+  PATTERNS,
+  VALIDATION_MESSAGES,
+} from '@/lib/validation';
+
+const mesaValidator = new FormValidator<{ numero: number; zona: string }>()
+  .field('numero', enteroPositivo(1, 999), 'integer')
+  .field('zona', [maxLength(60), matches(PATTERNS.TEXTO_NEGOCIO, VALIDATION_MESSAGES.INVALID_TEXTO)], 'string');
+
+const reservaValidator = new FormValidator<{ cliente: string }>()
+  .field('cliente', nombrePersona(100), 'string');
 
 const ESTADOS_CON_SERVICIO: Mesa['estado'][] = [
   MESA_STATES.OCCUPIED,
@@ -50,6 +66,11 @@ export default function MesasAdminTab() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  // Validación en tiempo real - Formulario Mesa
+  const [fieldErrorsMesa, setFieldErrorsMesa] = useState<Record<string, string>>({});
+  // Validación en tiempo real - Formulario Reserva
+  const [fieldErrorsReserva, setFieldErrorsReserva] = useState<Record<string, string>>({});
 
   // Modal Crear / Editar Mesa
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -99,6 +120,7 @@ export default function MesasAdminTab() {
     });
     setModalAbierto(true);
     setError('');
+    setFieldErrorsMesa({});
   };
 
   const abrirModalEditar = (mesa: Mesa) => {
@@ -116,6 +138,7 @@ export default function MesasAdminTab() {
     });
     setModalAbierto(true);
     setError('');
+    setFieldErrorsMesa({});
   };
 
   const handleGuardarMesa = async (e: React.FormEvent) => {
@@ -123,22 +146,26 @@ export default function MesasAdminTab() {
     setError('');
     setMessage('');
 
-    if (!formMesa.numero) {
-      setError('Por favor complete los campos obligatorios');
+    const result = mesaValidator.validate({ numero: formMesa.numero, zona: formMesa.zona });
+    if (!result.ok) {
+      setError(result.firstError || 'Revise los datos del formulario');
+      setFieldErrorsMesa(result.errors);
       return;
     }
 
+    const datos = result.data as { numero: number; zona: string };
+    setFieldErrorsMesa({});
     try {
       if (mesaEditando) {
         await api.updateMesa(mesaEditando.id, {
-          numero: formMesa.numero,
-          zona: formMesa.zona.trim() || undefined,
+          numero: datos.numero,
+          zona: datos.zona.trim() || undefined,
         });
         setMessage('Mesa actualizada correctamente.');
       } else {
         await api.createMesa({
-          numero: formMesa.numero,
-          zona: formMesa.zona.trim() || undefined,
+          numero: datos.numero,
+          zona: datos.zona.trim() || undefined,
         });
         setMessage('Mesa creada exitosamente.');
       }
@@ -222,20 +249,29 @@ export default function MesasAdminTab() {
     setMesaReservando(mesa);
     setFormReserva({ cliente: '' });
     setModalReservaAbierto(true);
+    setFieldErrorsReserva({});
   };
 
   const handleGuardarReserva = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mesaReservando) return;
 
+    const result = reservaValidator.validate({ cliente: formReserva.cliente });
+    if (!result.ok) {
+      setError(result.firstError || 'Revise los datos del formulario');
+      setFieldErrorsReserva(result.errors);
+      return;
+    }
+
     try {
-      const clienteTrimmed = formReserva.cliente.trim();
+      const clienteTrimmed = result.data.cliente || '';
       await api.updateEstadoMesa(mesaReservando.id, MESA_STATES.RESERVED, clienteTrimmed || undefined);
       setMesas((prev) =>
         prev.map((m) => (m.id === mesaReservando.id ? { ...m, estado: MESA_STATES.RESERVED, cliente_reserva: clienteTrimmed || null } : m))
       );
-      setMessage(`Mesa ${mesaReservando.numero} reservada para ${formReserva.cliente || 'cliente'}`);
+      setMessage(`Mesa ${mesaReservando.numero} reservada para ${clienteTrimmed}`);
       setModalReservaAbierto(false);
+      setFieldErrorsReserva({});
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
       if (!isNetworkOrServerError(err)) {
@@ -257,6 +293,38 @@ export default function MesasAdminTab() {
         setError(err?.message || 'Error al liberar mesa');
       }
     }
+  };
+
+  // Validar un campo individual en tiempo real - Formulario Mesa
+  const validateFieldMesa = (fieldName: string, value: unknown) => {
+    const tempForm = { ...formMesa, [fieldName]: value };
+    const result = mesaValidator.validate(tempForm);
+    
+    setFieldErrorsMesa((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
+  };
+
+  // Validar un campo individual en tiempo real - Formulario Reserva
+  const validateFieldReserva = (fieldName: string, value: unknown) => {
+    const tempForm = { ...formReserva, [fieldName]: value };
+    const result = reservaValidator.validate(tempForm);
+    
+    setFieldErrorsReserva((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
   };
 
   const mesasPorEstado = {
@@ -301,7 +369,7 @@ export default function MesasAdminTab() {
 
         <button
           onClick={abrirModalNuevo}
-          className="flex items-center gap-0.5 rounded-md bg-purple-600 hover:bg-purple-500 px-1.5 py-0.5 text-[9px] font-black text-white shadow-lg shadow-purple-950/40 transition cursor-pointer"
+          className="flex items-center gap-0.5 rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-purple-500 hover:text-purple-300 transition cursor-pointer"
         >
           <Icon icon="solar:add-circle-bold" className="text-[9px]" />
           <span>Nueva Mesa</span>
@@ -359,61 +427,57 @@ export default function MesasAdminTab() {
                 {mesa.estado === MESA_STATES.RESERVED ? (
                   <button
                     onClick={() => handleLiberarMesa(mesa)}
-                    className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 px-2 py-1 text-[10px] font-bold text-white transition cursor-pointer"
+                    className="flex-1 inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:bg-cyan-600 hover:border-cyan-500 hover:text-white transition cursor-pointer"
                   >
-                    <Icon icon="solar:check-circle-bold" className="text-xs" />
+                    <Icon icon="solar:check-circle-bold" className="text-[9px]" />
                     <span>Liberar</span>
                   </button>
                 ) : (
                   <button
                     onClick={() => handleReservarMesa(mesa)}
                     disabled={mesa.estado === MESA_STATES.OUT_OF_SERVICE || tienePedidoAbierto(mesa)}
-                    className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition cursor-pointer border ${
+                    className={`flex-1 inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 transition cursor-pointer ${
                       mesa.estado === MESA_STATES.OUT_OF_SERVICE || tienePedidoAbierto(mesa)
-                        ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
-                        : 'bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/40 text-cyan-300'
+                        ? 'opacity-30 cursor-not-allowed'
+                        : 'hover:bg-cyan-900/50 hover:border-cyan-500/40 hover:text-cyan-300'
                     }`}
                   >
-                    <Icon icon="solar:clock-circle-bold" className="text-xs" />
+                    <Icon icon="solar:clock-circle-bold" className="text-[9px]" />
                     <span>Reservar</span>
                   </button>
                 )}
                 <button
                   onClick={() => handleToggleEstado(mesa)}
                   disabled={mesa.estado === MESA_STATES.RESERVED || (mesa.estado !== MESA_STATES.OUT_OF_SERVICE && tienePedidoAbierto(mesa))}
-                  className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition cursor-pointer border ${
+                  className={`flex-1 inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 transition cursor-pointer ${
                     mesa.estado === MESA_STATES.OUT_OF_SERVICE
                       ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500'
                       : mesa.estado === MESA_STATES.RESERVED || tienePedidoAbierto(mesa)
-                        ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
-                        : 'bg-rose-950/30 hover:bg-rose-900/50 border border-rose-900/60 text-rose-300'
+                        ? 'opacity-30 cursor-not-allowed'
+                        : 'hover:bg-rose-900/50 hover:border-rose-900/60 hover:text-rose-300'
                   }`}
                 >
-                  <Icon icon={mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'solar:check-circle-bold' : 'solar:shield-cross-bold'} className="text-xs" />
+                  <Icon icon={mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'solar:check-circle-bold' : 'solar:shield-cross-bold'} className="text-[9px]" />
                   <span>{mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'Activar' : 'Fuera Serv.'}</span>
                 </button>
                 <button
                   onClick={() => abrirModalEditar(mesa)}
                   disabled={mesa.estado !== MESA_STATES.AVAILABLE}
-                  className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition cursor-pointer border ${
-                    mesa.estado === MESA_STATES.AVAILABLE
-                      ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
-                      : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
+                  className={`flex-1 inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer ${
+                    mesa.estado !== MESA_STATES.AVAILABLE ? 'opacity-30 cursor-not-allowed' : ''
                   }`}
                 >
-                  <Icon icon="solar:pen-bold" className="text-xs" />
+                  <Icon icon="solar:pen-bold" className="text-[9px]" />
                   <span>Editar</span>
                 </button>
                 <button
                   onClick={() => handleEliminarMesa(mesa)}
                   disabled={mesa.estado !== MESA_STATES.AVAILABLE}
-                  className={`inline-flex items-center justify-center rounded-lg border p-1.5 text-xs transition cursor-pointer ${
-                    mesa.estado === MESA_STATES.AVAILABLE
-                      ? 'bg-rose-950/30 hover:bg-rose-900/50 border-rose-900/60 text-rose-400'
-                      : 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed'
+                  className={`inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-950 p-1.5 text-[9px] font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer ${
+                    mesa.estado !== MESA_STATES.AVAILABLE ? 'opacity-30 cursor-not-allowed' : ''
                   }`}
                 >
-                  <Icon icon="solar:trash-bin-trash-bold" className="text-xs" />
+                  <Icon icon="solar:trash-bin-trash-bold" className="text-[9px]" />
                 </button>
               </div>
             </div>
@@ -493,61 +557,57 @@ export default function MesasAdminTab() {
                     {mesa.estado === MESA_STATES.RESERVED ? (
                       <button
                         onClick={() => handleLiberarMesa(mesa)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 px-2.5 py-1.5 text-[10px] font-bold text-white transition cursor-pointer"
+                        className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:bg-cyan-600 hover:border-cyan-500 hover:text-white transition cursor-pointer"
                       >
-                        <Icon icon="solar:check-circle-bold" className="text-xs" />
+                        <Icon icon="solar:check-circle-bold" className="text-[9px]" />
                         <span>Liberar</span>
                       </button>
                     ) : (
                       <button
                         onClick={() => handleReservarMesa(mesa)}
                         disabled={mesa.estado === MESA_STATES.OUT_OF_SERVICE || tienePedidoAbierto(mesa)}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer border ${
+                        className={`inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 transition cursor-pointer ${
                           mesa.estado === MESA_STATES.OUT_OF_SERVICE || tienePedidoAbierto(mesa)
-                            ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
-                            : 'bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/40 text-cyan-300'
+                            ? 'opacity-30 cursor-not-allowed'
+                            : 'hover:bg-cyan-900/50 hover:border-cyan-500/40 hover:text-cyan-300'
                         }`}
                       >
-                        <Icon icon="solar:clock-circle-bold" className="text-xs" />
+                        <Icon icon="solar:clock-circle-bold" className="text-[9px]" />
                         <span>Reservar</span>
                       </button>
                     )}
                     <button
                       onClick={() => handleToggleEstado(mesa)}
                       disabled={mesa.estado === MESA_STATES.RESERVED || (mesa.estado !== MESA_STATES.OUT_OF_SERVICE && tienePedidoAbierto(mesa))}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer border ${
+                      className={`inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 transition cursor-pointer ${
                         mesa.estado === MESA_STATES.OUT_OF_SERVICE
                           ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500'
                           : mesa.estado === MESA_STATES.RESERVED || tienePedidoAbierto(mesa)
-                            ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
-                            : 'bg-rose-950/30 hover:bg-rose-900/50 border border-rose-900/60 text-rose-300'
+                            ? 'opacity-30 cursor-not-allowed'
+                            : 'hover:bg-rose-900/50 hover:border-rose-900/60 hover:text-rose-300'
                       }`}
                     >
-                      <Icon icon={mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'solar:check-circle-bold' : 'solar:shield-cross-bold'} className="text-xs" />
+                      <Icon icon={mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'solar:check-circle-bold' : 'solar:shield-cross-bold'} className="text-[9px]" />
                       <span>{mesa.estado === MESA_STATES.OUT_OF_SERVICE ? 'Activar' : 'Fuera Serv.'}</span>
                     </button>
                     <button
                       onClick={() => abrirModalEditar(mesa)}
                       disabled={mesa.estado !== MESA_STATES.AVAILABLE}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer border ${
-                        mesa.estado === MESA_STATES.AVAILABLE
-                          ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
-                          : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
+                      className={`inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer ${
+                        mesa.estado !== MESA_STATES.AVAILABLE ? 'opacity-30 cursor-not-allowed' : ''
                       }`}
                     >
-                      <Icon icon="solar:pen-bold" className="text-xs" />
+                      <Icon icon="solar:pen-bold" className="text-[9px]" />
                       <span>Editar</span>
                     </button>
                     <button
                       onClick={() => handleEliminarMesa(mesa)}
                       disabled={mesa.estado !== MESA_STATES.AVAILABLE}
-                      className={`inline-flex items-center rounded-lg border p-1.5 text-xs transition cursor-pointer ${
-                        mesa.estado === MESA_STATES.AVAILABLE
-                          ? 'bg-rose-950/30 hover:bg-rose-900/50 border-rose-900/60 text-rose-400'
-                          : 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed'
+                      className={`inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-1.5 text-[9px] font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer ${
+                        mesa.estado !== MESA_STATES.AVAILABLE ? 'opacity-30 cursor-not-allowed' : ''
                       }`}
                     >
-                      <Icon icon="solar:trash-bin-trash-bold" className="text-xs" />
+                      <Icon icon="solar:trash-bin-trash-bold" className="text-[9px]" />
                     </button>
                   </div>
                 </td>
@@ -593,13 +653,24 @@ export default function MesasAdminTab() {
                 <label className="text-xs font-bold text-slate-300 mb-1 block">Número de Mesa *</label>
                 <input
                   type="number"
-                  required
                   min="1"
                   value={formMesa.numero}
-                  onChange={(e) => setFormMesa({ ...formMesa, numero: Number(e.target.value) })}
+                  onChange={(e) => {
+                    setFormMesa({ ...formMesa, numero: Number(e.target.value) });
+                    validateFieldMesa('numero', Number(e.target.value));
+                  }}
                   placeholder="Ej. 1, 2, 3..."
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:ring-1 focus:ring-purple-500"
+                  className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs text-white outline-none transition-colors ${
+                    fieldErrorsMesa.numero
+                      ? 'border-rose-500'
+                      : formMesa.numero > 0
+                      ? 'border-blue-500'
+                      : 'border-slate-700'
+                  }`}
                 />
+                {fieldErrorsMesa.numero && (
+                  <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsMesa.numero}</p>
+                )}
               </div>
 
               <div>
@@ -610,10 +681,22 @@ export default function MesasAdminTab() {
                 <input
                   type="text"
                   value={formMesa.zona}
-                  onChange={(e) => setFormMesa({ ...formMesa, zona: e.target.value })}
+                  onChange={(e) => {
+                    setFormMesa({ ...formMesa, zona: e.target.value });
+                    validateFieldMesa('zona', e.target.value);
+                  }}
                   placeholder="Ej. Planta Alta, Terraza, Planta Baja, Playa..."
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:ring-1 focus:ring-purple-500"
+                  className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs text-white outline-none transition-colors ${
+                    fieldErrorsMesa.zona
+                      ? 'border-rose-500'
+                      : formMesa.zona.trim()
+                      ? 'border-blue-500'
+                      : 'border-slate-700'
+                  }`}
                 />
+                {fieldErrorsMesa.zona && (
+                  <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsMesa.zona}</p>
+                )}
                 <p className="text-[10px] text-slate-500 mt-1">
                   Describe la planta o zona donde está situada esta mesa para que los meseros y el personal la ubiquen fácilmente.
                 </p>
@@ -623,13 +706,18 @@ export default function MesasAdminTab() {
                 <button
                   type="button"
                   onClick={() => setModalAbierto(false)}
-                  className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
+                  className="flex-1 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-200 font-bold text-xs transition cursor-pointer hover:border-rose-500 hover:text-rose-300"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs transition shadow-md shadow-purple-950 cursor-pointer"
+                  disabled={Object.keys(fieldErrorsMesa).length > 0}
+                  className={`flex-1 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-200 font-extrabold text-xs transition shadow-md cursor-pointer ${
+                    Object.keys(fieldErrorsMesa).length > 0
+                      ? 'opacity-30 cursor-not-allowed'
+                      : 'hover:border-purple-500 hover:text-purple-300'
+                  }`}
                 >
                   {mesaEditando ? 'Guardar' : 'Crear'}
                 </button>
@@ -673,25 +761,41 @@ export default function MesasAdminTab() {
                 <label className="text-xs font-bold text-slate-300 mb-1 block">Nombre del Cliente *</label>
                 <input
                   type="text"
-                  required
                   value={formReserva.cliente}
-                  onChange={(e) => setFormReserva({ ...formReserva, cliente: e.target.value })}
+                  onChange={(e) => {
+                    setFormReserva({ ...formReserva, cliente: e.target.value });
+                    validateFieldReserva('cliente', e.target.value);
+                  }}
                   placeholder="Ej. Juan Pérez, Familia García..."
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:ring-2 focus:ring-cyan-500"
+                  className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs text-white outline-none transition-colors ${
+                    fieldErrorsReserva.cliente
+                      ? 'border-rose-500'
+                      : formReserva.cliente.trim()
+                      ? 'border-blue-500'
+                      : 'border-slate-700'
+                  }`}
                 />
+                {fieldErrorsReserva.cliente && (
+                  <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsReserva.cliente}</p>
+                )}
               </div>
 
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setModalReservaAbierto(false)}
-                  className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
+                  className="flex-1 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-200 font-bold text-xs transition cursor-pointer hover:border-rose-500 hover:text-rose-300"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-xs transition shadow-md shadow-cyan-950 cursor-pointer"
+                  disabled={Object.keys(fieldErrorsReserva).length > 0}
+                  className={`flex-1 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-200 font-extrabold text-xs transition shadow-md cursor-pointer ${
+                    Object.keys(fieldErrorsReserva).length > 0
+                      ? 'opacity-30 cursor-not-allowed'
+                      : 'hover:border-cyan-500 hover:text-cyan-300'
+                  }`}
                 >
                   Reservar
                 </button>

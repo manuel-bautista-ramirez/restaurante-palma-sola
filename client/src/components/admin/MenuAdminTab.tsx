@@ -15,6 +15,32 @@ import { getCategoriaIcon } from '@/views/ComanderoPage';
 import { usePagination } from '@/components/providers/PaginationProvider';
 import PaginationControls from '@/components/ui/PaginationControls';
 import { PRODUCT_AREAS, type ProductArea } from '@/constants/domain';
+import {
+  FormValidator,
+  required,
+  isInteger,
+  positive,
+  zeroOrMore,
+  inRange,
+  maxLength,
+  codigoProducto,
+  textoNegocio,
+  precioPositivo,
+} from '@/lib/validation';
+
+const productoValidator = new FormValidator<Record<string, unknown>>()
+  .field('categoria_id', [required(), isInteger(), positive()], 'integer')
+  .field('codigo', codigoProducto(), 'upper')
+  .field('nombre', textoNegocio(100), 'string')
+  .field('descripcion', [maxLength(500)], 'string')
+  .field('precio', precioPositivo(), 'number')
+  .field('stock', [zeroOrMore(), inRange(0, 999999)], 'integer')
+  .field('stock_minimo', [zeroOrMore(), inRange(0, 999999)], 'integer')
+  .field('precio_doble_guarnicion', [zeroOrMore(), inRange(0, 999999.99)], 'number');
+
+const categoriaValidator = new FormValidator<{ nombre: string; descripcion: string }>()
+  .field('nombre', textoNegocio(50), 'string')
+  .field('descripcion', [maxLength(500)], 'string');
 
 const INGREDIENTES_COCINA_COMUNES = [
   'Cebolla',
@@ -70,6 +96,9 @@ export default function MenuAdminTab() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  // Validación en tiempo real
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
   // Modal Crear / Editar Producto
   const [modalAbierto, setModalAbierto] = useState(false);
   const [productoEditando, setProductoEditando] = useState<Producto | null>(null);
@@ -79,6 +108,7 @@ export default function MenuAdminTab() {
   const [modalCategoriaAbierto, setModalCategoriaAbierto] = useState(false);
   const [nuevaCatNombre, setNuevaCatNombre] = useState('');
   const [nuevaCatDesc, setNuevaCatDesc] = useState('');
+  const [fieldErrorsCategoria, setFieldErrorsCategoria] = useState<Record<string, string>>({});
 
   // Modal Confirmar Eliminación
   const [modalEliminarAbierto, setModalEliminarAbierto] = useState(false);
@@ -216,6 +246,15 @@ export default function MenuAdminTab() {
     setPasoActual(1);
     setModalAbierto(true);
     setError('');
+    setFieldErrors({});
+  };
+
+  const abrirModalCategoria = () => {
+    setNuevaCatNombre('');
+    setNuevaCatDesc('');
+    setFieldErrorsCategoria({});
+    setModalCategoriaAbierto(true);
+    setError('');
   };
 
   const abrirModalEditar = (prod: Producto) => {
@@ -262,6 +301,7 @@ export default function MenuAdminTab() {
     setTieneGuarniciones(guar.length > 0 || Boolean(mods.permite_doble_guarnicion));
     setModalAbierto(true);
     setError('');
+    setFieldErrors({});
   };
 
   const handleToggleDisponible = async (prod: Producto) => {
@@ -283,6 +323,38 @@ export default function MenuAdminTab() {
   const handleEliminarProducto = (prod: Producto) => {
     setProductoEliminar(prod);
     setModalEliminarAbierto(true);
+  };
+
+  // Validar un campo individual en tiempo real
+  const validateField = (fieldName: string, value: unknown) => {
+    const tempFormData = { ...formData, [fieldName]: value };
+    const result = productoValidator.validate(tempFormData as unknown as Record<string, unknown>);
+
+    setFieldErrors((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
+  };
+
+  // Validar campo de categoría en tiempo real
+  const validateFieldCategoria = (fieldName: string, value: unknown) => {
+    const tempForm = { nombre: fieldName === 'nombre' ? value : nuevaCatNombre, descripcion: fieldName === 'descripcion' ? value : nuevaCatDesc };
+    const result = categoriaValidator.validate(tempForm);
+
+    setFieldErrorsCategoria((prev) => {
+      const newErrors = { ...prev };
+      if (result.errors[fieldName]) {
+        newErrors[fieldName] = result.errors[fieldName]!;
+      } else {
+        delete newErrors[fieldName];
+      }
+      return newErrors;
+    });
   };
 
   const confirmarEliminarProducto = async () => {
@@ -307,22 +379,26 @@ export default function MenuAdminTab() {
     setError('');
     setMessage('');
 
-    if (!formData.nombre.trim() || !formData.codigo.trim() || !formData.precio) {
-      setError('Por favor complete los campos obligatorios: Nombre, Código y Precio');
+    const result = productoValidator.validate(formData as unknown as Record<string, unknown>);
+    if (!result.ok) {
+      setError(result.firstError || 'Revise los datos del formulario');
+      setFieldErrors(result.errors as Record<string, string>);
       return;
     }
+    const d = result.data;
+    setFieldErrors({});
 
     const payload: CreateProductoInput = {
-      categoria_id: Number(formData.categoria_id),
-      codigo: formData.codigo.trim().toUpperCase(),
-      nombre: formData.nombre.trim(),
-      descripcion: formData.descripcion.trim() || undefined,
-      precio: Number(formData.precio),
+      categoria_id: Number(d.categoria_id),
+      codigo: String(d.codigo),
+      nombre: String(d.nombre),
+      descripcion: d.descripcion ? String(d.descripcion) : undefined,
+      precio: Number(d.precio),
       area: formData.area,
       disponible: formData.disponible,
       controla_inventario: formData.controla_inventario,
-      stock: formData.controla_inventario ? Number(formData.stock) : undefined,
-      stock_minimo: formData.controla_inventario ? Number(formData.stock_minimo) : undefined,
+      stock: formData.controla_inventario ? Number(d.stock) : undefined,
+      stock_minimo: formData.controla_inventario ? Number(d.stock_minimo) : undefined,
       ingredientes: ingredientesList,
       guarniciones: tieneGuarniciones ? guarnicionesList : [],
       modificadores: {
@@ -353,12 +429,17 @@ export default function MenuAdminTab() {
 
   // Crear Categoría rápida on-the-fly desde SelectSearchCreate
   const handleCrearCategoriaDirecto = async (nombre: string): Promise<number | void> => {
-    if (!nombre.trim()) return;
+    const result = categoriaValidator.validate({ nombre, descripcion: '' });
+    if (!result.ok) {
+      setError(result.firstError || 'Revise los datos del formulario');
+      return;
+    }
     try {
-      const res = await api.createCategoria(nombre.trim(), '');
+      const res = await api.createCategoria(result.data.nombre!, '');
       setMessage(`Categoría "${res.categoria.nombre}" creada con éxito.`);
       await cargarDatos();
       setFormData((prev) => ({ ...prev, categoria_id: res.categoria.id }));
+      validateField('categoria_id', res.categoria.id);
       setTimeout(() => setMessage(''), 3000);
       return res.categoria.id;
     } catch (err: any) {
@@ -371,9 +452,15 @@ export default function MenuAdminTab() {
   // Crear Categoría desde modal extendido
   const handleCrearCategoria = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nuevaCatNombre.trim()) return;
+    const result = categoriaValidator.validate({ nombre: nuevaCatNombre, descripcion: nuevaCatDesc });
+    if (!result.ok) {
+      setError(result.firstError || 'Revise los datos del formulario');
+      setFieldErrorsCategoria(result.errors);
+      return;
+    }
+    setFieldErrorsCategoria({});
     try {
-      const res = await api.createCategoria(nuevaCatNombre, nuevaCatDesc);
+      const res = await api.createCategoria(result.data.nombre!, result.data.descripcion || '');
       setMessage(`Categoría "${res.categoria.nombre}" creada.`);
       setNuevaCatNombre('');
       setNuevaCatDesc('');
@@ -465,8 +552,8 @@ export default function MenuAdminTab() {
 
         <div className="flex flex-wrap items-center gap-1">
           <button
-            onClick={() => setModalCategoriaAbierto(true)}
-            className="flex items-center gap-0.5 rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+            onClick={abrirModalCategoria}
+            className="flex items-center gap-0.5 rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
           >
             <Icon icon="solar:folder-with-files-bold" className="text-[9px]" />
             <span>+ Cat</span>
@@ -474,7 +561,7 @@ export default function MenuAdminTab() {
 
           <button
             onClick={() => abrirModalNuevo(PRODUCT_AREAS.KITCHEN)}
-            className="flex items-center gap-0.5 rounded-md bg-amber-600 hover:bg-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white shadow-lg shadow-amber-950/40 transition cursor-pointer"
+            className="flex items-center gap-0.5 rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-black text-slate-200 hover:border-amber-500 hover:text-amber-300 transition cursor-pointer"
           >
             <Icon icon="solar:chef-hat-bold" className="text-[9px]" />
             <span>+ Pla</span>
@@ -482,7 +569,7 @@ export default function MenuAdminTab() {
 
           <button
             onClick={() => abrirModalNuevo(PRODUCT_AREAS.BAR)}
-            className="flex items-center gap-0.5 rounded-md bg-cyan-600 hover:bg-cyan-500 px-1.5 py-0.5 text-[9px] font-black text-white shadow-lg shadow-cyan-950/40 transition cursor-pointer"
+            className="flex items-center gap-0.5 rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[9px] font-black text-slate-200 hover:border-cyan-500 hover:text-cyan-300 transition cursor-pointer"
           >
             <Icon icon="solar:cup-hot-bold" className="text-[9px]" />
             <span>+ Beb</span>
@@ -1031,16 +1118,27 @@ export default function MenuAdminTab() {
                       </label>
                       <input
                         type="text"
-                        required
                         value={formData.nombre}
-                        onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, nombre: e.target.value });
+                          validateField('nombre', e.target.value);
+                        }}
                         placeholder={
                           formData.area === PRODUCT_AREAS.KITCHEN
                             ? 'Ej. Tacos Gobernador, Ceviche de Camarón, Hamburguesa Palma Sola'
                             : 'Ej. Mojito Cubano, Margarita Clásica, Limonada Mineral'
                         }
-                        className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-emerald-500"
+                        className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white outline-none transition-colors ${
+                          fieldErrors.nombre
+                            ? 'border-rose-500'
+                            : formData.nombre.trim()
+                            ? 'border-blue-500'
+                            : 'border-slate-700'
+                        }`}
                       />
+                      {fieldErrors.nombre && (
+                        <p className="text-[10px] text-rose-400 mt-1">{fieldErrors.nombre}</p>
+                      )}
                     </div>
 
                     {/* Fila de 3: Código, Categoría y Precio */}
@@ -1049,12 +1147,24 @@ export default function MenuAdminTab() {
                         <label className="block text-xs font-bold text-slate-300 mb-1">Código *</label>
                         <input
                           type="text"
-                          required
                           value={formData.codigo}
-                          onChange={(e) => setFormData({ ...formData, codigo: e.target.value.toUpperCase() })}
+                          onChange={(e) => {
+                            const upperValue = e.target.value.toUpperCase();
+                            setFormData({ ...formData, codigo: upperValue });
+                            validateField('codigo', upperValue);
+                          }}
                           placeholder="PLA-01"
-                          className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white font-mono uppercase outline-none focus:border-emerald-500"
+                          className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white font-mono uppercase outline-none transition-colors ${
+                            fieldErrors.codigo
+                              ? 'border-rose-500'
+                              : formData.codigo.trim()
+                              ? 'border-blue-500'
+                              : 'border-slate-700'
+                          }`}
                         />
+                        {fieldErrors.codigo && (
+                          <p className="text-[10px] text-rose-400 mt-1">{fieldErrors.codigo}</p>
+                        )}
                       </div>
 
                       <div>
@@ -1077,7 +1187,10 @@ export default function MenuAdminTab() {
                           onCreate={handleCrearCategoriaDirecto}
                           themeColor="emerald"
                           value={formData.categoria_id}
-                          onChange={(val) => setFormData({ ...formData, categoria_id: Number(val) })}
+                          onChange={(val) => {
+                            setFormData({ ...formData, categoria_id: Number(val) });
+                            validateField('categoria_id', Number(val));
+                          }}
                           options={categorias.map((cat) => ({
                             value: cat.id,
                             label: cat.nombre,
@@ -1085,6 +1198,9 @@ export default function MenuAdminTab() {
                           }))}
                           placeholder="Seleccionar o escribir..."
                         />
+                        {fieldErrors.categoria_id && (
+                          <p className="text-[10px] text-rose-400 mt-1">{fieldErrors.categoria_id}</p>
+                        )}
                       </div>
 
                       <div>
@@ -1095,13 +1211,24 @@ export default function MenuAdminTab() {
                             type="number"
                             step="0.5"
                             min="0"
-                            required
                             value={formData.precio}
-                            onChange={(e) => setFormData({ ...formData, precio: e.target.value })}
+                            onChange={(e) => {
+                              setFormData({ ...formData, precio: e.target.value });
+                              validateField('precio', e.target.value);
+                            }}
                             placeholder="0.00"
-                            className="w-full rounded-xl border bg-slate-950 pl-6 pr-3 py-2 text-xs sm:text-sm text-white font-mono outline-none focus:border-emerald-500 font-bold"
+                            className={`w-full rounded-xl border bg-slate-950 pl-6 pr-3 py-2 text-xs sm:text-sm text-white font-mono outline-none transition-colors font-bold ${
+                              fieldErrors.precio
+                                ? 'border-rose-500'
+                                : formData.precio && Number(formData.precio) > 0
+                                ? 'border-blue-500'
+                                : 'border-slate-700'
+                            }`}
                           />
                         </div>
+                        {fieldErrors.precio && (
+                          <p className="text-[10px] text-rose-400 mt-1">{fieldErrors.precio}</p>
+                        )}
                       </div>
                     </div>
 
@@ -1297,9 +1424,21 @@ export default function MenuAdminTab() {
                               type="number"
                               min="0"
                               value={formData.stock}
-                              onChange={(e) => setFormData({ ...formData, stock: Number(e.target.value) })}
-                              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white font-mono font-bold"
+                              onChange={(e) => {
+                                setFormData({ ...formData, stock: Number(e.target.value) });
+                                validateField('stock', Number(e.target.value));
+                              }}
+                              className={`w-full rounded-lg border bg-slate-900 px-3 py-1.5 text-xs text-white font-mono font-bold transition-colors ${
+                                fieldErrors.stock
+                                  ? 'border-rose-500'
+                                  : formData.stock >= 0
+                                  ? 'border-blue-500'
+                                  : 'border-slate-700'
+                              }`}
                             />
+                            {fieldErrors.stock && (
+                              <p className="text-[10px] text-rose-400 mt-1">{fieldErrors.stock}</p>
+                            )}
                           </div>
                           <div>
                             <label className="block text-[10px] text-slate-400 font-bold mb-1">
@@ -1309,9 +1448,21 @@ export default function MenuAdminTab() {
                               type="number"
                               min="1"
                               value={formData.stock_minimo}
-                              onChange={(e) => setFormData({ ...formData, stock_minimo: Number(e.target.value) })}
-                              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white font-mono font-bold"
+                              onChange={(e) => {
+                                setFormData({ ...formData, stock_minimo: Number(e.target.value) });
+                                validateField('stock_minimo', Number(e.target.value));
+                              }}
+                              className={`w-full rounded-lg border bg-slate-900 px-3 py-1.5 text-xs text-white font-mono font-bold transition-colors ${
+                                fieldErrors.stock_minimo
+                                  ? 'border-rose-500'
+                                  : formData.stock_minimo >= 0
+                                  ? 'border-blue-500'
+                                  : 'border-slate-700'
+                              }`}
                             />
+                            {fieldErrors.stock_minimo && (
+                              <p className="text-[10px] text-rose-400 mt-1">{fieldErrors.stock_minimo}</p>
+                            )}
                           </div>
                         </div>
                       )}
@@ -1453,10 +1604,10 @@ export default function MenuAdminTab() {
                   type="button"
                   disabled={pasoActual === 1}
                   onClick={() => setPasoActual((prev) => ((prev - 1) as 1 | 2 | 3 | 4))}
-                  className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
+                  className={`w-36 px-5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                     pasoActual === 1
-                      ? 'border-slate-800 text-slate-600 cursor-not-allowed'
-                      : 'border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-slate-700 border-slate-700 text-slate-400 cursor-not-allowed'
+                      : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-slate-400 hover:text-slate-200'
                   }`}
                 >
                   <Icon icon="solar:arrow-left-bold" className="text-sm" />
@@ -1467,7 +1618,7 @@ export default function MenuAdminTab() {
                   <button
                     type="button"
                     onClick={() => setModalAbierto(false)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                    className="w-36 px-5 py-3 rounded-xl border border-slate-700 text-xs font-bold text-slate-200 transition cursor-pointer flex items-center justify-center gap-1.5 hover:border-rose-500 hover:text-rose-300"
                   >
                     Cancelar
                   </button>
@@ -1475,7 +1626,12 @@ export default function MenuAdminTab() {
                   {pasoActual < 4 ? (
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white shadow-md shadow-emerald-950/50 transition flex items-center gap-1.5 cursor-pointer"
+                      disabled={pasoActual === 1 && Object.keys(fieldErrors).length > 0}
+                      className={`w-36 px-5 py-2 rounded-xl border text-xs font-bold shadow-md transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        pasoActual === 1 && Object.keys(fieldErrors).length > 0
+                          ? 'bg-slate-700 border-slate-700 text-slate-400 cursor-not-allowed'
+                          : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-emerald-500 hover:text-emerald-300'
+                      }`}
                     >
                       <span>Siguiente</span>
                       <Icon icon="solar:arrow-right-bold" className="text-sm" />
@@ -1483,10 +1639,15 @@ export default function MenuAdminTab() {
                   ) : (
                     <button
                       type="submit"
-                      className="px-5 py-2 rounded-xl bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-black text-white shadow-lg shadow-emerald-950/60 transition flex items-center gap-2 cursor-pointer animate-pulse-glow"
+                      disabled={Object.keys(fieldErrors).length > 0}
+                      className={`w-36 px-5 py-2 rounded-xl border text-xs font-bold shadow-md transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        Object.keys(fieldErrors).length > 0
+                          ? 'bg-slate-700 border-slate-700 text-slate-400 cursor-not-allowed'
+                          : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-emerald-500 hover:text-emerald-300'
+                      }`}
                     >
-                      <Icon icon="solar:check-circle-bold" className="text-base" />
-                      <span>{productoEditando ? 'Guardar Cambios' : 'Confirmar y Crear Platillo'}</span>
+                      <Icon icon="solar:check-circle-bold" className="text-sm" />
+                      <span>{productoEditando ? 'Guardar' : 'Crear'}</span>
                     </button>
                   )}
                 </div>
@@ -1520,12 +1681,23 @@ export default function MenuAdminTab() {
                 <label className="block text-xs font-bold text-slate-300 mb-1">Nombre de la Categoría *</label>
                 <input
                   type="text"
-                  required
                   value={nuevaCatNombre}
-                  onChange={(e) => setNuevaCatNombre(e.target.value)}
+                  onChange={(e) => {
+                    setNuevaCatNombre(e.target.value);
+                    validateFieldCategoria('nombre', e.target.value);
+                  }}
                   placeholder="Ej. Mariscos Especiales, Cervezas Artesanales..."
-                  className="w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                  className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none transition-colors ${
+                    fieldErrorsCategoria.nombre
+                      ? 'border-rose-500'
+                      : nuevaCatNombre.trim()
+                      ? 'border-blue-500'
+                      : 'border-slate-700'
+                  }`}
                 />
+                {fieldErrorsCategoria.nombre && (
+                  <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsCategoria.nombre}</p>
+                )}
               </div>
 
               <div>
@@ -1533,23 +1705,35 @@ export default function MenuAdminTab() {
                 <input
                   type="text"
                   value={nuevaCatDesc}
-                  onChange={(e) => setNuevaCatDesc(e.target.value)}
+                  onChange={(e) => {
+                    setNuevaCatDesc(e.target.value);
+                    validateFieldCategoria('descripcion', e.target.value);
+                  }}
                   placeholder="Breve descripción para la carta..."
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none"
+                  className={`w-full rounded-xl border bg-slate-950 px-3 py-2 text-xs text-white outline-none transition-colors ${
+                    fieldErrorsCategoria.descripcion
+                      ? 'border-rose-500'
+                      : nuevaCatDesc.trim()
+                      ? 'border-blue-500'
+                      : 'border-slate-700'
+                  }`}
                 />
+                {fieldErrorsCategoria.descripcion && (
+                  <p className="text-[10px] text-rose-400 mt-1">{fieldErrorsCategoria.descripcion}</p>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
                 <button
                   type="button"
                   onClick={() => setModalCategoriaAbierto(false)}
-                  className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+                  className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white transition cursor-pointer shadow-md shadow-emerald-950/50"
+                  className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500 hover:text-emerald-300 transition cursor-pointer"
                 >
                   Guardar Categoría
                 </button>
@@ -1590,13 +1774,13 @@ export default function MenuAdminTab() {
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
               <button
                 onClick={() => setModalEliminarAbierto(false)}
-                className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+                className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 onClick={confirmarEliminarProducto}
-                className="rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-bold text-white transition cursor-pointer shadow-md shadow-rose-950/50"
+                className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-bold text-slate-200 hover:border-rose-500 hover:text-rose-300 transition cursor-pointer"
               >
                 Eliminar Permanentemente
               </button>
